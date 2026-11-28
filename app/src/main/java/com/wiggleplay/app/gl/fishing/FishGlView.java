@@ -19,6 +19,7 @@ public final class FishGlView extends GLSurfaceView {
     private FishRenderer renderer;
     private WorldData world;
     private int renderW = 1280, renderH = 720;
+    private boolean activityPaused;
 
     /**
      * Creates the view (hidden).
@@ -45,6 +46,28 @@ public final class FishGlView extends GLSurfaceView {
         renderer = new FishRenderer(wd, stats, effects, fxLock);
         setRenderer(renderer);
         setRenderMode(RENDERMODE_CONTINUOUSLY);
+        if (activityPaused) super.onPause();
+    }
+
+    @Override
+    public void onResume() {
+        activityPaused = false;
+        if (renderer != null) super.onResume();
+    }
+
+    @Override
+    public void onPause() {
+        activityPaused = true;
+        if (renderer != null) super.onPause();
+    }
+
+    /**
+     * Switches between High and Low render size and budgets (the speed test uses it).
+     * @param low true for Low
+     */
+    public void setLow(boolean low) {
+        setRenderSize(low ? 960 : 1280, low ? 540 : 720);
+        if (renderer != null) renderer.setLow(low);
     }
 
     @Override

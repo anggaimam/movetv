@@ -41,6 +41,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     private volatile boolean resetQuality = true;
     private final float[] proj = new float[16], view = new float[16], vp = new float[16];
     private final float[] eye = new float[3], target = new float[3], up = {0f, 1f, 0f}, tmp3 = new float[3];
+    private final float[] markerData = new float[10 * 4];
     private float lastTime;
     private boolean haveFrame;
 
@@ -183,6 +184,21 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         if (frame.water) {
             water.draw(vp, eye[0], eye[1], eye[2], frame.time, look);
             calls += 5;
+            if (frame.markers) {
+                float mdx = target[0] - eye[0], mdz = target[2] - eye[2];
+                float ml = (float) Math.sqrt(mdx * mdx + mdz * mdz);
+                if (ml > 1e-3f) {
+                    for (int i = 0; i < 10; i++) {
+                        float dist = 6f + i * 5f, mx = eye[0] + mdx / ml * dist, mz = eye[2] + mdz / ml * dist;
+                        markerData[i * 4] = mx;
+                        markerData[i * 4 + 1] = water.waves().height(mx, mz, frame.time, world.depthAt(mx, mz));
+                        markerData[i * 4 + 2] = mz;
+                        markerData[i * 4 + 3] = 1f;
+                    }
+                    water.drawMarkers(vp, markerData, 10);
+                    calls++;
+                }
+            }
         }
         float ms = stats.onFrame(now, tris, calls, terrain.builds(), quality.step());
         float inj = injectMs;

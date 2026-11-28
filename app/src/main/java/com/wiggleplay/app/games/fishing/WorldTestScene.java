@@ -1,0 +1,346 @@
+package com.wiggleplay.app.games.fishing;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Debug;
+import android.util.Log;
+import android.view.KeyEvent;
+
+import com.wiggleplay.app.core.Scene;
+import com.wiggleplay.app.games.fishing.world.WaveField;
+import com.wiggleplay.app.games.fishing.world.WorldData;
+import com.wiggleplay.app.gl.fishing.FishFrame;
+import com.wiggleplay.app.gl.fishing.FishGlView;
+import com.wiggleplay.app.gl.fishing.FishStats;
+import com.wiggleplay.app.ui.TileMenu;
+
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+
+/**
+ * F-06: the world speed test (temporary, removed in F-14). Flies a camera through 8 viewpoints, 20 s each, over the real terrain and water,
+ * and measures each one: lowest and mean fps, terrain triangles, draw calls, chunk uploads per second, native heap, water ladder step and the
+ * AI fps (the camera keeps running). The table is shown on the screen, logged ("FISHWORLD" in logcat) and written to
+ * {@code fishing_world_speedtest.md} in the app's files folder when the last viewpoint is done.
+ *
+ * <p>Keys: OK switches High / Low, Left / Right change the viewpoint, Play/Pause shows 10 markers at the CPU wave height ahead of the camera
+ * (they must sit on the water surface: the CPU/GPU check), Back leaves. The first run in a fresh start is the honest one for the first-image time.
+ * An automated run can fix the camera with the intent extra {@code fishworld_cam} = "x,z,yawDeg,altitude,pitchDeg" (set {@link #scripted}).
+ */
+public final class WorldTestScene implements Scene {
+    /** The scripted camera ("x,z,yawDeg,altitudeAboveGround,pitchDegDown") from the intent extra, or null. */
+    public static volatile String scripted;
+
+    private static final String TAG = "WigglePlayGL";
+    private static final float DUR = 20f;
+    private static final int N = 8;
+    private static final String[] NAME = {"start", "along the shore", "over the townsite", "over the hotel", "high over the lake",
+            "low over the water", "over the far ring", "back at the start"};
+    // x, z (NaN = the start), yaw degrees, altitude above ground or water, pitch down degrees
+    private static final float S = Float.NaN;
+    private static final float[][] VIEW = {
+            {S, S, 120f, 2.5f, 3f}, {-303f, -827f, 200f, 2.5f, 3f}, {-1100f, -60f, 90f, 40f, 12f}, {-348f, -1275f, 180f, 45f, 8f},
+            {0f, 0f, 300f, 140f, 6f}, {0f, 0f, 150f, 2.5f, 1f}, {1000f, 800f, 45f, 90f, 6f}, {S, S, 300f, 2.5f, 3f}};
+
+    private final TileMenu.Env env;
+    private final FishGlView gl;
+    private final Context ctx;
+    private WorldData world;
+    private volatile WorldData loaded;
+    private volatile String error;
+    private boolean attached;
+    private long enterMs, firstImageMs = -1;
+    private long loadMs;
+
+    private int view;
+    private float tView, clock, sampleClock;
+    private boolean low, markers, saved;
+    private String savedPath = "";
+    private final FishFrame frame = new FishFrame();
+    private final WaveField waves = new WaveField(40f, 1f);
+
+    private final float[] minFps = new float[N], sumFps = new float[N], sumAi = new float[N], sumBuilds = new float[N], heap = new float[N];
+    private final int[] samples = new int[N], maxTris = new int[N], maxDraws = new int[N], step = new int[N];
+    private final boolean[] visited = new boolean[N];
+    private final float[] dirX = new float[1], mk = new float[10];
+    private float eyeX, eyeZ, yawRad;
+
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+    private final StringBuilder sb = new StringBuilder(200);
+
+    /**
+     * Creates the scene.
+     * @param env what the menus share
+     * @param gl the fishing GL view
+     * @param ctx a context, for the assets and the files folder
+     */
+    public WorldTestScene(TileMenu.Env env, FishGlView gl, Context ctx) {
+        this.env = env;
+        this.gl = gl;
+        this.ctx = ctx.getApplicationContext();
+        text.setTypeface(com.wiggleplay.app.ui.Theme.FONT);
+        text.setTextSize(24f);
+    }
+
+    @Override
+    public boolean world3d() {
+        return true;
+    }
+
+    @Override
+    public void enter(SceneArgs args) {
+        env.leaveMenus();
+        enterMs = android.os.SystemClock.uptimeMillis();
+        firstImageMs = -1;
+        view = 0;
+        tView = 0f;
+        clock = 0f;
+        saved = false;
+        for (int i = 0; i < N; i++) {
+            visited[i] = false;
+            minFps[i] = Float.MAX_VALUE;
+            sumFps[i] = sumAi[i] = sumBuilds[i] = 0f;
+            samples[i] = maxTris[i] = maxDraws[i] = 0;
+        }
+        low = com.wiggleplay.app.core.GameView.quality == com.wiggleplay.app.core.GameView.LOW;
+        if (!attached && loaded == null) {
+            Thread t = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        loaded = WorldData.load(ctx.getAssets());
+                    } catch (IOException e) {
+                        error = String.valueOf(e.getMessage());
+                    }
+                }
+            }, "fish-world-load");
+            t.start();
+        }
+    }
+
+    @Override
+    public void exit() {
+        gl.hide();
+        attached = false;
+    }
+
+    private void goView(int v) {
+        view = (v + N) % N;
+        tView = 0f;
+    }
+
+    @Override
+    public void update(float dt, Frame f) {
+        if (f.input.pressed(KeyEvent.KEYCODE_BACK)) {
+            env.sfx("back");
+            env.go("gameselect", SceneArgs.EMPTY);
+            return;
+        }
+        if (world == null && loaded != null) {
+            world = loaded;
+            loadMs = world.loadMs;
+        }
+        if (world != null && !attached) {
+            gl.setWorld(world);
+            gl.setLow(low);
+            gl.show();
+            attached = true;
+            gl.resetWaterLadder();
+        }
+        if (!attached) return;
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER)) {
+            low = !low;
+            gl.setLow(low);
+            gl.resetWaterLadder();
+            for (int i = 0; i < N; i++) visited[i] = false;
+            goView(0);
+        }
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_RIGHT) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) goView(view + 1);
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_LEFT) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_REWIND)) goView(view - 1);
+        if (f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
+                || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PAUSE)) markers = !markers;
+
+        clock += dt;
+        boolean ready = gl.terrainReady();
+        if (ready && firstImageMs < 0) {
+            firstImageMs = android.os.SystemClock.uptimeMillis() - enterMs;
+            Log.i(TAG, "FISHWORLD first image after " + firstImageMs + " ms (world load " + loadMs + " ms)");
+        }
+        // the viewpoint clock only runs when the first image is complete
+        if (ready) tView += dt;
+        String cam = scripted;
+        if (cam == null && tView >= DUR) {
+            record(view, true);
+            if (view == N - 1) finish();
+            if (view < N - 1) goView(view + 1);
+            else tView = DUR - 0.001f;
+        }
+        pose(cam);
+        frame.time = clock;
+        frame.markers = markers;
+        gl.submit(frame);
+
+        sampleClock += dt;
+        if (sampleClock >= 1f && ready) {
+            sampleClock -= 1f;
+            sample(f.pose.aiFps);
+        }
+    }
+
+    private void pose(String cam) {
+        float[] v = VIEW[view];
+        float x, z, yaw, alt, pitch;
+        if (cam != null) {
+            String[] p = cam.split(",");
+            x = Float.parseFloat(p[0]);
+            z = Float.parseFloat(p[1]);
+            yaw = Float.parseFloat(p[2]);
+            alt = p.length > 3 ? Float.parseFloat(p[3]) : 2.5f;
+            pitch = p.length > 4 ? Float.parseFloat(p[4]) : 3f;
+        } else {
+            x = Float.isNaN(v[0]) ? world.startX : v[0];
+            z = Float.isNaN(v[1]) ? world.startZ : v[1];
+            yaw = v[2];
+            alt = v[3];
+            pitch = v[4];
+        }
+        float yr = (float) Math.toRadians(yaw), sy = (float) Math.sin(yr), cy = (float) Math.cos(yr);
+        float travel = cam != null ? 0f : tView * 4f;          // glide forward at 4 m/s
+        eyeX = x + sy * travel;
+        eyeZ = z + cy * travel;
+        yawRad = yr;
+        float ground = Math.max(world.heightAt(eyeX, eyeZ), 0f);
+        float eyeY = ground + alt;
+        float pr = (float) Math.toRadians(pitch);
+        frame.eyeX = eyeX;
+        frame.eyeY = eyeY;
+        frame.eyeZ = eyeZ;
+        frame.targetX = eyeX + sy * 100f;
+        frame.targetZ = eyeZ + cy * 100f;
+        frame.targetY = eyeY - (float) Math.tan(pr) * 100f;
+        frame.fovY = 60f;
+        // a boat ahead so that the wake and foam are in the picture on the low views
+        frame.boatX = eyeX + sy * 14f;
+        frame.boatZ = eyeZ + cy * 14f;
+        frame.boatSpeed = alt < 10f ? 8f : 0f;
+    }
+
+    private void sample(float aiFps) {
+        FishStats s = gl.stats();
+        float fps = s.fps();
+        if (fps <= 0f) return;
+        int i = view;
+        visited[i] = true;
+        samples[i]++;
+        minFps[i] = Math.min(minFps[i], fps);
+        sumFps[i] += fps;
+        sumAi[i] += aiFps;
+        sumBuilds[i] += s.buildsPerSec();
+        maxTris[i] = Math.max(maxTris[i], s.terrainTris());
+        maxDraws[i] = Math.max(maxDraws[i], s.draws());
+        heap[i] = Debug.getNativeHeapAllocatedSize() / 1048576f;
+        step[i] = s.waterStep();
+    }
+
+    private void record(int i, boolean logIt) {
+        if (samples[i] == 0 || !logIt) return;
+        Log.i(TAG, "FISHWORLD " + (low ? "LOW " : "HIGH ") + NAME[i] + ": fps min " + (int) minFps[i] + " avg " + (int) (sumFps[i] / samples[i])
+                + " tris " + maxTris[i] + " draws " + maxDraws[i] + " builds/s " + (int) (sumBuilds[i] / samples[i])
+                + " heapMB " + (int) heap[i] + " step " + step[i] + " ai " + (int) (sumAi[i] / samples[i]));
+    }
+
+    private String row(int i) {
+        if (samples[i] == 0) return "| " + (i + 1) + " " + NAME[i] + " | - | - | - | - | - | - | - | - |";
+        sb.setLength(0);
+        sb.append("| ").append(i + 1).append(' ').append(NAME[i]).append(" | ").append((int) minFps[i]).append(" | ")
+                .append((int) (sumFps[i] / samples[i])).append(" | ").append(maxTris[i]).append(" | ").append(maxDraws[i]).append(" | ")
+                .append((int) (sumBuilds[i] / samples[i])).append(" | ").append((int) heap[i]).append(" | ").append(step[i]).append(" | ")
+                .append((int) (sumAi[i] / samples[i])).append(" |");
+        return sb.toString();
+    }
+
+    private void finish() {
+        if (saved) return;
+        saved = true;
+        StringBuilder t = new StringBuilder();
+        t.append("# Fishing world speed test (F-06)\n\nQuality: ").append(low ? "Low" : "High").append("\n\n");
+        t.append("World load ").append(loadMs).append(" ms; first image ").append(firstImageMs).append(" ms after the scene started.\n\n");
+        t.append("| viewpoint | min fps | avg fps | terrain tris | draw calls | chunk builds/s | native heap MB | water step | AI fps |\n");
+        t.append("|---|---|---|---|---|---|---|---|---|\n");
+        for (int i = 0; i < N; i++) t.append(row(i)).append('\n');
+        File dir = ctx.getExternalFilesDir(null);
+        if (dir == null) dir = ctx.getFilesDir();
+        File out = new File(dir, "fishing_world_speedtest.md");
+        try (FileWriter w = new FileWriter(out)) {
+            w.write(t.toString());
+            savedPath = out.getAbsolutePath();
+        } catch (IOException e) {
+            savedPath = "could not write: " + e.getMessage();
+        }
+        Log.i(TAG, "FISHWORLD table\n" + t + "saved " + savedPath);
+    }
+
+    @Override
+    public void draw(Canvas c) {
+        if (!attached) {
+            fill.setColor(0xFF000000);
+            c.drawRect(0f, 0f, 1920f, 1080f, fill);
+            text.setTextSize(44f);
+            text.setColor(0xFFFFFFFF);
+            c.drawText(error != null ? "World data failed: " + error : "Loading the world...", 120f, 520f, text);
+            return;
+        }
+        fill.setColor(0xB0101820);
+        r.set(20f, 20f, 1180f, 330f);
+        c.drawRoundRect(r, 24f, 24f, fill);
+        text.setTextSize(30f);
+        text.setColor(0xFFFFD54F);
+        FishStats s = gl.stats();
+        sb.setLength(0);
+        sb.append(view + 1).append("/8 ").append(NAME[view]).append("   ").append(low ? "LOW" : "HIGH")
+                .append("   ").append((int) tView).append("/20 s");
+        c.drawText(sb.toString(), 44f, 62f, text);
+        text.setTextSize(24f);
+        text.setColor(0xFFFFFFFF);
+        sb.setLength(0);
+        sb.append("fps ").append((int) s.fps()).append("  (").append((int) s.avgMs()).append(" ms, worst ").append((int) s.maxMs())
+                .append(")   terrain tris ").append(s.terrainTris()).append("   draws ").append(s.draws()).append("   builds/s ")
+                .append(s.buildsPerSec()).append("   water step ").append(s.waterStep());
+        c.drawText(sb.toString(), 44f, 100f, text);
+        sb.setLength(0);
+        sb.append("native heap ").append((int) (Debug.getNativeHeapAllocatedSize() / 1048576L)).append(" MB   world load ")
+                .append(loadMs).append(" ms   first image ").append(firstImageMs < 0 ? "..." : firstImageMs + " ms")
+                .append("   last chunk build ").append((int) s.lastBuildMs()).append(" ms");
+        c.drawText(sb.toString(), 44f, 134f, text);
+        if (markers) {
+            sb.setLength(0);
+            sb.append("markers (CPU wave height m): ");
+            for (int i = 0; i < 10; i++) {
+                float dist = 6f + i * 5f;
+                float h = waves.height(eyeX + (float) Math.sin(yawRad) * dist, eyeZ + (float) Math.cos(yawRad) * dist, clock, 100f);
+                sb.append(Math.round(h * 100f) / 100f).append(' ');
+            }
+            c.drawText(sb.toString(), 44f, 168f, text);
+        }
+        text.setTextSize(20f);
+        text.setColor(0xFFB0BEC5);
+        c.drawText("OK: High/Low   Left/Right: viewpoint   Play/Pause: markers   Back: leave", 44f, 204f, text);
+        if (saved) {
+            text.setColor(0xFF81C784);
+            c.drawText("Done. Table saved to " + savedPath, 44f, 240f, text);
+        }
+        text.setTextSize(20f);
+        text.setColor(0xFFFFFFFF);
+        float y = 270f;
+        for (int i = 0; i < N && y < 320f; i++) {
+            if (visited[i] && i != view) {
+                c.drawText(NAME[i] + ": min " + (int) minFps[i] + " avg " + (int) (sumFps[i] / Math.max(1, samples[i])), 44f + (i % 4) * 280f,
+                        y + (i / 4) * 24f, text);
+            }
+        }
+    }
+}

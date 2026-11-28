@@ -261,6 +261,27 @@ public final class WaterRenderer {
         return tris;
     }
 
+    /**
+     * Draws round markers (x, y, z, alpha each) as large points; used to compare the CPU wave height with the shader surface.
+     * @param vp view-projection matrix
+     * @param data the markers
+     * @param count how many
+     */
+    public void drawMarkers(float[] vp, float[] data, int count) {
+        if (dropProg == 0 || count <= 0) return;
+        GLES20.glUseProgram(dropProg);
+        GLES20.glUniformMatrix4fv(uDropVp, 1, false, vp, 0);
+        GLES20.glUniform1f(uPointScale, 260f);
+        dropStage.clear();
+        int n = Math.min(count, WaterEffects.DROPS);
+        dropStage.put(data, 0, n * 4).position(0);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glEnableVertexAttribArray(0);
+        GLES20.glVertexAttribPointer(0, 4, GLES20.GL_FLOAT, false, 16, dropStage);
+        GLES20.glDrawArrays(GLES20.GL_POINTS, 0, n);
+        GLES20.glDisableVertexAttribArray(0);
+    }
+
     /** @return the grid (for tests and the CPU/GPU marker check) */
     public WaterGrid grid() {
         return grid;

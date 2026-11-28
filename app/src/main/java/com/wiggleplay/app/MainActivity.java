@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
 
     private GameView gameView;
     private RaceGlView raceGl;
+    private com.wiggleplay.app.gl.fishing.FishGlView fishGl;
     private FrameLayout root;
     private DebugPoseView debugView;
     private boolean debugMode = false;
@@ -181,9 +182,14 @@ public class MainActivity extends Activity {
         // the race needs the GL view, which is made after the other scenes
         scenes.register("race", settings.host(new com.wiggleplay.app.games.race.RaceScene(env, raceGl)));
         scenes.register("racetruck", settings.host(new com.wiggleplay.app.scenes.RaceTruckScene(env, raceGl)));   // T-34
+        fishGl = new com.wiggleplay.app.gl.fishing.FishGlView(this);
+        com.wiggleplay.app.games.fishing.WorldTestScene.scripted = getIntent() != null ? getIntent().getStringExtra("fishworld_cam") : null;
+        scenes.register("fishworld", settings.host(new com.wiggleplay.app.games.fishing.WorldTestScene(env, fishGl, this)));
         root = new FrameLayout(this);
         root.setBackgroundColor(android.graphics.Color.BLACK);
         root.addView(raceGl, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        root.addView(fishGl, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
         root.addView(gameView, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -197,6 +203,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         raceGl.onResume();
+        fishGl.onResume();
         // Always start the hub: without the camera permission it runs in test mode until the permission is granted.
         hub.start(this);
         if (!savedApplied) { // the light boost lives in the camera engine, which exists once the hub has started
@@ -217,6 +224,7 @@ public class MainActivity extends Activity {
         music.stop(0);
         hub.stop(); // releases the webcam so Zoom etc. can use it
         raceGl.onPause();
+        fishGl.onPause();
         super.onPause();
     }
 
