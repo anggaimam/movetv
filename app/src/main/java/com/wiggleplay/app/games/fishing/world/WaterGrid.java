@@ -21,6 +21,9 @@ public final class WaterGrid {
     public static final int STRIDE = 3;
 
     private final WorldData wd;
+    /** Grid spacing of the inner ring when it is coarse (ladder step 2), metres. */
+    public static final float COARSE_SPACING = 3f;
+    private final float[] spacing = {SPACING[0], SPACING[1], SPACING[2]};
     private final int[] half = new int[RINGS];     // lattice points each side of the centre
     private final int[] dim = new int[RINGS];
     private final int[] vOffset = new int[RINGS + 1];
@@ -31,6 +34,7 @@ public final class WaterGrid {
     private final int[][] keyI = new int[RINGS][];
     private final int[][] keyJ = new int[RINGS][];
     private int depthSamples;
+    private boolean coarse;
 
     /**
      * Creates the grid and its constant index lists.
@@ -56,7 +60,7 @@ public final class WaterGrid {
 
     private void buildIndices(int r) {
         int d = dim[r], n = half[r];
-        int hole = Math.round(INNER[r] / SPACING[r]);
+        int hole = Math.round(INNER[r] / spacing[r]);
         short[] tmp = new short[(d - 1) * (d - 1) * 6];
         int c = 0;
         for (int j = 0; j < d - 1; j++) {
@@ -84,7 +88,7 @@ public final class WaterGrid {
      */
     public void update(float camX, float camZ) {
         for (int r = 0; r < RINGS; r++) {
-            float s = SPACING[r];
+            float s = spacing[r];
             int ci = Math.round(camX / s), cj = Math.round(camZ / s), n = half[r], d = dim[r];
             int base = vOffset[r] * STRIDE;
             int o = base;
@@ -123,7 +127,26 @@ public final class WaterGrid {
 
     /** @return the vertex count of a ring */
     public int vertexCount(int ring) {
-        return vOffset[ring + 1] - vOffset[ring];
+        return dim[ring] * dim[ring];
+    }
+
+    /** @return the grid spacing of a ring now in use */
+    public float spacing(int ring) {
+        return spacing[ring];
+    }
+
+    /**
+     * Switches the inner ring between the 1.5 m and the coarse 3 m grid (ladder step 2). The vertex offsets of the rings do not move.
+     * @param on true for the coarse grid
+     */
+    public void setCoarseInner(boolean on) {
+        if (on == coarse) return;
+        coarse = on;
+        spacing[0] = on ? COARSE_SPACING : SPACING[0];
+        half[0] = Math.round(OUTER[0] / spacing[0]);
+        dim[0] = 2 * half[0] + 1;
+        java.util.Arrays.fill(keyI[0], Integer.MIN_VALUE);
+        buildIndices(0);
     }
 
     /** @return the triangle indices of a ring (relative to its first vertex; constant) */
