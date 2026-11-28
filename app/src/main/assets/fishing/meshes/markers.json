@@ -1,0 +1,307 @@
+{
+ "fish_brook_trout_far": {
+  "nose": [
+   0.0,
+   0.0,
+   0.225
+  ]
+ },
+ "fish_brook_trout_mid": {
+  "nose": [
+   0.0,
+   0.0,
+   0.225
+  ]
+ },
+ "fish_brook_trout_near": {
+  "nose": [
+   0.0,
+   0.0,
+   0.225
+  ]
+ },
+ "fish_carp": {
+  "nose": [
+   0.0,
+   0.0,
+   0.3
+  ]
+ },
+ "fish_lake_trout_far": {
+  "nose": [
+   0.0,
+   0.0,
+   0.45
+  ]
+ },
+ "fish_lake_trout_mid": {
+  "nose": [
+   0.0,
+   0.0,
+   0.45
+  ]
+ },
+ "fish_lake_trout_near": {
+  "nose": [
+   0.0,
+   0.0,
+   0.45
+  ]
+ },
+ "fish_perch": {
+  "nose": [
+   0.0,
+   0.0,
+   0.135
+  ]
+ },
+ "fish_pike_far": {
+  "nose": [
+   0.0,
+   0.0,
+   0.57
+  ]
+ },
+ "fish_pike_mid": {
+  "nose": [
+   0.0,
+   0.0,
+   0.57
+  ]
+ },
+ "fish_pike_near": {
+  "nose": [
+   0.0,
+   0.0,
+   0.57
+  ]
+ },
+ "fish_rainbow_trout_far": {
+  "nose": [
+   0.0,
+   0.0,
+   0.3
+  ]
+ },
+ "fish_rainbow_trout_mid": {
+  "nose": [
+   0.0,
+   0.0,
+   0.3
+  ]
+ },
+ "fish_rainbow_trout_near": {
+  "nose": [
+   0.0,
+   0.0,
+   0.3
+  ]
+ },
+ "fish_smallmouth": {
+  "nose": [
+   0.0,
+   0.0,
+   0.15
+  ]
+ },
+ "fish_walleye_far": {
+  "nose": [
+   0.0,
+   0.0,
+   0.325
+  ]
+ },
+ "fish_walleye_mid": {
+  "nose": [
+   0.0,
+   0.0,
+   0.325
+  ]
+ },
+ "fish_walleye_near": {
+  "nose": [
+   0.0,
+   0.0,
+   0.325
+  ]
+ },
+ "lure_bobber": {
+  "eyeletA": [
+   0.0,
+   0.018,
+   0.0
+  ],
+  "hookPoint": [
+   0.0,
+   -0.018,
+   0.0
+  ]
+ },
+ "lure_grub": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hookPoint": [
+   0.001,
+   -0.005,
+   -0.053
+  ]
+ },
+ "lure_hardbait": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hookPoint": [
+   0.008,
+   -0.01,
+   -0.047
+  ]
+ },
+ "lure_hook": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hookPoint": [
+   -0.001,
+   -0.002,
+   -0.038
+  ]
+ },
+ "lure_paddletail": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hookPoint": [
+   -0.001,
+   -0.004,
+   -0.052
+  ]
+ },
+ "lure_popper": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hookPoint": [
+   0.0,
+   -0.021,
+   -0.036
+  ]
+ },
+ "lure_sinker": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "hookPoint": [
+   -0.001,
+   -0.006,
+   -0.012
+  ]
+ },
+ "lure_spoon": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hookPoint": [
+   0.0,
+   -0.02,
+   -0.064
+  ]
+ },
+ "lure_worm": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hookPoint": [
+   0.0,
+   0.0,
+   -0.08
+  ]
+ },
+ "lure_zighead": {
+  "eyeletA": [
+   0.0,
+   0.0,
+   -0.0
+  ],
+  "hookPoint": [
+   -0.004,
+   -0.004,
+   -0.026
+  ]
+ },
+ "rod": {
+  "grip": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "tip": [
+   -0.001,
+   0.014,
+   1.634
+  ],
+  "reelPivot": [
+   0.007,
+   -0.077,
+   0.246
+  ],
+  "crankArmEnd": [
+   -0.003,
+   -0.046,
+   0.277
+  ]
+ },
+ "ship": {
+  "pov": [
+   0.004,
+   3.582,
+   3.25
+  ],
+  "anchorPoint": [
+   0.008,
+   2.111,
+   4.25
+  ],
+  "lamp": [
+   -0.021,
+   3.311,
+   -3.678
+  ],
+  "wakeLeft": [
+   -0.442,
+   0.0,
+   0.774
+  ],
+  "wakeRight": [
+   0.479,
+   0.0,
+   0.774
+  ],
+  "sternChurn": [
+   0.01,
+   0.0,
+   -4.055
+  ],
+  "bowSpray": [
+   0.0,
+   0.0,
+   3.375
+  ]
+ }
+}

@@ -1,0 +1,16 @@
+# Gone Fishing source assets: one line per file. Licence confirmation is pending.
+# Format: file | author or source URL | licence | processed use
+# The sources live in the private repository wiggleplay-assets and are NOT in this repository; only converted
+# .mesh files are. Angga fills in the licence column before any public release.
+boat/Fishing_Ship_Asset.fbx | unknown | TO BE FILLED BY ANGGA | hero boat: decimated to 8,000 and 2,500 triangles, recoloured through palette ramps
+boat/Old_boat_Mesh.obj | unknown | TO BE FILLED BY ANGGA | not used (spare)
+rod/spinig02.fbx | unknown | TO BE FILLED BY ANGGA | rod and reel (crank split off when separable), decimated, recoloured
+lures/Fishing/Fishing_HardBait.fbx | unknown | TO BE FILLED BY ANGGA | lure, decimated, recoloured
+lures/Fishing/Fishing_PaddleTail.fbx | unknown | TO BE FILLED BY ANGGA | lure, decimated, recoloured
+lures/Fishing/Fishing_Single_Tail_Grub.fbx | unknown | TO BE FILLED BY ANGGA | lure, decimated, recoloured
+lures/Fishing/Fishing_ZigHead.fbx | unknown | TO BE FILLED BY ANGGA | lure, decimated, recoloured
+lures/Fishing/Fishing_Hook.fbx | unknown | TO BE FILLED BY ANGGA | lure, decimated, recoloured
+lures/Fishing/Fishing_Sinker.fbx | unknown | TO BE FILLED BY ANGGA | lure, decimated, recoloured
+fish/carp_with_armature.obj | unknown | TO BE FILLED BY ANGGA | carp, perch and smallmouth bodies, recoloured (texture Fish_bake.png not used)
+fish/Tailorsculpted_LODS.obj | unknown | TO BE FILLED BY ANGGA | trout, walleye, pike and lake trout bodies (LOD1/2/3), recoloured
+fish/truchaarcoiris.blend | unknown | TO BE FILLED BY ANGGA | not used (no Blender on the builder)

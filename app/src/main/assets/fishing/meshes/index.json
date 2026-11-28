@@ -1,0 +1,1138 @@
+{
+ "version": 1,
+ "note": "Register every ramp with PaletteSwatches.setRamp(swatch, dark, light) before drawing; uv is baked.",
+ "rampBase": 0,
+ "ramps": [
+  {
+   "name": "bobber_red",
+   "swatch": 0,
+   "dark": "#8E1C1C",
+   "light": "#E84545"
+  },
+  {
+   "name": "bobber_white",
+   "swatch": 1,
+   "dark": "#AEB3BC",
+   "light": "#FFFFFF"
+  },
+  {
+   "name": "brook",
+   "swatch": 2,
+   "dark": "#4A5B33",
+   "light": "#E9E2C0"
+  },
+  {
+   "name": "brook_belly",
+   "swatch": 3,
+   "dark": "#C95A18",
+   "light": "#F6A04A"
+  },
+  {
+   "name": "brook_spot",
+   "swatch": 4,
+   "dark": "#CFC9A0",
+   "light": "#FFFBE0"
+  },
+  {
+   "name": "c_010101121212",
+   "swatch": 5,
+   "dark": "#010101",
+   "light": "#121212"
+  },
+  {
+   "name": "c_030303161616",
+   "swatch": 6,
+   "dark": "#030303",
+   "light": "#161616"
+  },
+  {
+   "name": "c_040404171717",
+   "swatch": 7,
+   "dark": "#040404",
+   "light": "#171717"
+  },
+  {
+   "name": "c_0C0C0C282828",
+   "swatch": 8,
+   "dark": "#0C0C0C",
+   "light": "#282828"
+  },
+  {
+   "name": "c_191919414141",
+   "swatch": 9,
+   "dark": "#191919",
+   "light": "#414141"
+  },
+  {
+   "name": "c_270E045C2C17",
+   "swatch": 10,
+   "dark": "#270E04",
+   "light": "#5C2C17"
+  },
+  {
+   "name": "c_578C42BAFF91",
+   "swatch": 11,
+   "dark": "#578C42",
+   "light": "#BAFF91"
+  },
+  {
+   "name": "c_6F7174E8EEF2",
+   "swatch": 12,
+   "dark": "#6F7174",
+   "light": "#E8EEF2"
+  },
+  {
+   "name": "c_700B0BEC2525",
+   "swatch": 13,
+   "dark": "#700B0B",
+   "light": "#EC2525"
+  },
+  {
+   "name": "c_705430ECB46D",
+   "swatch": 14,
+   "dark": "#705430",
+   "light": "#ECB46D"
+  },
+  {
+   "name": "c_868479FFFFFD",
+   "swatch": 15,
+   "dark": "#868479",
+   "light": "#FFFFFD"
+  },
+  {
+   "name": "cabin",
+   "swatch": 16,
+   "dark": "#A89E8C",
+   "light": "#F6F0E2"
+  },
+  {
+   "name": "carp",
+   "swatch": 17,
+   "dark": "#5A4720",
+   "light": "#E8D69E"
+  },
+  {
+   "name": "fin_dark",
+   "swatch": 18,
+   "dark": "#3A3A2A",
+   "light": "#8A8A6A"
+  },
+  {
+   "name": "fish_eye",
+   "swatch": 19,
+   "dark": "#0E0E0E",
+   "light": "#F4F0DC"
+  },
+  {
+   "name": "hook_steel",
+   "swatch": 20,
+   "dark": "#3A3F43",
+   "light": "#9AA0A5"
+  },
+  {
+   "name": "hull",
+   "swatch": 21,
+   "dark": "#7A2620",
+   "light": "#E0564A"
+  },
+  {
+   "name": "interior",
+   "swatch": 22,
+   "dark": "#8C7B5E",
+   "light": "#F1E8D2"
+  },
+  {
+   "name": "lake_spot",
+   "swatch": 23,
+   "dark": "#A9B0AC",
+   "light": "#F2F5F2"
+  },
+  {
+   "name": "lake_trout",
+   "swatch": 24,
+   "dark": "#3E4A45",
+   "light": "#D6DCD6"
+  },
+  {
+   "name": "lit",
+   "swatch": 25,
+   "dark": "#C9A75A",
+   "light": "#F7E3A6"
+  },
+  {
+   "name": "perch",
+   "swatch": 26,
+   "dark": "#47602A",
+   "light": "#EDE6A0"
+  },
+  {
+   "name": "perch_belly",
+   "swatch": 27,
+   "dark": "#C9A23A",
+   "light": "#F6E9A8"
+  },
+  {
+   "name": "perch_fin",
+   "swatch": 28,
+   "dark": "#A8301C",
+   "light": "#F07A4A"
+  },
+  {
+   "name": "pike",
+   "swatch": 29,
+   "dark": "#3E5A2C",
+   "light": "#DCE0A8"
+  },
+  {
+   "name": "pike_spot",
+   "swatch": 30,
+   "dark": "#B6C07A",
+   "light": "#EEF2B8"
+  },
+  {
+   "name": "popper_body",
+   "swatch": 31,
+   "dark": "#A8481F",
+   "light": "#F5C06A"
+  },
+  {
+   "name": "rainbow",
+   "swatch": 32,
+   "dark": "#4E5E40",
+   "light": "#E9EDE4"
+  },
+  {
+   "name": "rainbow_stripe",
+   "swatch": 33,
+   "dark": "#B84A6E",
+   "light": "#F2A0BC"
+  },
+  {
+   "name": "rod_blank",
+   "swatch": 34,
+   "dark": "#1C4756",
+   "light": "#4A93AD"
+  },
+  {
+   "name": "rod_crank",
+   "swatch": 35,
+   "dark": "#5E656B",
+   "light": "#D8DEE2"
+  },
+  {
+   "name": "rod_grip",
+   "swatch": 36,
+   "dark": "#4A3320",
+   "light": "#8A6540"
+  },
+  {
+   "name": "rod_reel",
+   "swatch": 37,
+   "dark": "#5E656B",
+   "light": "#C9D0D4"
+  },
+  {
+   "name": "smallmouth",
+   "swatch": 38,
+   "dark": "#6B4A22",
+   "light": "#E3CE92"
+  },
+  {
+   "name": "spoon_blade",
+   "swatch": 39,
+   "dark": "#8E989F",
+   "light": "#F4F7F8"
+  },
+  {
+   "name": "walleye",
+   "swatch": 40,
+   "dark": "#5E6A28",
+   "light": "#EBD98A"
+  },
+  {
+   "name": "walleye_eye",
+   "swatch": 41,
+   "dark": "#2A2A12",
+   "light": "#F8F4C8"
+  },
+  {
+   "name": "window",
+   "swatch": 42,
+   "dark": "#2E4A63",
+   "light": "#8FB8D8"
+  },
+  {
+   "name": "worm_pink",
+   "swatch": 43,
+   "dark": "#7A2E4B",
+   "light": "#E07AA0"
+  }
+ ],
+ "meshes": {
+  "fish_brook_trout_far": {
+   "file": "fish_brook_trout_far.mesh",
+   "tris": 155,
+   "verts": 295,
+   "sizeM": [
+    0.07,
+    0.169,
+    0.45
+   ],
+   "boundsMin": [
+    -0.035,
+    -0.085,
+    -0.225
+   ],
+   "boundsMax": [
+    0.035,
+    0.085,
+    0.225
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "brook_trout",
+   "level": "far",
+   "sourceTris": 155,
+   "errorPct": 0.0
+  },
+  "fish_brook_trout_mid": {
+   "file": "fish_brook_trout_mid.mesh",
+   "tris": 299,
+   "verts": 523,
+   "sizeM": [
+    0.085,
+    0.169,
+    0.45
+   ],
+   "boundsMin": [
+    -0.042,
+    -0.085,
+    -0.225
+   ],
+   "boundsMax": [
+    0.042,
+    0.085,
+    0.225
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "brook_trout",
+   "level": "mid",
+   "sourceTris": 299,
+   "errorPct": 0.0
+  },
+  "fish_brook_trout_near": {
+   "file": "fish_brook_trout_near.mesh",
+   "tris": 1630,
+   "verts": 2016,
+   "sizeM": [
+    0.083,
+    0.175,
+    0.45
+   ],
+   "boundsMin": [
+    -0.041,
+    -0.087,
+    -0.225
+   ],
+   "boundsMax": [
+    0.041,
+    0.087,
+    0.225
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "brook_trout",
+   "level": "near",
+   "sourceTris": 1630,
+   "errorPct": 0.0
+  },
+  "fish_carp": {
+   "file": "fish_carp.mesh",
+   "tris": 978,
+   "verts": 806,
+   "sizeM": [
+    0.062,
+    0.212,
+    0.6
+   ],
+   "boundsMin": [
+    -0.031,
+    -0.106,
+    -0.3
+   ],
+   "boundsMax": [
+    0.031,
+    0.106,
+    0.3
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "carp",
+   "level": "near",
+   "sourceTris": 978,
+   "errorPct": 0.0
+  },
+  "fish_lake_trout_far": {
+   "file": "fish_lake_trout_far.mesh",
+   "tris": 155,
+   "verts": 293,
+   "sizeM": [
+    0.141,
+    0.339,
+    0.879
+   ],
+   "boundsMin": [
+    -0.07,
+    -0.169,
+    -0.429
+   ],
+   "boundsMax": [
+    0.07,
+    0.169,
+    0.45
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "lake_trout",
+   "level": "far",
+   "sourceTris": 155,
+   "errorPct": 0.0
+  },
+  "fish_lake_trout_mid": {
+   "file": "fish_lake_trout_mid.mesh",
+   "tris": 299,
+   "verts": 488,
+   "sizeM": [
+    0.169,
+    0.338,
+    0.88
+   ],
+   "boundsMin": [
+    -0.085,
+    -0.169,
+    -0.43
+   ],
+   "boundsMax": [
+    0.085,
+    0.169,
+    0.45
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "lake_trout",
+   "level": "mid",
+   "sourceTris": 299,
+   "errorPct": 0.0
+  },
+  "fish_lake_trout_near": {
+   "file": "fish_lake_trout_near.mesh",
+   "tris": 1630,
+   "verts": 2039,
+   "sizeM": [
+    0.165,
+    0.35,
+    0.877
+   ],
+   "boundsMin": [
+    -0.083,
+    -0.175,
+    -0.427
+   ],
+   "boundsMax": [
+    0.083,
+    0.175,
+    0.45
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "lake_trout",
+   "level": "near",
+   "sourceTris": 1630,
+   "errorPct": 0.0
+  },
+  "fish_perch": {
+   "file": "fish_perch.mesh",
+   "tris": 992,
+   "verts": 914,
+   "sizeM": [
+    0.028,
+    0.144,
+    0.27
+   ],
+   "boundsMin": [
+    -0.014,
+    -0.06,
+    -0.135
+   ],
+   "boundsMax": [
+    0.014,
+    0.084,
+    0.135
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "perch",
+   "level": "near",
+   "sourceTris": 978,
+   "errorPct": 0.0
+  },
+  "fish_pike_far": {
+   "file": "fish_pike_far.mesh",
+   "tris": 165,
+   "verts": 283,
+   "sizeM": [
+    0.125,
+    0.376,
+    1.07
+   ],
+   "boundsMin": [
+    -0.063,
+    -0.188,
+    -0.5
+   ],
+   "boundsMax": [
+    0.063,
+    0.188,
+    0.57
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "pike",
+   "level": "far",
+   "sourceTris": 155,
+   "errorPct": 0.0
+  },
+  "fish_pike_mid": {
+   "file": "fish_pike_mid.mesh",
+   "tris": 309,
+   "verts": 474,
+   "sizeM": [
+    0.151,
+    0.376,
+    1.07
+   ],
+   "boundsMin": [
+    -0.075,
+    -0.188,
+    -0.5
+   ],
+   "boundsMax": [
+    0.075,
+    0.188,
+    0.57
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "pike",
+   "level": "mid",
+   "sourceTris": 299,
+   "errorPct": 0.0
+  },
+  "fish_pike_near": {
+   "file": "fish_pike_near.mesh",
+   "tris": 1640,
+   "verts": 1857,
+   "sizeM": [
+    0.147,
+    0.389,
+    1.07
+   ],
+   "boundsMin": [
+    -0.073,
+    -0.194,
+    -0.5
+   ],
+   "boundsMax": [
+    0.073,
+    0.194,
+    0.57
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "pike",
+   "level": "near",
+   "sourceTris": 1630,
+   "errorPct": 0.0
+  },
+  "fish_rainbow_trout_far": {
+   "file": "fish_rainbow_trout_far.mesh",
+   "tris": 155,
+   "verts": 293,
+   "sizeM": [
+    0.094,
+    0.226,
+    0.6
+   ],
+   "boundsMin": [
+    -0.047,
+    -0.113,
+    -0.3
+   ],
+   "boundsMax": [
+    0.047,
+    0.113,
+    0.3
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "rainbow_trout",
+   "level": "far",
+   "sourceTris": 155,
+   "errorPct": 0.0
+  },
+  "fish_rainbow_trout_mid": {
+   "file": "fish_rainbow_trout_mid.mesh",
+   "tris": 299,
+   "verts": 510,
+   "sizeM": [
+    0.113,
+    0.226,
+    0.6
+   ],
+   "boundsMin": [
+    -0.056,
+    -0.113,
+    -0.3
+   ],
+   "boundsMax": [
+    0.056,
+    0.113,
+    0.3
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "rainbow_trout",
+   "level": "mid",
+   "sourceTris": 299,
+   "errorPct": 0.0
+  },
+  "fish_rainbow_trout_near": {
+   "file": "fish_rainbow_trout_near.mesh",
+   "tris": 1630,
+   "verts": 1980,
+   "sizeM": [
+    0.11,
+    0.233,
+    0.6
+   ],
+   "boundsMin": [
+    -0.055,
+    -0.117,
+    -0.3
+   ],
+   "boundsMax": [
+    0.055,
+    0.117,
+    0.3
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "rainbow_trout",
+   "level": "near",
+   "sourceTris": 1630,
+   "errorPct": 0.0
+  },
+  "fish_smallmouth": {
+   "file": "fish_smallmouth.mesh",
+   "tris": 978,
+   "verts": 806,
+   "sizeM": [
+    0.031,
+    0.106,
+    0.3
+   ],
+   "boundsMin": [
+    -0.016,
+    -0.053,
+    -0.15
+   ],
+   "boundsMax": [
+    0.016,
+    0.053,
+    0.15
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "smallmouth",
+   "level": "near",
+   "sourceTris": 978,
+   "errorPct": 0.0
+  },
+  "fish_walleye_far": {
+   "file": "fish_walleye_far.mesh",
+   "tris": 187,
+   "verts": 309,
+   "sizeM": [
+    0.102,
+    0.245,
+    0.65
+   ],
+   "boundsMin": [
+    -0.051,
+    -0.122,
+    -0.325
+   ],
+   "boundsMax": [
+    0.051,
+    0.122,
+    0.325
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "walleye",
+   "level": "far",
+   "sourceTris": 155,
+   "errorPct": 0.0
+  },
+  "fish_walleye_mid": {
+   "file": "fish_walleye_mid.mesh",
+   "tris": 331,
+   "verts": 500,
+   "sizeM": [
+    0.122,
+    0.244,
+    0.65
+   ],
+   "boundsMin": [
+    -0.061,
+    -0.122,
+    -0.325
+   ],
+   "boundsMax": [
+    0.061,
+    0.122,
+    0.325
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "walleye",
+   "level": "mid",
+   "sourceTris": 299,
+   "errorPct": 0.0
+  },
+  "fish_walleye_near": {
+   "file": "fish_walleye_near.mesh",
+   "tris": 1662,
+   "verts": 1851,
+   "sizeM": [
+    0.119,
+    0.253,
+    0.65
+   ],
+   "boundsMin": [
+    -0.06,
+    -0.126,
+    -0.325
+   ],
+   "boundsMax": [
+    0.06,
+    0.126,
+    0.325
+   ],
+   "parts": [
+    "body"
+   ],
+   "species": "walleye",
+   "level": "near",
+   "sourceTris": 1630,
+   "errorPct": 0.0
+  },
+  "lure_bobber": {
+   "file": "lure_bobber.mesh",
+   "tris": 144,
+   "verts": 146,
+   "sizeM": [
+    0.035,
+    0.036,
+    0.035
+   ],
+   "boundsMin": [
+    -0.018,
+    -0.018,
+    -0.018
+   ],
+   "boundsMax": [
+    0.018,
+    0.018,
+    0.018
+   ],
+   "parts": [
+    "main"
+   ],
+   "procedural": true,
+   "shinyParts": []
+  },
+  "lure_grub": {
+   "file": "lure_grub.mesh",
+   "tris": 400,
+   "verts": 426,
+   "sizeM": [
+    0.018,
+    0.01,
+    0.07
+   ],
+   "boundsMin": [
+    -0.011,
+    -0.005,
+    -0.07
+   ],
+   "boundsMax": [
+    0.007,
+    0.005,
+    0.0
+   ],
+   "parts": [
+    "main"
+   ],
+   "sourceTris": 4288,
+   "errorPct": 0.535,
+   "exceedsErrorLimit": false,
+   "shinyParts": []
+  },
+  "lure_hardbait": {
+   "file": "lure_hardbait.mesh",
+   "tris": 892,
+   "verts": 1232,
+   "sizeM": [
+    0.043,
+    0.021,
+    0.09
+   ],
+   "boundsMin": [
+    -0.01,
+    -0.011,
+    -0.09
+   ],
+   "boundsMax": [
+    0.034,
+    0.01,
+    0.0
+   ],
+   "parts": [
+    "main"
+   ],
+   "sourceTris": 19588,
+   "errorPct": 0.556,
+   "exceedsErrorLimit": false,
+   "shinyParts": []
+  },
+  "lure_hook": {
+   "file": "lure_hook.mesh",
+   "tris": 248,
+   "verts": 497,
+   "sizeM": [
+    0.02,
+    0.004,
+    0.04
+   ],
+   "boundsMin": [
+    -0.011,
+    -0.002,
+    -0.04
+   ],
+   "boundsMax": [
+    0.008,
+    0.002,
+    0.0
+   ],
+   "parts": [
+    "main"
+   ],
+   "sourceTris": 7358,
+   "errorPct": 1.459,
+   "exceedsErrorLimit": false,
+   "shinyParts": []
+  },
+  "lure_paddletail": {
+   "file": "lure_paddletail.mesh",
+   "tris": 700,
+   "verts": 632,
+   "sizeM": [
+    0.011,
+    0.009,
+    0.08
+   ],
+   "boundsMin": [
+    -0.006,
+    -0.004,
+    -0.08
+   ],
+   "boundsMax": [
+    0.005,
+    0.004,
+    0.0
+   ],
+   "parts": [
+    "main"
+   ],
+   "sourceTris": 7168,
+   "errorPct": 0.33,
+   "exceedsErrorLimit": false,
+   "shinyParts": []
+  },
+  "lure_popper": {
+   "file": "lure_popper.mesh",
+   "tris": 196,
+   "verts": 227,
+   "sizeM": [
+    0.024,
+    0.032,
+    0.062
+   ],
+   "boundsMin": [
+    -0.012,
+    -0.022,
+    -0.06
+   ],
+   "boundsMax": [
+    0.012,
+    0.01,
+    0.002
+   ],
+   "parts": [
+    "main"
+   ],
+   "procedural": true,
+   "shinyParts": []
+  },
+  "lure_sinker": {
+   "file": "lure_sinker.mesh",
+   "tris": 200,
+   "verts": 284,
+   "sizeM": [
+    0.011,
+    0.011,
+    0.018
+   ],
+   "boundsMin": [
+    -0.006,
+    -0.006,
+    -0.019
+   ],
+   "boundsMax": [
+    0.006,
+    0.006,
+    -0.0
+   ],
+   "parts": [
+    "main"
+   ],
+   "sourceTris": 5376,
+   "errorPct": 11.219,
+   "exceedsErrorLimit": true,
+   "shinyParts": []
+  },
+  "lure_spoon": {
+   "file": "lure_spoon.mesh",
+   "tris": 276,
+   "verts": 256,
+   "sizeM": [
+    0.023,
+    0.024,
+    0.078
+   ],
+   "boundsMin": [
+    -0.011,
+    -0.021,
+    -0.076
+   ],
+   "boundsMax": [
+    0.011,
+    0.003,
+    0.002
+   ],
+   "parts": [
+    "main",
+    "shiny"
+   ],
+   "procedural": true,
+   "shinyParts": [
+    "shiny"
+   ]
+  },
+  "lure_worm": {
+   "file": "lure_worm.mesh",
+   "tris": 120,
+   "verts": 162,
+   "sizeM": [
+    0.029,
+    0.017,
+    0.08
+   ],
+   "boundsMin": [
+    -0.014,
+    -0.008,
+    -0.08
+   ],
+   "boundsMax": [
+    0.015,
+    0.009,
+    -0.0
+   ],
+   "parts": [
+    "main"
+   ],
+   "procedural": true,
+   "shinyParts": []
+  },
+  "lure_zighead": {
+   "file": "lure_zighead.mesh",
+   "tris": 496,
+   "verts": 794,
+   "sizeM": [
+    0.012,
+    0.009,
+    0.03
+   ],
+   "boundsMin": [
+    -0.007,
+    -0.004,
+    -0.03
+   ],
+   "boundsMax": [
+    0.005,
+    0.004,
+    -0.0
+   ],
+   "parts": [
+    "main"
+   ],
+   "sourceTris": 7012,
+   "errorPct": 1.11,
+   "exceedsErrorLimit": false,
+   "shinyParts": []
+  },
+  "rod": {
+   "file": "rod.mesh",
+   "tris": 2240,
+   "verts": 2678,
+   "sizeM": [
+    0.057,
+    0.163,
+    1.9
+   ],
+   "boundsMin": [
+    -0.031,
+    -0.127,
+    -0.266
+   ],
+   "boundsMax": [
+    0.026,
+    0.037,
+    1.634
+   ],
+   "parts": [
+    "rod"
+   ],
+   "sourceTris": 11248,
+   "errorPct": 0.063,
+   "crankSeparable": true
+  },
+  "rod_crank": {
+   "file": "rod_crank.mesh",
+   "tris": 249,
+   "verts": 514,
+   "sizeM": [
+    0.06,
+    0.089,
+    0.089
+   ],
+   "boundsMin": [
+    -0.01,
+    -0.044,
+    -0.045
+   ],
+   "boundsMax": [
+    0.05,
+    0.045,
+    0.044
+   ],
+   "parts": [
+    "crank"
+   ],
+   "sourceTris": 992,
+   "errorPct": 0.227,
+   "originIs": "reelPivot"
+  },
+  "ship": {
+   "file": "ship.mesh",
+   "tris": 7913,
+   "verts": 11899,
+   "sizeM": [
+    4.233,
+    6.203,
+    8.5
+   ],
+   "boundsMin": [
+    -2.112,
+    -0.6,
+    -4.25
+   ],
+   "boundsMax": [
+    2.121,
+    5.603,
+    4.25
+   ],
+   "parts": [
+    "hull",
+    "light"
+   ],
+   "sourceTris": 22934,
+   "errorPct": 0.314,
+   "errorP995Pct": 0.15,
+   "exceedsErrorLimit": false,
+   "emissiveParts": [
+    "light"
+   ]
+  },
+  "ship_lod1": {
+   "file": "ship_lod1.mesh",
+   "tris": 2440,
+   "verts": 4776,
+   "sizeM": [
+    4.262,
+    6.203,
+    8.51
+   ],
+   "boundsMin": [
+    -2.125,
+    -0.6,
+    -4.25
+   ],
+   "boundsMax": [
+    2.137,
+    5.603,
+    4.26
+   ],
+   "parts": [
+    "hull",
+    "light"
+   ],
+   "sourceTris": 22934,
+   "errorPct": 4.431,
+   "errorP995Pct": 1.613,
+   "exceedsErrorLimit": true,
+   "emissiveParts": [
+    "light"
+   ]
+  }
+ }
+}

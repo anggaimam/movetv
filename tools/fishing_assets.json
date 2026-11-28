@@ -1,0 +1,455 @@
+{
+ "rampBase": 0,
+ "ramps": {
+  "hull": [
+   "#7A2620",
+   "#E0564A"
+  ],
+  "interior": [
+   "#8C7B5E",
+   "#F1E8D2"
+  ],
+  "window": [
+   "#2E4A63",
+   "#8FB8D8"
+  ],
+  "lit": [
+   "#C9A75A",
+   "#F7E3A6"
+  ],
+  "rod_blank": [
+   "#1C4756",
+   "#4A93AD"
+  ],
+  "rod_grip": [
+   "#4A3320",
+   "#8A6540"
+  ],
+  "rod_reel": [
+   "#5E656B",
+   "#C9D0D4"
+  ],
+  "rod_crank": [
+   "#5E656B",
+   "#D8DEE2"
+  ],
+  "spoon_blade": [
+   "#8E989F",
+   "#F4F7F8"
+  ],
+  "hook_steel": [
+   "#3A3F43",
+   "#9AA0A5"
+  ],
+  "popper_body": [
+   "#A8481F",
+   "#F5C06A"
+  ],
+  "bobber_red": [
+   "#8E1C1C",
+   "#E84545"
+  ],
+  "bobber_white": [
+   "#AEB3BC",
+   "#FFFFFF"
+  ],
+  "worm_pink": [
+   "#7A2E4B",
+   "#E07AA0"
+  ],
+  "carp": [
+   "#5A4720",
+   "#E8D69E"
+  ],
+  "perch": [
+   "#47602A",
+   "#EDE6A0"
+  ],
+  "perch_belly": [
+   "#C9A23A",
+   "#F6E9A8"
+  ],
+  "perch_fin": [
+   "#A8301C",
+   "#F07A4A"
+  ],
+  "brook": [
+   "#4A5B33",
+   "#E9E2C0"
+  ],
+  "brook_belly": [
+   "#C95A18",
+   "#F6A04A"
+  ],
+  "brook_spot": [
+   "#CFC9A0",
+   "#FFFBE0"
+  ],
+  "rainbow": [
+   "#4E5E40",
+   "#E9EDE4"
+  ],
+  "rainbow_stripe": [
+   "#B84A6E",
+   "#F2A0BC"
+  ],
+  "walleye": [
+   "#5E6A28",
+   "#EBD98A"
+  ],
+  "pike": [
+   "#3E5A2C",
+   "#DCE0A8"
+  ],
+  "pike_spot": [
+   "#B6C07A",
+   "#EEF2B8"
+  ],
+  "lake_trout": [
+   "#3E4A45",
+   "#D6DCD6"
+  ],
+  "lake_spot": [
+   "#A9B0AC",
+   "#F2F5F2"
+  ],
+  "smallmouth": [
+   "#6B4A22",
+   "#E3CE92"
+  ],
+  "fin_dark": [
+   "#3A3A2A",
+   "#8A8A6A"
+  ],
+  "fish_eye": [
+   "#0E0E0E",
+   "#F4F0DC"
+  ],
+  "walleye_eye": [
+   "#2A2A12",
+   "#F8F4C8"
+  ],
+  "cabin": [
+   "#A89E8C",
+   "#F6F0E2"
+  ]
+ },
+ "ship": {
+  "file": "boat/Fishing_Ship_Asset.fbx",
+  "lengthM": 8.5,
+  "head": "bow",
+  "minRatio": 1.15,
+  "origin": "hull",
+  "keelY": -0.6,
+  "tris": 8000,
+  "lod1": 2500,
+  "povBack": 1.0,
+  "materials": {
+   "Fishing_Ship": "hull",
+   "Boat_Interior": "interior",
+   "Windows": "window",
+   "Light": "lit"
+  },
+  "emissive": [
+   "Light"
+  ],
+  "bands": {
+   "Fishing_Ship": {
+    "splitY": 1.25,
+    "above": "cabin",
+    "below": "hull"
+   }
+  }
+ },
+ "rod": {
+  "file": "rod/spinig02.fbx",
+  "lengthM": 1.9,
+  "align": "none",
+  "head": "thin",
+  "origin": "butt",
+  "gripFrac": 0.14,
+  "tris": 2250,
+  "crankTris": 250,
+  "gripLen": 0.3,
+  "reelZone": 0.3,
+  "handleOffsetX": 0.03,
+  "materials": {
+   "blank": "rod_blank",
+   "grip": "rod_grip",
+   "reel": "rod_reel",
+   "crank": "rod_crank"
+  },
+  "offAxis": 0.18,
+  "handleX": 0.032
+ },
+ "lures": {
+  "hardbait": {
+   "file": "lures/Fishing/Fishing_HardBait.fbx",
+   "lengthM": 0.09,
+   "align": "pca",
+   "head": "mat:eyes",
+   "origin": "head",
+   "eyeMat": "eyes",
+   "eyeBack": 0.0,
+   "tris": 900,
+   "override": {
+    "eyes.001": "#F4F0DC",
+    "ac": "#C9CED2"
+   },
+   "shinyMaterials": []
+  },
+  "paddletail": {
+   "file": "lures/Fishing/Fishing_PaddleTail.fbx",
+   "lengthM": 0.08,
+   "align": "pca",
+   "head": "wide",
+   "origin": "head",
+   "tris": 700
+  },
+  "grub": {
+   "file": "lures/Fishing/Fishing_Single_Tail_Grub.fbx",
+   "lengthM": 0.07,
+   "align": "pca",
+   "head": "wide",
+   "origin": "head",
+   "tris": 400
+  },
+  "zighead": {
+   "file": "lures/Fishing/Fishing_ZigHead.fbx",
+   "lengthM": 0.03,
+   "align": "pca",
+   "head": "wide",
+   "origin": "head",
+   "tris": 500
+  },
+  "hook": {
+   "file": "lures/Fishing/Fishing_Hook.fbx",
+   "lengthM": 0.04,
+   "align": "pca",
+   "head": "wide",
+   "origin": "head",
+   "tris": 250
+  },
+  "sinker": {
+   "file": "lures/Fishing/Fishing_Sinker.fbx",
+   "lengthM": 0.02,
+   "align": "pca",
+   "head": "wide",
+   "origin": "head",
+   "tris": 200
+  }
+ },
+ "procedural": {
+  "spoon": {
+   "lengthM": 0.06,
+   "ramps": {
+    "blade": "spoon_blade",
+    "hook": "hook_steel"
+   }
+  },
+  "popper": {
+   "lengthM": 0.06,
+   "ramps": {
+    "body": "popper_body",
+    "hook": "hook_steel"
+   }
+  },
+  "bobber": {
+   "radiusM": 0.018,
+   "ramps": {
+    "red": "bobber_red",
+    "white": "bobber_white"
+   }
+  },
+  "worm": {
+   "lengthM": 0.08,
+   "ramps": {
+    "worm": "worm_pink"
+   }
+  }
+ },
+ "fish": {
+  "bases": {
+   "carp": {
+    "file": "fish/carp_with_armature.obj",
+    "head": "thick"
+   },
+   "tailor": {
+    "file": "fish/Tailorsculpted_LODS.obj",
+    "head": "thick",
+    "objects": {
+     "near": "Tailor_LOD1",
+     "mid": "Tailor_LOD2",
+     "far": "Tailor_LOD3"
+    }
+   }
+  },
+  "variants": {
+   "carp": {
+    "base": "carp",
+    "lengthM": 0.6,
+    "ramps": {
+     "body": "carp"
+    }
+   },
+   "perch": {
+    "base": "carp",
+    "lengthM": 0.27,
+    "heightMul": 1.25,
+    "spinyDorsal": true,
+    "ramps": {
+     "body": "perch",
+     "fin": "perch_fin",
+     "belly": "perch_belly"
+    },
+    "belly": {
+     "below": 0.32,
+     "ramp": "belly"
+    }
+   },
+   "smallmouth": {
+    "base": "carp",
+    "lengthM": 0.3,
+    "heightMul": 1.0,
+    "ramps": {
+     "body": "smallmouth"
+    }
+   },
+   "brook_trout": {
+    "base": "tailor",
+    "lengthM": 0.45,
+    "ramps": {
+     "body": "brook",
+     "belly": "brook_belly",
+     "spot": "brook_spot"
+    },
+    "belly": {
+     "below": 0.35,
+     "ramp": "belly"
+    },
+    "spots": {
+     "minNy": 0.15,
+     "fraction": 0.14,
+     "ramp": "spot"
+    },
+    "seed": 11
+   },
+   "rainbow_trout": {
+    "base": "tailor",
+    "lengthM": 0.6,
+    "ramps": {
+     "body": "rainbow",
+     "stripe": "rainbow_stripe"
+    },
+    "stripe": {
+     "lo": 0.4,
+     "hi": 0.56,
+     "ramp": "stripe"
+    }
+   },
+   "walleye": {
+    "base": "tailor",
+    "lengthM": 0.65,
+    "ramps": {
+     "body": "walleye",
+     "eye": "walleye_eye"
+    },
+    "eye": {
+     "zFrac": 0.84,
+     "yFrac": 0.55,
+     "radiusM": 0.022
+    }
+   },
+   "pike": {
+    "base": "tailor",
+    "lengthM": 1.0,
+    "widthMul": 0.8,
+    "ramps": {
+     "body": "pike",
+     "snout": "pike",
+     "spot": "pike_spot"
+    },
+    "snout": {
+     "width": 0.03,
+     "height": 0.03,
+     "length": 0.07
+    },
+    "spots": {
+     "minNy": 0.2,
+     "fraction": 0.16,
+     "ramp": "spot"
+    },
+    "seed": 23
+   },
+   "lake_trout": {
+    "base": "tailor",
+    "lengthM": 0.9,
+    "ramps": {
+     "body": "lake_trout",
+     "spot": "lake_spot"
+    },
+    "spots": {
+     "minNy": 0.1,
+     "fraction": 0.2,
+     "ramp": "spot"
+    },
+    "forkTail": {
+     "zone": 0.14,
+     "depth": 0.07,
+     "halfHeight": 0.5
+    },
+    "seed": 31
+   }
+  }
+ },
+ "sources": [
+  {
+   "file": "boat/Fishing_Ship_Asset.fbx",
+   "use": "hero boat: decimated to 8,000 and 2,500 triangles, recoloured through palette ramps"
+  },
+  {
+   "file": "boat/Old_boat_Mesh.obj",
+   "use": "not used (spare)"
+  },
+  {
+   "file": "rod/spinig02.fbx",
+   "use": "rod and reel (crank split off when separable), decimated, recoloured"
+  },
+  {
+   "file": "lures/Fishing/Fishing_HardBait.fbx",
+   "use": "lure, decimated, recoloured"
+  },
+  {
+   "file": "lures/Fishing/Fishing_PaddleTail.fbx",
+   "use": "lure, decimated, recoloured"
+  },
+  {
+   "file": "lures/Fishing/Fishing_Single_Tail_Grub.fbx",
+   "use": "lure, decimated, recoloured"
+  },
+  {
+   "file": "lures/Fishing/Fishing_ZigHead.fbx",
+   "use": "lure, decimated, recoloured"
+  },
+  {
+   "file": "lures/Fishing/Fishing_Hook.fbx",
+   "use": "lure, decimated, recoloured"
+  },
+  {
+   "file": "lures/Fishing/Fishing_Sinker.fbx",
+   "use": "lure, decimated, recoloured"
+  },
+  {
+   "file": "fish/carp_with_armature.obj",
+   "use": "carp, perch and smallmouth bodies, recoloured (texture Fish_bake.png not used)"
+  },
+  {
+   "file": "fish/Tailorsculpted_LODS.obj",
+   "use": "trout, walleye, pike and lake trout bodies (LOD1/2/3), recoloured"
+  },
+  {
+   "file": "fish/truchaarcoiris.blend",
+   "use": "not used (no Blender on the builder)"
+  }
+ ]
+}
