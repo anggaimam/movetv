@@ -1,0 +1,214 @@
+package com.wiggleplay.app.gl.fishing;
+
+import android.opengl.GLES20;
+import android.opengl.GLSurfaceView;
+
+import com.wiggleplay.app.games.fishing.world.WorldData;
+import com.wiggleplay.app.gl.Mat4;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.opengles.GL10;
+
+/**
+ * The GL thread of Gone Fishing: sky, chunked terrain, far ring, water, droplets. Everything the scene changes arrives through
+ * {@link #submit} (a copy under a lock).
+ */
+final class FishRenderer implements GLSurfaceView.Renderer {
+    static final float NEAR = 0.5f, FAR = 6000f;
+
+    private final WorldData world;
+    private final FishStats stats;
+    private final ChunkTerrain terrain;
+    private final FarTerrain far;
+    private final WaterRenderer water;
+    private final WaterEffects fx;
+    private final WaterQuality quality = new WaterQuality();
+    private final SkyLook look = new SkyLook();
+    private final Object lock = new Object();
+    private final FishFrame wanted = new FishFrame(), frame = new FishFrame();
+    private final Object fxLock;
+
+    private int terrainProg, skyProg;
+    private int tVp, tEye, tFogNear, tFogFar, tFogColor, sTop, sHorizon, sHorizonY;
+    private FloatBuffer quad;
+    private int surfaceW, surfaceH;
+    private boolean lowQuality;
+    private volatile float injectMs;
+    private volatile boolean resetQuality = true;
+    private final float[] proj = new float[16], view = new float[16], vp = new float[16];
+    private final float[] eye = new float[3], target = new float[3], up = {0f, 1f, 0f}, tmp3 = new float[3];
+    private float lastTime;
+    private boolean haveFrame;
+
+    FishRenderer(WorldData world, FishStats stats, WaterEffects fx, Object fxLock) {
+        this.world = world;
+        this.stats = stats;
+        this.fx = fx;
+        this.fxLock = fxLock;
+        terrain = new ChunkTerrain(world, stats);
+        far = new FarTerrain(world);
+        water = new WaterRenderer(world, fx, quality);
+        wanted.eyeY = 30f;
+        wanted.targetY = 30f;
+        wanted.targetZ = 1f;
+    }
+
+    void submit(FishFrame f) {
+        synchronized (lock) {
+            wanted.set(f);
+            haveFrame = true;
+        }
+    }
+
+    void setLow(boolean low) {
+        lowQuality = low;
+        terrain.setBudget(low ? 30000 : 45000);
+        resetQuality = true;
+    }
+
+    void injectFrameTime(float ms) {
+        injectMs = ms;
+    }
+
+    WaterQuality quality() {
+        return quality;
+    }
+
+    ChunkTerrain terrain() {
+        return terrain;
+    }
+
+    WaterRenderer water() {
+        return water;
+    }
+
+    void unload() {
+        terrain.unload();
+        far.unload();
+    }
+
+    @Override
+    public void onSurfaceCreated(GL10 unused, EGLConfig config) {
+        terrainProg = 0;
+        skyProg = 0;
+        terrain.onContextLost();
+        far.onContextLost();
+        water.onContextLost();
+        stats.reset();
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+        GLES20.glDepthFunc(GLES20.GL_LEQUAL);
+        GLES20.glDisable(GLES20.GL_CULL_FACE);
+        GLES20.glClearColor(look.horizon[0], look.horizon[1], look.horizon[2], 1f);
+    }
+
+    @Override
+    public void onSurfaceChanged(GL10 unused, int width, int height) {
+        surfaceW = width;
+        surfaceH = height;
+        GLES20.glViewport(0, 0, width, height);
+    }
+
+    private boolean init() {
+        terrainProg = GlUtil.program(FishShaders.TERRAIN_VS, FishShaders.TERRAIN_FS, "aPos", "aCol");
+        skyProg = GlUtil.program(FishShaders.SKY_VS, FishShaders.SKY_FS, "aPos");
+        if (terrainProg == 0 || skyProg == 0) return false;
+        tVp = GlUtil.loc(terrainProg, "uVp");
+        tEye = GlUtil.loc(terrainProg, "uEye");
+        tFogNear = GlUtil.loc(terrainProg, "uFogNear");
+        tFogFar = GlUtil.loc(terrainProg, "uFogFar");
+        tFogColor = GlUtil.loc(terrainProg, "uFogColor");
+        sTop = GlUtil.loc(skyProg, "uTop");
+        sHorizon = GlUtil.loc(skyProg, "uHorizon");
+        sHorizonY = GlUtil.loc(skyProg, "uHorizonY");
+        quad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        quad.put(new float[] {-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f}).position(0);
+        return true;
+    }
+
+    @Override
+    public void onDrawFrame(GL10 unused) {
+        long now = System.nanoTime();
+        if (surfaceW <= 0) return;
+        if (terrainProg == 0 && !init()) {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+            return;
+        }
+        synchronized (lock) {
+            frame.set(wanted);
+        }
+        if (resetQuality) {
+            resetQuality = false;
+            quality.reset(lowQuality);
+        }
+        float dt = frame.time - lastTime;
+        lastTime = frame.time;
+        if (dt < 0f || dt > 0.5f) dt = 0.016f;
+        synchronized (fxLock) {
+            fx.setBoat(frame.boatX, frame.boatZ, frame.boatSpeed, dt);
+            fx.update(dt);
+        }
+
+        eye[0] = frame.eyeX;
+        eye[1] = frame.eyeY;
+        eye[2] = frame.eyeZ;
+        target[0] = frame.targetX;
+        target[1] = frame.targetY;
+        target[2] = frame.targetZ;
+        Mat4.perspective(proj, frame.fovY, (float) surfaceW / surfaceH, NEAR, FAR);
+        Mat4.lookAt(view, eye, target, up);
+        Mat4.multiply(vp, proj, view);
+
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+        drawSky();
+        int tris = 0, calls = 0;
+        GLES20.glUseProgram(terrainProg);
+        GLES20.glUniformMatrix4fv(tVp, 1, false, vp, 0);
+        GLES20.glUniform3f(tEye, eye[0], eye[1], eye[2]);
+        GLES20.glUniform1f(tFogNear, look.fogNear);
+        GLES20.glUniform1f(tFogFar, look.fogFar);
+        GLES20.glUniform3fv(tFogColor, 1, look.horizon, 0);
+        if (frame.terrain) {
+            terrain.draw(vp, eye[0], eye[2], 0, 1);
+            tris += terrain.terrainTris();
+            calls += terrain.draws();
+        }
+        if (frame.far && !(lowQuality && quality.step() >= 2)) {
+            tris += far.draw(0, 1);
+            calls++;
+        }
+        if (frame.water) {
+            water.draw(vp, eye[0], eye[1], eye[2], frame.time, look);
+            calls += 5;
+        }
+        float ms = stats.onFrame(now, tris, calls, terrain.builds(), quality.step());
+        float inj = injectMs;
+        if (ms > 0f) quality.onFrame(inj > 0f ? inj : ms);
+    }
+
+    private void drawSky() {
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        GLES20.glUseProgram(skyProg);
+        GLES20.glUniform3fv(sTop, 1, look.top, 0);
+        GLES20.glUniform3fv(sHorizon, 1, look.horizon, 0);
+        // where the horizon is on the screen: a point far ahead at lake level
+        float dx = target[0] - eye[0], dz = target[2] - eye[2];
+        float l = (float) Math.sqrt(dx * dx + dz * dz);
+        float hy = 0f;
+        if (l > 1e-3f) {
+            float px = eye[0] + dx / l * 20000f, pz = eye[2] + dz / l * 20000f;
+            float cy = vp[1] * px + vp[9] * pz + vp[13], cw = vp[3] * px + vp[11] * pz + vp[15];
+            hy = cw > 1e-3f ? cy / cw : (cy > 0f ? 1f : -1f);
+        }
+        GLES20.glUniform1f(sHorizonY, Math.max(-1f, Math.min(0.9f, hy)));
+        GLES20.glEnableVertexAttribArray(0);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 8, quad);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        GLES20.glDisableVertexAttribArray(0);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+    }
+}

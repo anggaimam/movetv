@@ -1,0 +1,268 @@
+package com.wiggleplay.app.gl.fishing;
+
+import android.opengl.GLES20;
+
+import com.wiggleplay.app.games.fishing.world.WaterGrid;
+import com.wiggleplay.app.games.fishing.world.WaveField;
+import com.wiggleplay.app.games.fishing.world.WorldData;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.nio.ShortBuffer;
+
+/**
+ * The water: three camera-following rings ({@link WaterGrid}) and a flat lake frame around them, one draw call each, plus the droplets of
+ * the splashes. The waves are computed in the vertex shader from the same constants as {@link WaveField}. The flat lake beyond the rings
+ * is a frame of four rectangles at lake level; where land is higher than the lake level the terrain hides it by the depth test, so no
+ * outline polygon of the lake is needed. GL thread only.
+ */
+public final class WaterRenderer {
+    private static final float FRAME_EXTENT = 3600f;
+    private final WaterGrid grid;
+    private final WaveField waves;
+    private final WaterEffects fx;
+    private final WaterQuality quality;
+
+    private int prog, dropProg;
+    private int vbo, frameVbo;
+    private final int[] ibo = new int[WaterGrid.RINGS];
+    private int frameIbo;
+    private FloatBuffer vertexStage, dropStage;
+    private ShortBuffer indexStage;
+    private int lastIndexStep = -1;
+    private boolean coarseUploaded;
+
+    // uniform locations
+    private int uVp, uTime, uDir, uWave, uWind, uSines, uFrame, uCentre, uFade, uEye, uShallow, uDeep, uSkyTop, uHorizon, uToSun,
+            uFogNear, uFogFar, uGlint, uWobble, uWake, uSplash, uDropVp, uPointScale;
+    private final float[] dir = new float[8], wave = new float[16];
+
+    /**
+     * Creates the renderer (no GL calls yet).
+     * @param wd the world, for the depth of the vertices
+     * @param fx effects shared with the scene
+     * @param quality the fallback ladder
+     */
+    public WaterRenderer(WorldData wd, WaterEffects fx, WaterQuality quality) {
+        this.grid = new WaterGrid(wd);
+        this.waves = new WaveField(40f, 1f);
+        this.fx = fx;
+        this.quality = quality;
+        for (int i = 0; i < 4; i++) {
+            dir[i * 2] = waves.dirX[i];
+            dir[i * 2 + 1] = waves.dirZ[i];
+            wave[i * 4] = waves.k[i];
+            wave[i * 4 + 1] = WaveField.AMP[i];
+            wave[i * 4 + 2] = waves.speed[i];
+            wave[i * 4 + 3] = WaveField.PHASE[i];
+        }
+    }
+
+    /** @return the wave field the shader mirrors (the same constants as the boat uses) */
+    public WaveField waves() {
+        return waves;
+    }
+
+    /** Forgets all GPU objects of a lost context. */
+    public void onContextLost() {
+        prog = 0;
+        dropProg = 0;
+        vbo = 0;
+        frameVbo = 0;
+        frameIbo = 0;
+        lastIndexStep = -1;
+        coarseUploaded = false;
+        vertexStage = null;
+    }
+
+    private boolean init() {
+        prog = GlUtil.program(WaterShader.VS, WaterShader.FS, "aXZ", "aDepth");
+        dropProg = GlUtil.program(FishShaders.DROP_VS, FishShaders.DROP_FS, "aDrop");
+        if (prog == 0 || dropProg == 0) return false;
+        uVp = GlUtil.loc(prog, "uVp");
+        uTime = GlUtil.loc(prog, "uTime");
+        uDir = GlUtil.loc(prog, "uDir");
+        uWave = GlUtil.loc(prog, "uWave");
+        uWind = GlUtil.loc(prog, "uWind");
+        uSines = GlUtil.loc(prog, "uSines");
+        uFrame = GlUtil.loc(prog, "uFrame");
+        uCentre = GlUtil.loc(prog, "uCentre");
+        uFade = GlUtil.loc(prog, "uFade");
+        uEye = GlUtil.loc(prog, "uEye");
+        uShallow = GlUtil.loc(prog, "uShallow");
+        uDeep = GlUtil.loc(prog, "uDeep");
+        uSkyTop = GlUtil.loc(prog, "uSkyTop");
+        uHorizon = GlUtil.loc(prog, "uHorizon");
+        uToSun = GlUtil.loc(prog, "uToSun");
+        uFogNear = GlUtil.loc(prog, "uFogNear");
+        uFogFar = GlUtil.loc(prog, "uFogFar");
+        uGlint = GlUtil.loc(prog, "uGlint");
+        uWobble = GlUtil.loc(prog, "uWobble");
+        uWake = GlUtil.loc(prog, "uWake");
+        uSplash = GlUtil.loc(prog, "uSplash");
+        uDropVp = GlUtil.loc(dropProg, "uVp");
+        uPointScale = GlUtil.loc(dropProg, "uPointScale");
+
+        int total = grid.vertexOffset(WaterGrid.RINGS - 1) + grid.vertexCount(WaterGrid.RINGS - 1);
+        // the ring buffer size does not change; ring 0 may use fewer vertices when coarse
+        int[] ids = new int[2 + WaterGrid.RINGS + 1];
+        GLES20.glGenBuffers(ids.length, ids, 0);
+        vbo = ids[0];
+        frameVbo = ids[1];
+        for (int r = 0; r < WaterGrid.RINGS; r++) ibo[r] = ids[2 + r];
+        frameIbo = ids[2 + WaterGrid.RINGS];
+        vertexStage = ByteBuffer.allocateDirect(total * WaterGrid.STRIDE * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        dropStage = ByteBuffer.allocateDirect(WaterEffects.DROPS * 4 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        indexStage = ByteBuffer.allocateDirect(40000 * 2).order(ByteOrder.nativeOrder()).asShortBuffer();
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, total * WaterGrid.STRIDE * 4, null, GLES20.GL_DYNAMIC_DRAW);
+
+        // the flat frame around the outer ring, relative to the ring centre: four rectangles, depth 1 (deep)
+        float h = WaterGrid.OUTER[WaterGrid.RINGS - 1], e = FRAME_EXTENT;
+        float[][] rects = {{-e, -e, e, -h}, {-e, h, e, e}, {-e, -h, -h, h}, {h, -h, e, h}};
+        float[] fv = new float[16 * 3];
+        short[] fi = new short[24];
+        for (int i = 0; i < 4; i++) {
+            float[] r = rects[i];
+            int o = i * 12;
+            fv[o] = r[0]; fv[o + 1] = r[1]; fv[o + 2] = 1f;
+            fv[o + 3] = r[2]; fv[o + 4] = r[1]; fv[o + 5] = 1f;
+            fv[o + 6] = r[0]; fv[o + 7] = r[3]; fv[o + 8] = 1f;
+            fv[o + 9] = r[2]; fv[o + 10] = r[3]; fv[o + 11] = 1f;
+            int b = i * 4;
+            fi[i * 6] = (short) b;
+            fi[i * 6 + 1] = (short) (b + 2);
+            fi[i * 6 + 2] = (short) (b + 1);
+            fi[i * 6 + 3] = (short) (b + 1);
+            fi[i * 6 + 4] = (short) (b + 2);
+            fi[i * 6 + 5] = (short) (b + 3);
+        }
+        FloatBuffer fb = ByteBuffer.allocateDirect(fv.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        fb.put(fv).position(0);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, frameVbo);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, fv.length * 4, fb, GLES20.GL_STATIC_DRAW);
+        ShortBuffer sb = ByteBuffer.allocateDirect(fi.length * 2).order(ByteOrder.nativeOrder()).asShortBuffer();
+        sb.put(fi).position(0);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, frameIbo);
+        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, fi.length * 2, sb, GLES20.GL_STATIC_DRAW);
+        uploadIndices(0);
+        uploadIndices(1);
+        uploadIndices(2);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
+        return true;
+    }
+
+    private void uploadIndices(int ring) {
+        short[] idx = grid.indices(ring);
+        int n = grid.indexCount(ring);
+        indexStage.clear();
+        indexStage.put(idx, 0, n).position(0);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[ring]);
+        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, n * 2, indexStage, GLES20.GL_STATIC_DRAW);
+    }
+
+    private void bindVertices(int buffer, int offsetBytes) {
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
+        GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 12, offsetBytes);
+        GLES20.glVertexAttribPointer(1, 1, GLES20.GL_FLOAT, false, 12, offsetBytes + 8);
+    }
+
+    /**
+     * Draws the water and the droplets.
+     * @param vp view-projection matrix
+     * @param eyeX camera east
+     * @param eyeY camera up
+     * @param eyeZ camera south
+     * @param time water clock, seconds
+     * @param sky colours and fog (see {@link SkyLook})
+     * @return triangles drawn
+     */
+    public int draw(float[] vp, float eyeX, float eyeY, float eyeZ, float time, SkyLook sky) {
+        if (prog == 0 && !init()) return 0;
+        grid.setCoarseInner(quality.coarseInnerRing());
+        if (quality.coarseInnerRing() != coarseUploaded) {
+            coarseUploaded = quality.coarseInnerRing();
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
+            uploadIndices(0);
+        }
+        grid.update(eyeX, eyeZ);
+        int total = grid.vertexOffset(WaterGrid.RINGS - 1) + grid.vertexCount(WaterGrid.RINGS - 1);
+        vertexStage.clear();
+        vertexStage.put(grid.vertices(), 0, total * WaterGrid.STRIDE).position(0);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo);
+        GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, total * WaterGrid.STRIDE * 4, vertexStage);
+
+        GLES20.glUseProgram(prog);
+        GLES20.glUniformMatrix4fv(uVp, 1, false, vp, 0);
+        GLES20.glUniform1f(uTime, time);
+        GLES20.glUniform2fv(uDir, 4, dir, 0);
+        GLES20.glUniform4fv(uWave, 4, wave, 0);
+        GLES20.glUniform1f(uWind, waves.windScale());
+        float c2 = WaterGrid.SPACING[2];
+        float cx = Math.round(eyeX / c2) * c2, cz = Math.round(eyeZ / c2) * c2;
+        GLES20.glUniform3f(uFade, cx, cz, WaterGrid.OUTER[2]);
+        GLES20.glUniform3f(uEye, eyeX, eyeY, eyeZ);
+        GLES20.glUniform3fv(uShallow, 1, sky.shallow, 0);
+        GLES20.glUniform3fv(uDeep, 1, sky.deep, 0);
+        GLES20.glUniform3fv(uSkyTop, 1, sky.top, 0);
+        GLES20.glUniform3fv(uHorizon, 1, sky.horizon, 0);
+        GLES20.glUniform3fv(uToSun, 1, sky.toSun, 0);
+        GLES20.glUniform1f(uFogNear, sky.fogNear);
+        GLES20.glUniform1f(uFogFar, sky.fogFar);
+        GLES20.glUniform1f(uGlint, quality.glint() ? 1f : 0f);
+        GLES20.glUniform1f(uWobble, quality.wobble());
+        GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
+        GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
+
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        GLES20.glDepthMask(false);
+        GLES20.glEnableVertexAttribArray(0);
+        GLES20.glEnableVertexAttribArray(1);
+        int tris = 0;
+
+        // the flat lake frame, then the rings from the outside in
+        GLES20.glUniform1f(uSines, 0f);
+        GLES20.glUniform1f(uFrame, 1f);
+        GLES20.glUniform2f(uCentre, cx, cz);
+        bindVertices(frameVbo, 0);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, frameIbo);
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 24, GLES20.GL_UNSIGNED_SHORT, 0);
+        tris += 8;
+        GLES20.glUniform1f(uFrame, 0f);
+        GLES20.glUniform1f(uSines, quality.sines());
+        for (int r = WaterGrid.RINGS - 1; r >= 0; r--) {
+            bindVertices(vbo, grid.vertexOffset(r) * WaterGrid.STRIDE * 4);
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[r]);
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, grid.indexCount(r), GLES20.GL_UNSIGNED_SHORT, 0);
+            tris += grid.indexCount(r) / 3;
+        }
+        GLES20.glDisableVertexAttribArray(0);
+        GLES20.glDisableVertexAttribArray(1);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
+
+        int drops = fx.dropCount();
+        if (drops > 0) {
+            GLES20.glUseProgram(dropProg);
+            GLES20.glUniformMatrix4fv(uDropVp, 1, false, vp, 0);
+            GLES20.glUniform1f(uPointScale, 90f);
+            dropStage.clear();
+            dropStage.put(fx.dropData, 0, drops * 4).position(0);
+            GLES20.glEnableVertexAttribArray(0);
+            GLES20.glVertexAttribPointer(0, 4, GLES20.GL_FLOAT, false, 16, dropStage);
+            GLES20.glDrawArrays(GLES20.GL_POINTS, 0, drops);
+            GLES20.glDisableVertexAttribArray(0);
+        }
+        GLES20.glDepthMask(true);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        return tris;
+    }
+
+    /** @return the grid (for tests and the CPU/GPU marker check) */
+    public WaterGrid grid() {
+        return grid;
+    }
+}
