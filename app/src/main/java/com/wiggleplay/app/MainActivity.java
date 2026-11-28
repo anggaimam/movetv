@@ -161,6 +161,7 @@ public class MainActivity extends Activity {
         scenes.register("racetrack", settings.host(new com.wiggleplay.app.scenes.RaceTrackScene(env)));
         scenes.register(GameRegistry.PLACEHOLDER_SCENE, settings.host(new PlaceholderGameScene(env)));
         scenes.register("fruit", settings.host(new FruitScene(env)));
+        scenes.register("fishlab", settings.host(new com.wiggleplay.app.games.fishing.FishLabScene(env)));
         scenes.register("dance", settings.host(new com.wiggleplay.app.games.dance.DanceScene(env)));
         scenes.register("skyplane", settings.host(new com.wiggleplay.app.games.sky.SkyPlaneScene(env)));
         scenes.register("sky", settings.host(new com.wiggleplay.app.games.sky.SkyScene(env)));

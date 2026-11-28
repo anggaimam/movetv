@@ -157,6 +157,7 @@ public final class GameSelectScene implements Scene {
             showPage(more ? sel : null);
             return;
         }
+        if ("fishlab".equals(sel)) { env.go("fishlab", SceneArgs.EMPTY); return; }
         if (sel != null) env.go("players", SceneArgs.of("gameId", sel));
     }
 
