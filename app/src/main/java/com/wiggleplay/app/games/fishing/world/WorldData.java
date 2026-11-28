@@ -1,0 +1,282 @@
+package com.wiggleplay.app.games.fishing.world;
+
+import android.content.res.AssetManager;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+
+/**
+ * The real Waterton data of Gone Fishing (F-00b files), loaded once. Game coordinates: x east, z south, +Y up, metres, lake
+ * level y = 0, origin = export centre. Plain Java; queries allocate nothing.
+ *
+ * <p>Grids: row 0 is the most negative z, column 0 the most negative x; a cell value belongs to the cell centre
+ * ({@code ox + (j + 0.5) * cell}). Formats (little-endian): {@code FHM1} height (u16 between min and max, extra f32 min and
+ * max in the header), {@code FMK1} masks (u8 bit set), {@code FSD1} shore distance (i16 decimetres, water negative),
+ * {@code FDP1} depth (u8 half metres). Header after the magic: u16 width, u16 height, f32 cell, f32 originX, f32 originZ.
+ */
+public final class WorldData {
+    /** Radius of the play circle, metres. */
+    public static final float PLAY_R = 1500f;
+    /** Mask bits. */
+    public static final int M_WATER = 1, M_BUILDING = 2, M_ROAD = 4, M_TRAIL = 8, M_SAND = 16, M_PIER = 32, M_FALL = 64;
+
+    /** One regular grid. */
+    static final class Grid {
+        int w, h;
+        float cell, ox, oz;
+
+        /** Fractional column of x with the cell centre convention. */
+        float u(float x) { return (x - ox) / cell - 0.5f; }
+
+        /** Fractional row of z with the cell centre convention. */
+        float v(float z) { return (z - oz) / cell - 0.5f; }
+
+        boolean inside(float x, float z) {
+            return x >= ox && z >= oz && x < ox + w * cell && z < oz + h * cell;
+        }
+    }
+
+    private final Grid gh = new Grid(), gf = new Grid(), gm = new Grid(), gs = new Grid(), gd = new Grid();
+    private float hMin, hMax, fMin, fMax;
+    private short[] hq, fq, sq;
+    private byte[] mq, dq;
+
+    /** Start of the boat (metres) and its yaw in degrees (0 = heading +z, 90 = heading +x). */
+    public float startX, startZ, startYawDeg;
+    /** The hotel marker. */
+    public float hotelX, hotelZ, hotelGroundY;
+    /** The raw text of the JSON files (parsed later by the code that needs them). */
+    public String buildingsJson, piersJson, waterfallsJson, spotsJson;
+    /** Milliseconds the loading took. */
+    public long loadMs;
+    /** Total bytes read. */
+    public long bytesRead;
+
+    private static final String[] NAMES = {"meta.json", "height.bin", "height_far.bin", "masks.bin", "shore.bin", "depth.bin",
+            "buildings.json", "piers.json", "waterfalls.json", "spots_candidates.json"};
+
+    /**
+     * Loads every file of {@code assets/fishing/world}.
+     * @param am the asset manager
+     * @return the data
+     * @throws IOException if a file is missing or broken
+     */
+    public static WorldData load(AssetManager am) throws IOException {
+        InputStream[] in = new InputStream[NAMES.length];
+        try {
+            for (int i = 0; i < NAMES.length; i++) in[i] = am.open("fishing/world/" + NAMES[i]);
+            return new WorldData(in[1], in[2], in[3], in[4], in[5], in[0], in[6], in[7], in[8], in[9]);
+        } finally {
+            for (InputStream s : in) if (s != null) try { s.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    /**
+     * Reads the data from streams (JVM tests). The streams are read fully but not closed.
+     * @param height FHM1 play-area height
+     * @param far FHM1 far ring height
+     * @param masks FMK1 masks
+     * @param shore FSD1 shore distance
+     * @param depth FDP1 depth
+     * @param meta meta.json
+     * @param buildings buildings.json
+     * @param piers piers.json
+     * @param falls waterfalls.json
+     * @param spots spots_candidates.json
+     * @throws IOException on a bad file
+     */
+    public WorldData(InputStream height, InputStream far, InputStream masks, InputStream shore, InputStream depth,
+                     InputStream meta, InputStream buildings, InputStream piers, InputStream falls, InputStream spots)
+            throws IOException {
+        long t0 = System.nanoTime();
+        byte[] b = readAll(height);
+        ByteBuffer bb = header(b, "FHM1", gh);
+        hMin = bb.getFloat();
+        hMax = bb.getFloat();
+        hq = shorts(bb, gh.w * gh.h);
+        b = readAll(far);
+        bb = header(b, "FHM1", gf);
+        fMin = bb.getFloat();
+        fMax = bb.getFloat();
+        fq = shorts(bb, gf.w * gf.h);
+        b = readAll(masks);
+        bb = header(b, "FMK1", gm);
+        mq = new byte[gm.w * gm.h];
+        bb.get(mq);
+        b = readAll(shore);
+        bb = header(b, "FSD1", gs);
+        sq = shorts(bb, gs.w * gs.h);
+        b = readAll(depth);
+        bb = header(b, "FDP1", gd);
+        dq = new byte[gd.w * gd.h];
+        bb.get(dq);
+        Object m = MiniJson.parse(text(meta));
+        Object st = MiniJson.get(m, "start"), ho = MiniJson.get(m, "hotel");
+        startX = (float) MiniJson.num(st, "x", 0);
+        startZ = (float) MiniJson.num(st, "z", 0);
+        startYawDeg = (float) MiniJson.num(st, "yawDeg", 0);
+        hotelX = (float) MiniJson.num(ho, "x", 0);
+        hotelZ = (float) MiniJson.num(ho, "z", 0);
+        hotelGroundY = (float) MiniJson.num(ho, "groundY", 0);
+        buildingsJson = text(buildings);
+        piersJson = text(piers);
+        waterfallsJson = text(falls);
+        spotsJson = text(spots);
+        loadMs = (System.nanoTime() - t0) / 1000000L;
+    }
+
+    private String text(InputStream in) throws IOException {
+        byte[] b = readAll(in);
+        return new String(b, "UTF-8");
+    }
+
+    private byte[] readAll(InputStream in) throws IOException {
+        ByteArrayOutputStream o = new ByteArrayOutputStream(1 << 16);
+        byte[] buf = new byte[1 << 16];
+        int n;
+        while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        bytesRead += o.size();
+        return o.toByteArray();
+    }
+
+    private static ByteBuffer header(byte[] b, String magic, Grid g) throws IOException {
+        if (b.length < 20 || !magic.equals(new String(b, 0, 4, "US-ASCII"))) throw new IOException("bad magic, wanted " + magic);
+        ByteBuffer bb = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN);
+        bb.position(4);
+        g.w = bb.getShort() & 0xFFFF;
+        g.h = bb.getShort() & 0xFFFF;
+        g.cell = bb.getFloat();
+        g.ox = bb.getFloat();
+        g.oz = bb.getFloat();
+        return bb;
+    }
+
+    private static short[] shorts(ByteBuffer bb, int n) throws IOException {
+        short[] s = new short[n];
+        try {
+            bb.asShortBuffer().get(s);
+        } catch (java.nio.BufferUnderflowException e) {
+            throw new IOException("file too short");
+        }
+        return s;
+    }
+
+    // ------------------------------------------------------------------ bilinear helpers
+
+    private static float bilinearH(Grid g, short[] q, float lo, float hi, float x, float z) {
+        float u = g.u(x), v = g.v(z);
+        int i0 = (int) Math.floor(u), j0 = (int) Math.floor(v);
+        float fu = u - i0, fv = v - j0;
+        int i1 = i0 + 1, j1 = j0 + 1;
+        i0 = clamp(i0, g.w - 1);
+        i1 = clamp(i1, g.w - 1);
+        j0 = clamp(j0, g.h - 1);
+        j1 = clamp(j1, g.h - 1);
+        float a = q[j0 * g.w + i0] & 0xFFFF, b = q[j0 * g.w + i1] & 0xFFFF, c = q[j1 * g.w + i0] & 0xFFFF,
+                d = q[j1 * g.w + i1] & 0xFFFF;
+        float t = (a + (b - a) * fu) * (1f - fv) + (c + (d - c) * fu) * fv;
+        return lo + t * (hi - lo) / 65535f;
+    }
+
+    private static int clamp(int i, int max) {
+        return i < 0 ? 0 : (i > max ? max : i);
+    }
+
+    /**
+     * Height above the lake level (negative on the lake bed).
+     * @param x east, metres
+     * @param z south, metres
+     * @return metres; the far ring outside the play grid; 0 outside both
+     */
+    public float heightAt(float x, float z) {
+        if (gh.inside(x, z)) return bilinearH(gh, hq, hMin, hMax, x, z);
+        if (gf.inside(x, z)) return bilinearH(gf, fq, fMin, fMax, x, z);
+        return 0f;
+    }
+
+    /**
+     * Slope (rise over run) from a 4 m central difference.
+     * @return the slope, 0 = flat
+     */
+    public float slopeAt(float x, float z) {
+        float dx = (heightAt(x + 2f, z) - heightAt(x - 2f, z)) / 4f, dz = (heightAt(x, z + 2f) - heightAt(x, z - 2f)) / 4f;
+        return (float) Math.sqrt(dx * dx + dz * dz);
+    }
+
+    /**
+     * Surface normal of the terrain.
+     * @param out receives x, y, z (unit length), length at least 3
+     */
+    public void normalAt(float x, float z, float[] out) {
+        float dx = (heightAt(x + 2f, z) - heightAt(x - 2f, z)) / 4f, dz = (heightAt(x, z + 2f) - heightAt(x, z - 2f)) / 4f;
+        float l = (float) Math.sqrt(dx * dx + 1f + dz * dz);
+        out[0] = -dx / l;
+        out[1] = 1f / l;
+        out[2] = -dz / l;
+    }
+
+    /**
+     * The mask bits of the 2 m cell under the point.
+     * @return a bit set of {@code M_*}; 0 outside the grid
+     */
+    public int maskAt(float x, float z) {
+        if (!gm.inside(x, z)) return 0;
+        int i = (int) ((x - gm.ox) / gm.cell), j = (int) ((z - gm.oz) / gm.cell);
+        return mq[j * gm.w + i] & 0xFF;
+    }
+
+    /**
+     * Signed distance to the shore.
+     * @return metres, water negative, land positive; the nearest edge value outside the grid
+     */
+    public float shoreDist(float x, float z) {
+        float u = gs.u(x), v = gs.v(z);
+        int i0 = (int) Math.floor(u), j0 = (int) Math.floor(v);
+        float fu = u - i0, fv = v - j0;
+        int i1 = clamp(i0 + 1, gs.w - 1), j1 = clamp(j0 + 1, gs.h - 1);
+        i0 = clamp(i0, gs.w - 1);
+        j0 = clamp(j0, gs.h - 1);
+        float a = sq[j0 * gs.w + i0], b = sq[j0 * gs.w + i1], c = sq[j1 * gs.w + i0], d = sq[j1 * gs.w + i1];
+        return ((a + (b - a) * fu) * (1f - fv) + (c + (d - c) * fu) * fv) * 0.1f;
+    }
+
+    /**
+     * Water depth.
+     * @return metres, 0 on land, bilinear
+     */
+    public float depthAt(float x, float z) {
+        float u = gd.u(x), v = gd.v(z);
+        int i0 = (int) Math.floor(u), j0 = (int) Math.floor(v);
+        float fu = u - i0, fv = v - j0;
+        int i1 = clamp(i0 + 1, gd.w - 1), j1 = clamp(j0 + 1, gd.h - 1);
+        i0 = clamp(i0, gd.w - 1);
+        j0 = clamp(j0, gd.h - 1);
+        float a = dq[j0 * gd.w + i0] & 0xFF, b = dq[j0 * gd.w + i1] & 0xFF, c = dq[j1 * gd.w + i0] & 0xFF,
+                d = dq[j1 * gd.w + i1] & 0xFF;
+        return ((a + (b - a) * fu) * (1f - fv) + (c + (d - c) * fu) * fv) * 0.5f;
+    }
+
+    /**
+     * Whether the point is water (negative shore distance).
+     * @return true on the lake
+     */
+    public boolean isWater(float x, float z) {
+        return shoreDist(x, z) < 0f;
+    }
+
+    /**
+     * Whether the point is inside the play circle.
+     * @return true when within {@link #PLAY_R} of the origin
+     */
+    public boolean isInsidePlay(float x, float z) {
+        return x * x + z * z <= PLAY_R * PLAY_R;
+    }
+
+    /** @return the half width of the play grid in metres (the grid is centred on the origin) */
+    public float gridHalf() {
+        return gh.w * gh.cell * 0.5f;
+    }
+}
