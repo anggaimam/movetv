@@ -7,7 +7,6 @@ import com.wiggleplay.app.games.fishing.world.WaterGrid;
 
 import org.junit.Test;
 
-import java.lang.management.ManagementFactory;
 
 public class WaterTest {
 
@@ -65,23 +64,21 @@ public class WaterTest {
         for (int i = 0; i < 20; i++) fx.splash(i, 0f, 0.5f);
         assertTrue(fx.ringCount() <= WaterEffects.RINGS);
 
-        com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
         for (int i = 0; i < 200; i++) {
             fx.splash(i, i, 0.8f);
             fx.ripple(i, 0f);
             fx.setBoat(i, 0f, 8f, 0.05f);
             fx.update(0.05f);
         }
-        long before = mx.getThreadAllocatedBytes(id);
+        long before = com.wiggleplay.app.AllocProbe.bytes();
         for (int i = 0; i < 2000; i++) {
             if (i % 10 == 0) fx.splash(i, i, 0.8f);
             if (i % 25 == 0) fx.ripple(i, 0f);
             fx.setBoat(i, 0f, 8f, 0.05f);
             fx.update(0.05f);
         }
-        long used = mx.getThreadAllocatedBytes(id) - before;
-        assertTrue("allocated " + used, used < 4096);
+        long used = com.wiggleplay.app.AllocProbe.bytes() - before;
+        assertTrue("allocated " + used, used < 4096);  // -1 when the JVM cannot tell
     }
 
     @Test

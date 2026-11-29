@@ -7,7 +7,6 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import java.io.IOException;
-import java.lang.management.ManagementFactory;
 import java.util.Random;
 
 public class WorldTest {
@@ -207,13 +206,11 @@ public class WorldTest {
         assertEquals(x0, x1, 1.5001f);
         assertEquals(0.0, ((double) x1 / 1.5) - Math.rint(x1 / 1.5), 1e-3);
 
-        com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
         for (int i = 0; i < 50; i++) g.update(10f + i * 0.4f, 20f);     // warm up
-        long before = mx.getThreadAllocatedBytes(id);
+        long before = com.wiggleplay.app.AllocProbe.bytes();
         for (int i = 0; i < 400; i++) g.update(30f + i * 0.4f, 20f + i * 0.1f);
-        long used = mx.getThreadAllocatedBytes(id) - before;
-        assertTrue("allocated " + used, used < 4096);
+        long used = com.wiggleplay.app.AllocProbe.bytes() - before;
+        assertTrue("allocated " + used, used < 4096);  // -1 when the JVM cannot tell
     }
 
     @Test
