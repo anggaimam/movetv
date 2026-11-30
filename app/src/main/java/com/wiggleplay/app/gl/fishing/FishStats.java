@@ -55,6 +55,8 @@ public final class FishStats {
 
     /** Smoothed milliseconds of the parts of a frame (speed test): sky, terrain, water (each after a glFinish), whole draw, gap before it. */
     public final float[] sec = new float[5];
+    /** The last raw water milliseconds (speed test). */
+    public volatile float rawWater;
     /** Smoothed CPU milliseconds inside the water draw: update+stage, upload+uniforms, ring draws, droplets. */
     public final float[] wsec = new float[4];
 

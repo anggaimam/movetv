@@ -252,6 +252,11 @@ public final class WaterRenderer {
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
         }
         GLES20.glDepthMask(false);
+        if ((debug & 2048) != 0) {
+            GLES20.glEnable(GLES20.GL_SCISSOR_TEST);
+            GLES20.glScissor(480, 100, 320, 180);
+        }
+        if ((debug & 16384) != 0) GLES20.glEnable(GLES20.GL_CULL_FACE);
         GLES20.glEnableVertexAttribArray(0);
         GLES20.glEnableVertexAttribArray(1);
         int tris = 0;
@@ -263,7 +268,7 @@ public final class WaterRenderer {
         bindVertices(frameVbo, 0);
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, frameIbo);
         if ((debug & 1) == 0) {
-            GLES20.glDrawElements(GLES20.GL_TRIANGLES, 24, GLES20.GL_UNSIGNED_SHORT, 0);
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, (debug & 4096) != 0 ? 0 : (debug & 8192) != 0 ? 3 : 24, GLES20.GL_UNSIGNED_SHORT, 0);
             tris += 8;
         }
         GLES20.glUniform1f(uFrame, 0f);
@@ -295,6 +300,8 @@ public final class WaterRenderer {
             GLES20.glDrawArrays(GLES20.GL_POINTS, 0, drops);
             GLES20.glDisableVertexAttribArray(0);
         }
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
+        GLES20.glDisable(GLES20.GL_CULL_FACE);
         long n4 = System.nanoTime();
         timing[0] += ((n1 - n0) / 1e6f - timing[0]) * 0.1f;
         timing[1] += ((n2 - n1) / 1e6f - timing[1]) * 0.1f;

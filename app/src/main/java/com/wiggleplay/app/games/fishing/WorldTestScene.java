@@ -61,9 +61,11 @@ public final class WorldTestScene implements Scene {
             "everything, LITE water", "water only, LITE", "water only, FLAT colour", "WATER BISECT (starts by itself)", "TIMING (glFinish after each part)"};
     private int layer;
     // water bisect (Menu key): water only, lite shader, each variant 4 s, average fps of the last 3 s
-    private static final String[] BNAME = {"water as is (lite)", "CPU only: update, no draw", "draw only, no CPU update", "only ring 0 (near)",
-            "only ring 1", "only ring 2", "only the flat frame", "depth test off", "nothing drawn (water off)"};
-    private static final int[] BDEBUG = {0, 3, 32 | 4, 128 | 1, 256 | 1, 512 | 1, 2, 64, 0};
+    private static final String[] BNAME = {"frame only, FLAT shader, no blend", "  + scissor to 1/16 of the screen", "  + draw 0 triangles",
+            "  + draw 1 triangle", "frame only, LITE shader", "frame only, FULL shader", "rings only, FLAT, no blend", "frame, FLAT, cull face on",
+            "frame, FLAT, depth off + no blend", "water off"};
+    private static final int[] BDEBUG = {2 | 8, 2 | 8 | 2048, 2 | 8 | 4096, 2 | 8 | 8192, 2 | 8, 2 | 8, 1 | 8, 2 | 8 | 16384, 2 | 8 | 64, 0};
+    private static final int[] BMODE = {2, 2, 2, 2, 1, 0, 2, 2, 2, 1};
     private boolean bisect, bDone;   // layer 8 starts the bisect
     private int bIdx;
     private float bT, bSum;
@@ -204,17 +206,17 @@ public final class WorldTestScene implements Scene {
             frame.terrain = false;
             frame.far = false;
             frame.water = bIdx != BNAME.length - 1;
-            frame.waterMode = 1;
-            frame.waterDebug = BDEBUG[bIdx];
+            frame.waterMode = BMODE[bIdx];
+            frame.waterDebug = BDEBUG[bIdx] | 1024;
             bT += dt;
-            if (bT > 1f && gl.stats().fps() > 0f) {
-                bSum += gl.stats().fps() * dt;
+            if (bT > 2f && gl.stats().fps() > 0f) {
+                bSum += gl.stats().rawWater * dt;
                 bN++;
                 bFps[bIdx] += dt;   // time counted, converted below
             }
-            if (bT >= 4f) {
+            if (bT >= 6f) {
                 bFps[bIdx] = bN > 0 ? bSum / Math.max(0.001f, bFps[bIdx]) : 0f;
-                Log.i(TAG, "FISHWORLD bisect " + BNAME[bIdx] + ": " + Math.round(bFps[bIdx] * 10f) / 10f + " fps");
+                Log.i(TAG, "FISHWORLD bisect " + BNAME[bIdx] + ": " + Math.round(bFps[bIdx] * 10f) / 10f + " ms");
                 bIdx++;
                 bT = 0f;
                 bSum = 0f;
@@ -410,11 +412,11 @@ public final class WorldTestScene implements Scene {
         }
         if (bisect || bDone) {
             fill.setColor(0xD0101820);
-            r.set(20f, 340f, 760f, 340f + 40f + BNAME.length * 30f);
+            r.set(20f, 340f, 900f, 340f + 40f + BNAME.length * 30f);
             c.drawRoundRect(r, 20f, 20f, fill);
             text.setTextSize(24f);
             text.setColor(0xFFFFD54F);
-            c.drawText(bisect ? "Water bisect running (4 s each)..." : "Water bisect done (fps)", 40f, 376f, text);
+            c.drawText(bisect ? "Water bisect running (6 s each)..." : "Water bisect done (GPU ms of the water part, lower is better)", 40f, 376f, text);
             text.setColor(0xFFFFFFFF);
             for (int i = 0; i < BNAME.length; i++) {
                 String v = i < bIdx || bDone ? String.valueOf(Math.round(bFps[i] * 10f) / 10f) : i == bIdx ? "..." : "";

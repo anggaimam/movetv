@@ -217,6 +217,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         long s4 = System.nanoTime();
         if (fin) {
             float[] sec = stats.sec;
+            stats.rawWater = (s4 - s3) / 1e6f;
             sec[0] += (((s1 - now) / 1e6f) - sec[0]) * 0.1f;
             sec[1] += (((s3 - s1) / 1e6f) - sec[1]) * 0.1f;
             sec[2] += (((s4 - s3) / 1e6f) - sec[2]) * 0.1f;
