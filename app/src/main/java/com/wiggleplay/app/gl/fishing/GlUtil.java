@@ -9,6 +9,9 @@ final class GlUtil {
 
     private GlUtil() { }
 
+    /** The last shader or program failure (type and info log), or null; the speed test shows it on the screen. */
+    static volatile String lastError;
+
     static int compile(int type, String src) {
         int s = GLES20.glCreateShader(type);
         GLES20.glShaderSource(s, src);
@@ -16,7 +19,9 @@ final class GlUtil {
         int[] ok = new int[1];
         GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0);
         if (ok[0] == 0) {
-            Log.e(TAG, "shader failed: " + GLES20.glGetShaderInfoLog(s));
+            String log = GLES20.glGetShaderInfoLog(s);
+            lastError = (type == GLES20.GL_VERTEX_SHADER ? "vertex" : "fragment") + " shader: " + log;
+            Log.e(TAG, "shader failed: " + log);
             GLES20.glDeleteShader(s);
             return 0;
         }
@@ -43,7 +48,9 @@ final class GlUtil {
         GLES20.glDeleteShader(v);
         GLES20.glDeleteShader(f);
         if (ok[0] == 0) {
-            Log.e(TAG, "program failed: " + GLES20.glGetProgramInfoLog(p));
+            String log = GLES20.glGetProgramInfoLog(p);
+            lastError = "link: " + log;
+            Log.e(TAG, "program failed: " + log);
             GLES20.glDeleteProgram(p);
             return 0;
         }

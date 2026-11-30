@@ -400,6 +400,17 @@ public final class WorldTestScene implements Scene {
         text.setTextSize(20f);
         text.setColor(0xFFB0BEC5);
         c.drawText("OK: High/Low  Left/Right: viewpoint  Up/Down: layers  Up past the last layer: water bisect  Play/Pause: markers  Back: leave", 44f, 204f, text);
+        String err = gl.stats().error;
+        if (err != null) {
+            fill.setColor(0xF0600000);
+            r.set(20f, 520f, 1900f, 700f);
+            c.drawRoundRect(r, 20f, 20f, fill);
+            text.setTextSize(22f);
+            text.setColor(0xFFFFFFFF);
+            c.drawText("SHADER FAILED:", 40f, 556f, text);
+            String[] lines = err.split("\n");
+            for (int i = 0; i < lines.length && i < 5; i++) c.drawText(lines[i], 40f, 586f + i * 26f, text);
+        }
         if (layer == 9) {
             FishStats q = gl.stats();
             fill.setColor(0xD0101820);

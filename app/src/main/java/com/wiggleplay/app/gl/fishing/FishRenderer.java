@@ -226,6 +226,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             for (int i = 0; i < 7; i++) stats.wsec[i] = water.steps[i];
         }
         lastEnd = s4;
+        stats.error = GlUtil.lastError;
         float ms = stats.onFrame(now, tris, calls, terrain.builds(), quality.step());
         float inj = injectMs;
         if (ms > 0f) quality.onFrame(inj > 0f ? inj : ms);

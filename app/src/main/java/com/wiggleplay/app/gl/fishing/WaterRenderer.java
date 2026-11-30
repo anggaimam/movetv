@@ -27,6 +27,8 @@ public final class WaterRenderer {
     private int prog, dropProg;
     private final int[] progs = new int[3];
     private int curMode = -1;
+    private boolean initFailed;
+    private final boolean[] badMode = new boolean[3];
     private int vbo, frameVbo;
     private final int[] ibo = new int[WaterGrid.RINGS];
     private int frameIbo;
@@ -82,6 +84,8 @@ public final class WaterRenderer {
     /** Forgets all GPU objects of a lost context. */
     public void onContextLost() {
         prog = 0;
+        initFailed = false;
+        badMode[1] = badMode[2] = false;
         progs[0] = progs[1] = progs[2] = 0;
         curMode = -1;
         dropProg = 0;
@@ -179,10 +183,13 @@ public final class WaterRenderer {
 
     private void selectMode(int mode) {
         if (mode == curMode) return;
-        if (progs[mode] == 0) {
+        if (progs[mode] == 0 && !badMode[mode]) {
             progs[mode] = GlUtil.program(WaterShader.VS, mode == 1 ? WaterShader.FS_LITE : WaterShader.FS_FLAT, "aXZ", "aDepth");
         }
-        if (progs[mode] == 0) return;
+        if (progs[mode] == 0) {
+            badMode[mode] = true;
+            return;
+        }
         curMode = mode;
         prog = progs[mode];
         locate();
@@ -216,7 +223,13 @@ public final class WaterRenderer {
      * @return triangles drawn
      */
     public int draw(float[] vp, float eyeX, float eyeY, float eyeZ, float time, SkyLook sky, int mode, int debug) {
-        if (prog == 0 && !init()) return 0;
+        if (prog == 0) {
+            if (initFailed) return 0;
+            if (!init()) {
+                initFailed = true;
+                return 0;
+            }
+        }
         selectMode(Math.max(0, Math.min(2, mode)));
         long n0 = System.nanoTime();
         final boolean fin = (debug & 1024) != 0;
