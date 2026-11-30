@@ -33,6 +33,19 @@ public final class ChunkBuilder {
      * @return the mesh
      */
     public ChunkMesh build(ChunkLod lod, int ci, int cj, int level) {
+        return build(lod, ci, cj, level, 15);
+    }
+
+    /**
+     * Builds a chunk with only some skirts (an edge shared with a neighbour of the same level in the same merged block needs none).
+     * @param lod the chunk grid
+     * @param ci chunk column
+     * @param cj chunk row
+     * @param level 0..4
+     * @param skirtMask bit 0 north, 1 south, 2 west, 3 east: which edges get a skirt
+     * @return the mesh
+     */
+    public ChunkMesh build(ChunkLod lod, int ci, int cj, int level, int skirtMask) {
         float cell = ChunkLod.CELL[level];
         int cells = Math.round(ChunkLod.CHUNK / cell), side = cells + 1;
         float x0 = lod.chunkX(ci), z0 = lod.chunkZ(cj);
@@ -78,7 +91,8 @@ public final class ChunkBuilder {
             }
         }
         minY -= SKIRT;
-        short[] idx = new short[(cells * cells * 2 + 4 * cells * 2) * 3];
+        int nSkirts = Integer.bitCount(skirtMask & 15);
+        short[] idx = new short[(cells * cells * 2 + nSkirts * cells * 2) * 3];
         int q = 0;
         for (int j = 0; j < cells; j++) {
             for (int i = 0; i < cells; i++) {
@@ -92,6 +106,7 @@ public final class ChunkBuilder {
             }
         }
         for (int e = 0; e < 4; e++) {
+            if ((skirtMask & (1 << e)) == 0) continue;
             for (int k = 0; k < cells; k++) {
                 int top0, top1;
                 if (e < 2) {

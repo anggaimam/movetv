@@ -24,7 +24,7 @@ public final class ChunkTerrain {
     /** Meshes of levels 0..2 kept on the GPU. */
     public static final int CACHE = 160;
     /** Builds running at once. */
-    public static final int MAX_IN_FLIGHT = 3;
+    public static final int MAX_IN_FLIGHT = 4;
     private static final float PREFETCH_M = 300f;
     private static final float READY_M = 250f;
 
@@ -60,7 +60,7 @@ public final class ChunkTerrain {
     private final ConcurrentLinkedQueue<ChunkMesh> doneBlocks = new ConcurrentLinkedQueue<>();
     private long frameNo;
     private int builds, visibleTris, draws, pendingNear;
-    private int budget = 26000;
+    private int budget = 24000;
     private volatile boolean stopped;
 
     /**
@@ -87,7 +87,7 @@ public final class ChunkTerrain {
         }
         gpu = new Gpu[slots];
         requested = new boolean[slots];
-        worker = Executors.newSingleThreadExecutor(new ThreadFactory() {
+        worker = Executors.newFixedThreadPool(3, new ThreadFactory() {
             @Override
             public Thread newThread(Runnable r) {
                 Thread t = new Thread(r, "fish-chunks");
@@ -234,7 +234,8 @@ public final class ChunkTerrain {
                     int tv = 0, ti = 0;
                     float minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
                     for (int q = 0; q < B * B; q++) {
-                        ChunkMesh m = builder.build(lod, bi * B + q % B, bj * B + q / B, ChunkLod.LEVELS - 1);
+                        ChunkMesh m = builder.build(lod, bi * B + q % B, bj * B + q / B, ChunkLod.LEVELS - 1,
+                                (q / B == 0 ? 1 : 0) | (q / B == B - 1 ? 2 : 0) | (q % B == 0 ? 4 : 0) | (q % B == B - 1 ? 8 : 0));
                         parts[q] = m;
                         tv += m.vertexCount;
                         ti += m.indexCount;
