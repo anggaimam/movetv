@@ -57,6 +57,8 @@ public final class WorldTestScene implements Scene {
 
     private int view;
     private float tView, clock, sampleClock;
+    private static final String[] LAYER = {"everything", "no water", "water only", "terrain only (no far ring)", "sky only"};
+    private int layer;
     private boolean low, markers, saved;
     private String savedPath = "";
     private final FishFrame frame = new FishFrame();
@@ -164,6 +166,12 @@ public final class WorldTestScene implements Scene {
         if (f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
                 || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PAUSE)) markers = !markers;
 
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) layer = (layer + 1) % LAYER.length;
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN)) layer = (layer + LAYER.length - 1) % LAYER.length;
+        frame.terrain = layer == 0 || layer == 1 || layer == 3;
+        frame.far = layer == 0 || layer == 1;
+        frame.water = layer == 0 || layer == 2;
+
         clock += dt;
         boolean ready = gl.terrainReady();
         if (ready && firstImageMs < 0) {
@@ -248,7 +256,7 @@ public final class WorldTestScene implements Scene {
 
     private void record(int i, boolean logIt) {
         if (samples[i] == 0 || !logIt) return;
-        Log.i(TAG, "FISHWORLD " + (low ? "LOW " : "HIGH ") + NAME[i] + ": fps min " + (int) minFps[i] + " avg " + (int) (sumFps[i] / samples[i])
+        Log.i(TAG, "FISHWORLD " + (low ? "LOW " : "HIGH ") + "[" + LAYER[layer] + "] " + NAME[i] + ": fps min " + (int) minFps[i] + " avg " + (int) (sumFps[i] / samples[i])
                 + " tris " + maxTris[i] + " draws " + maxDraws[i] + " builds/s " + (int) (sumBuilds[i] / samples[i])
                 + " heapMB " + (int) heap[i] + " step " + step[i] + " ai " + (int) (sumAi[i] / samples[i]));
     }
@@ -302,7 +310,7 @@ public final class WorldTestScene implements Scene {
         FishStats s = gl.stats();
         sb.setLength(0);
         sb.append(view + 1).append("/8 ").append(NAME[view]).append("   ").append(low ? "LOW" : "HIGH")
-                .append("   ").append((int) tView).append("/20 s");
+                .append("   ").append((int) tView).append("/20 s   layers: ").append(LAYER[layer]);
         c.drawText(sb.toString(), 44f, 62f, text);
         text.setTextSize(24f);
         text.setColor(0xFFFFFFFF);
@@ -328,7 +336,7 @@ public final class WorldTestScene implements Scene {
         }
         text.setTextSize(20f);
         text.setColor(0xFFB0BEC5);
-        c.drawText("OK: High/Low   Left/Right: viewpoint   Play/Pause: markers   Back: leave", 44f, 204f, text);
+        c.drawText("OK: High/Low  Left/Right: viewpoint  Up/Down: layers (find what is slow)  Play/Pause: markers  Back: leave", 44f, 204f, text);
         if (saved) {
             text.setColor(0xFF81C784);
             c.drawText("Done. Table saved to " + savedPath, 44f, 240f, text);
