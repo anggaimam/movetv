@@ -105,6 +105,9 @@ public final class WaterRenderer {
         dropProg = GlUtil.program(FishShaders.DROP_VS, FishShaders.DROP_FS, "aDrop");
         if (prog == 0 || dropProg == 0) return false;
         normalTex = WaterNormalMap.create();
+        selectMode(1);      // compile the other programs now, not in the middle of the first frames
+        selectMode(2);
+        selectMode(0);
         locate();
         uDropVp = GlUtil.loc(dropProg, "uVp");
         uPointScale = GlUtil.loc(dropProg, "uPointScale");

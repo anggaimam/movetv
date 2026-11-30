@@ -74,6 +74,14 @@ public final class WorldTestScene implements Scene {
     // last finished run per quality: [0] High, [1] Low; per viewpoint min, avg, tris, draws, heap
     private final float[][][] done = new float[2][N][5];
     private final boolean[] hasRun = new boolean[2];
+    // automatic diagnosis after the High run: 3 viewpoints x 4 layers, 5 s each (first 2 s skipped): average fps per layer
+    private static final int[] DV = {0, 1, 5};
+    private static final int[] DL = {0, 1, 3, 2};
+    private static final String[] DLN = {"everything", "no water", "terrain only", "water only"};
+    private boolean diag, diagDone;
+    private int dIdx, dN;
+    private float dT, dSum;
+    private final float[][] dFps = new float[3][4];
     private boolean low, markers, saved;
     private String savedPath = "";
     private final FishFrame frame = new FishFrame();
@@ -187,8 +195,11 @@ public final class WorldTestScene implements Scene {
         if (f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
                 || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PAUSE)) markers = !markers;
 
-        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) layer = (layer + 1) % LAYER.length;
-        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN)) layer = (layer + LAYER.length - 1) % LAYER.length;
+        if (diag) {
+            view = DV[dIdx / 4];
+            layer = DL[dIdx % 4];
+        } else if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) layer = (layer + 1) % LAYER.length;
+        if (!diag && f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN)) layer = (layer + LAYER.length - 1) % LAYER.length;
         frame.terrain = layer == 0 || layer == 1 || layer == 3 || layer == 5;
         frame.far = layer == 0 || layer == 1 || layer == 5;
         frame.water = layer != 1 && layer != 3 && layer != 4;
@@ -249,9 +260,40 @@ public final class WorldTestScene implements Scene {
         // the viewpoint clock only runs when the first image is complete
         if (ready) tView += dt;
         String cam = scripted;
-        if (cam == null && tView >= DUR && !bisect) {
+        if (diag) {
+            dT += dt;
+            float fps = gl.stats().fps();
+            if (dT > 2f && fps > 0f) {
+                dSum += fps;
+                dN++;
+            }
+            if (dT >= 5f) {
+                dFps[dIdx / 4][dIdx % 4] = dN > 0 ? dSum / dN : 0f;
+                Log.i(TAG, "FISHWORLD diag " + NAME[DV[dIdx / 4]] + " [" + DLN[dIdx % 4] + "]: avg fps " + Math.round(dFps[dIdx / 4][dIdx % 4]));
+                dIdx++;
+                dT = 0f;
+                dSum = 0f;
+                dN = 0;
+                if (dIdx >= DV.length * 4) {
+                    diag = false;
+                    diagDone = true;
+                    layer = 0;
+                    goView(0);
+                }
+            }
+        } else if (cam == null && tView >= DUR && !bisect) {
             record(view, true);
-            if (view == N - 1) finish();
+            if (view == N - 1) {
+                boolean first = !saved;
+                finish();
+                if (first && !low && !diagDone) {
+                    diag = true;
+                    dIdx = 0;
+                    dT = 0f;
+                    dSum = 0f;
+                    dN = 0;
+                }
+            }
             if (view < N - 1) goView(view + 1);
             else tView = DUR - 0.001f;
         }
@@ -312,7 +354,7 @@ public final class WorldTestScene implements Scene {
     private void sample(float aiFps) {
         FishStats s = gl.stats();
         float fps = s.fps();
-        if (fps <= 0f) return;
+        if (fps <= 0f || tView < 2f) return;      // the first 2 s of a viewpoint are the teleport warm-up (chunks streaming in), not play
         int i = view;
         visited[i] = true;
         samples[i]++;
@@ -372,6 +414,20 @@ public final class WorldTestScene implements Scene {
             savedPath = "could not write: " + e.getMessage();
         }
         Log.i(TAG, "FISHWORLD table\n" + t + "saved " + savedPath);
+    }
+
+    private void drawDiag(Canvas c) {
+        float y = 900f;
+        text.setTextSize(24f);
+        text.setColor(0xFFFFD54F);
+        c.drawText("DIAGNOSIS (High, average fps): which part costs the time", 44f, y, text);
+        text.setColor(0xFFB0BEC5);
+        for (int l = 0; l < 4; l++) c.drawText(DLN[l], 470f + l * 300f, y + 36f, text);
+        for (int v = 0; v < 3; v++) {
+            text.setColor(0xFFFFFFFF);
+            c.drawText(NAME[DV[v]], 44f, y + 72f + v * 36f, text);
+            for (int l = 0; l < 4; l++) c.drawText(String.valueOf((int) dFps[v][l]), 470f + l * 300f, y + 72f + v * 36f, text);
+        }
     }
 
     private void drawSummary(Canvas c) {
@@ -507,7 +563,17 @@ public final class WorldTestScene implements Scene {
         if (saved) {
             text.setColor(0xFF81C784);
             c.drawText("Done. Table saved to " + savedPath, 44f, 240f, text);
-            drawSummary(c);
+            if (diag) {
+                text.setTextSize(30f);
+                text.setColor(0xFFFFD54F);
+                fill.setColor(0xF0080C12);
+                r.set(20f, 340f, 1900f, 460f);
+                c.drawRoundRect(r, 24f, 24f, fill);
+                c.drawText("Diagnosis running (" + (dIdx + 1) + "/12): " + NAME[DV[dIdx / 4]] + " - " + DLN[dIdx % 4] + ". Do not touch the remote.", 44f, 400f, text);
+            } else {
+                drawSummary(c);
+                if (diagDone) drawDiag(c);
+            }
         }
         text.setTextSize(20f);
         text.setColor(0xFFFFFFFF);
