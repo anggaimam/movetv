@@ -71,6 +71,9 @@ public final class WorldTestScene implements Scene {
     private float bT, bSum;
     private int bN;
     private final float[] bFps = new float[BNAME.length];
+    // last finished run per quality: [0] High, [1] Low; per viewpoint min, avg, tris, draws, heap
+    private final float[][][] done = new float[2][N][5];
+    private final boolean[] hasRun = new boolean[2];
     private boolean low, markers, saved;
     private String savedPath = "";
     private final FishFrame frame = new FishFrame();
@@ -170,7 +173,13 @@ public final class WorldTestScene implements Scene {
             low = !low;
             gl.setLow(low);
             gl.resetWaterLadder();
-            for (int i = 0; i < N; i++) visited[i] = false;
+            saved = false;
+            for (int i = 0; i < N; i++) {
+                visited[i] = false;
+                minFps[i] = Float.MAX_VALUE;
+                sumFps[i] = sumAi[i] = sumBuilds[i] = 0f;
+                samples[i] = maxTris[i] = maxDraws[i] = 0;
+            }
             goView(0);
         }
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_RIGHT) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) goView(view + 1);
@@ -337,6 +346,16 @@ public final class WorldTestScene implements Scene {
     private void finish() {
         if (saved) return;
         saved = true;
+        int q = low ? 1 : 0;
+        hasRun[q] = true;
+        for (int i = 0; i < N; i++) {
+            float n = Math.max(1, samples[i]);
+            done[q][i][0] = samples[i] == 0 ? -1f : minFps[i];
+            done[q][i][1] = sumFps[i] / n;
+            done[q][i][2] = maxTris[i];
+            done[q][i][3] = maxDraws[i];
+            done[q][i][4] = heap[i];
+        }
         StringBuilder t = new StringBuilder();
         t.append("# Fishing world speed test (F-06)\n\nQuality: ").append(low ? "Low" : "High").append("\n\n");
         t.append("World load ").append(loadMs).append(" ms; first image ").append(firstImageMs).append(" ms after the scene started.\n\n");
@@ -353,6 +372,52 @@ public final class WorldTestScene implements Scene {
             savedPath = "could not write: " + e.getMessage();
         }
         Log.i(TAG, "FISHWORLD table\n" + t + "saved " + savedPath);
+    }
+
+    private void drawSummary(Canvas c) {
+        fill.setColor(0xF0080C12);
+        r.set(20f, 340f, 1900f, 1060f);
+        c.drawRoundRect(r, 24f, 24f, fill);
+        text.setTextSize(28f);
+        text.setColor(0xFFFFD54F);
+        c.drawText("F-06 SUMMARY  (gate: High min/avg >= 55, Low >= 45)   world load " + loadMs + " ms   first image " + firstImageMs + " ms",
+                44f, 384f, text);
+        text.setTextSize(24f);
+        text.setColor(0xFFB0BEC5);
+        float[] cx = {44f, 470f, 760f, 1000f, 1240f, 1480f, 1620f, 1760f};
+        c.drawText("viewpoint", cx[0], 424f, text);
+        c.drawText("HIGH min/avg", cx[1], 424f, text);
+        c.drawText("tris", cx[2], 424f, text);
+        c.drawText("draws", cx[3], 424f, text);
+        c.drawText("LOW min/avg", cx[4], 424f, text);
+        c.drawText("tris", cx[5], 424f, text);
+        c.drawText("draws", cx[6], 424f, text);
+        c.drawText("heapMB", cx[7], 424f, text);
+        for (int i = 0; i < N; i++) {
+            float y = 464f + i * 44f;
+            text.setColor(0xFFFFFFFF);
+            c.drawText((i + 1) + " " + NAME[i], cx[0], y, text);
+            for (int q = 0; q < 2; q++) {
+                int o = q * 4;
+                if (!hasRun[q] || done[q][i][0] < 0f) {
+                    text.setColor(0xFF78909C);
+                    c.drawText("-", cx[1 + o], y, text);
+                    continue;
+                }
+                float mn = done[q][i][0], av = done[q][i][1];
+                float gate = q == 0 ? 55f : 45f;
+                text.setColor(mn >= gate ? 0xFF81C784 : (mn >= 45f ? 0xFFFFD54F : 0xFFE57373));
+                c.drawText((int) mn + " / " + (int) av, cx[1 + o], y, text);
+                text.setColor(0xFFFFFFFF);
+                c.drawText(String.valueOf((int) done[q][i][2]), cx[2 + o], y, text);
+                c.drawText(String.valueOf((int) done[q][i][3]), cx[3 + o], y, text);
+                if (q == 1) c.drawText(String.valueOf((int) done[q][i][4]), cx[7], y, text);
+            }
+        }
+        text.setColor(0xFFB0BEC5);
+        c.drawText("green = meets gate, yellow = 45+ but under gate, red = under 45.  Run High then Low (OK switches quality); both show here.",
+                44f, 464f + N * 44f + 20f, text);
+        text.setTextSize(20f);
     }
 
     @Override
@@ -442,6 +507,7 @@ public final class WorldTestScene implements Scene {
         if (saved) {
             text.setColor(0xFF81C784);
             c.drawText("Done. Table saved to " + savedPath, 44f, 240f, text);
+            drawSummary(c);
         }
         text.setTextSize(20f);
         text.setColor(0xFFFFFFFF);
