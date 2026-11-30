@@ -54,6 +54,9 @@ public final class ChunkTerrain {
     private final Gpu[] blockGpu;
     private final boolean[] blockReq;
     private final boolean[] covered;
+    private final int[][] blockOff;
+    private final java.util.concurrent.ConcurrentHashMap<Integer, int[]> offsetsIn = new java.util.concurrent.ConcurrentHashMap<>();
+    private int blocksLoaded, blocksWanted;
     private final ConcurrentLinkedQueue<ChunkMesh> doneBlocks = new ConcurrentLinkedQueue<>();
     private long frameNo;
     private int builds, visibleTris, draws, pendingNear;
@@ -74,6 +77,14 @@ public final class ChunkTerrain {
         blockGpu = new Gpu[nb * nb];
         blockReq = new boolean[nb * nb];
         covered = new boolean[lod.n * lod.n];
+        blockOff = new int[nb * nb][];
+        for (int bj = 0; bj < nb; bj++) {
+            for (int bi = 0; bi < nb; bi++) {
+                boolean any = false;
+                for (int q = 0; q < B * B; q++) any |= lod.inPlay(bi * B + q % B, bj * B + q / B);
+                if (any) blocksWanted++;
+            }
+        }
         gpu = new Gpu[slots];
         requested = new boolean[slots];
         worker = Executors.newSingleThreadExecutor(new ThreadFactory() {
@@ -107,8 +118,10 @@ public final class ChunkTerrain {
         }
         for (int i = 0; i < blockGpu.length; i++) {
             blockGpu[i] = null;
+            blockOff[i] = null;
             blockReq[i] = false;
         }
+        blocksLoaded = 0;
         resident.clear();
         vstage = null;
         istage = null;
@@ -203,6 +216,8 @@ public final class ChunkTerrain {
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
         g.indexCount = m.indexCount;
         blockGpu[k] = g;
+        blockOff[k] = offsetsIn.remove(k);
+        blocksLoaded++;
         builds++;
     }
 
@@ -228,12 +243,16 @@ public final class ChunkTerrain {
                     }
                     float[] v = new float[tv * ChunkMesh.STRIDE];
                     short[] idx = new short[ti];
-                    int vo = 0, io = 0;
+                    int vo = 0, io = 0, pq = 0;
+                    int[] offs = new int[B * B + 1];
                     for (ChunkMesh m : parts) {
+                        offs[pq++] = io;
                         System.arraycopy(m.vertices, 0, v, vo * ChunkMesh.STRIDE, m.vertexCount * ChunkMesh.STRIDE);
                         for (int i = 0; i < m.indexCount; i++) idx[io++] = (short) (m.indices[i] + vo);
                         vo += m.vertexCount;
                     }
+                    offs[B * B] = io;
+                    offsetsIn.put(bj * nb + bi, offs);
                     doneBlocks.add(new ChunkMesh(bi, bj, ChunkLod.LEVELS - 1, v, tv, idx, minY, maxY));
                 } finally {
                     inFlight.decrementAndGet();
@@ -312,7 +331,29 @@ public final class ChunkTerrain {
         GLES20.glEnableVertexAttribArray(aCol);
         int stride = ChunkMesh.STRIDE * 4;
         // far blocks: 4x4 chunks that are all at the coarsest level are one mesh and one draw call
-        uploadBlock();
+        for (int u = 0; u < 4; u++) uploadBlock();
+        while (free > 0) {
+            int best = -1;
+            float bd = Float.MAX_VALUE;
+            for (int bj = 0; bj < nb; bj++) {
+                for (int bi = 0; bi < nb; bi++) {
+                    int bk = bj * nb + bi;
+                    if (blockGpu[bk] != null || blockReq[bk]) continue;
+                    boolean any = false;
+                    for (int q = 0; q < B * B && !any; q++) any = lod.inPlay(bi * B + q % B, bj * B + q / B);
+                    if (!any) continue;
+                    float dx = lod.chunkX(bi * B) + B * ChunkLod.CHUNK * 0.5f - eyeX, dz = lod.chunkZ(bj * B) + B * ChunkLod.CHUNK * 0.5f - eyeZ;
+                    float dd = dx * dx + dz * dz;
+                    if (dd < bd) {
+                        bd = dd;
+                        best = bk;
+                    }
+                }
+            }
+            if (best < 0) break;
+            requestBlock(best % nb, best / nb);
+            free--;
+        }
         java.util.Arrays.fill(covered, false);
         for (int bj = 0; bj < nb; bj++) {
             for (int bi = 0; bi < nb; bi++) {
@@ -325,13 +366,7 @@ public final class ChunkTerrain {
                 if (!all) continue;
                 int bk = bj * nb + bi;
                 Gpu g = blockGpu[bk];
-                if (g == null) {
-                    if (anyVis && !blockReq[bk] && free > 0) {
-                        free--;
-                        requestBlock(bi, bj);
-                    }
-                    continue;
-                }
+                if (g == null) continue;
                 for (int q = 0; q < B * B; q++) covered[(bj * B + q / B) * lod.n + bi * B + q % B] = true;
                 if (!anyVis) continue;
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, g.vbo);
@@ -369,7 +404,30 @@ public final class ChunkTerrain {
                         }
                     }
                     g = best(ci, cj, level);
-                    if (g == null && d < READY_M) near++;
+                    if (g == null) {
+                        // no mesh of this chunk yet: draw its part of the coarse block mesh so there is no hole
+                        int bi = ci / B, bj = cj / B;
+                        boolean have = false;
+                        if (bi < nb && bj < nb) {
+                            int bk = bj * nb + bi;
+                            Gpu bg = blockGpu[bk];
+                            int[] off = blockOff[bk];
+                            if (bg != null && off != null) {
+                                have = true;
+                                if (vis) {
+                                    int q = (cj % B) * B + ci % B;
+                                    GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, bg.vbo);
+                                    GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, stride, 0);
+                                    GLES20.glVertexAttribPointer(aCol, 3, GLES20.GL_FLOAT, false, stride, 12);
+                                    GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, bg.ibo);
+                                    GLES20.glDrawElements(GLES20.GL_TRIANGLES, off[q + 1] - off[q], GLES20.GL_UNSIGNED_SHORT, off[q] * 2);
+                                    tris += (off[q + 1] - off[q]) / 3;
+                                    calls++;
+                                }
+                            }
+                        }
+                        if (!have && d < READY_M) near++;
+                    }
                 }
                 if (g == null || !vis) continue;
                 g.used = frameNo;
@@ -416,7 +474,7 @@ public final class ChunkTerrain {
 
     /** @return true when everything within 250 m has some mesh (the first image can be shown) */
     public boolean isReady() {
-        return frameNo > 0 && pendingNear == 0;
+        return frameNo > 0 && pendingNear == 0 && (blocksLoaded >= blocksWanted || frameNo > 300);
     }
 
     /** @return the reach scale of the budget feedback */
