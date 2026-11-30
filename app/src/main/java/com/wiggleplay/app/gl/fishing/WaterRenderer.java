@@ -211,10 +211,10 @@ public final class WaterRenderer {
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
             uploadIndices(0);
         }
-        grid.update(eyeX, eyeZ);
+        if ((debug & 32) == 0) grid.update(eyeX, eyeZ);
         int total = grid.vertexOffset(WaterGrid.RINGS - 1) + grid.vertexCount(WaterGrid.RINGS - 1);
         vertexStage.clear();
-        vertexStage.put(grid.vertices(), 0, total * WaterGrid.STRIDE).position(0);
+        if ((debug & 32) == 0) vertexStage.put(grid.vertices(), 0, total * WaterGrid.STRIDE).position(0);
         if ((debug & 4) == 0) {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo);
             GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, total * WaterGrid.STRIDE * 4, vertexStage);
@@ -263,7 +263,10 @@ public final class WaterRenderer {
         }
         GLES20.glUniform1f(uFrame, 0f);
         GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : quality.sines());
+        if ((debug & 64) != 0) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
+        int only = (debug >> 7) & 7;
         for (int r = WaterGrid.RINGS - 1; r >= 0 && (debug & 2) == 0; r--) {
+            if (only != 0 && (only & (1 << r)) == 0) continue;
             bindVertices(vbo, grid.vertexOffset(r) * WaterGrid.STRIDE * 4);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[r]);
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, grid.indexCount(r), GLES20.GL_UNSIGNED_SHORT, 0);
@@ -287,6 +290,7 @@ public final class WaterRenderer {
             GLES20.glDisableVertexAttribArray(0);
         }
         GLES20.glDepthMask(true);
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         GLES20.glDisable(GLES20.GL_BLEND);
         return tris;
     }

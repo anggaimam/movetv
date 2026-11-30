@@ -14,6 +14,16 @@ public final class FishStats {
     /** @return frames per second over the last second */
     public float fps() { return fps; }
 
+    /** @return the size of the GL surface, "WxH" */
+    public String surface() { return surfaceW + "x" + surfaceH; }
+
+    void setSurface(int w, int h) {
+        surfaceW = w;
+        surfaceH = h;
+    }
+
+    private volatile int surfaceW, surfaceH;
+
     /** @return mean frame time in ms over the last second */
     public float avgMs() { return avgMs; }
 

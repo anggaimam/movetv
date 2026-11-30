@@ -61,9 +61,9 @@ public final class WorldTestScene implements Scene {
             "everything, LITE water", "water only, LITE", "water only, FLAT colour", "WATER BISECT (starts by itself)"};
     private int layer;
     // water bisect (Menu key): water only, lite shader, each variant 4 s, average fps of the last 3 s
-    private static final String[] BNAME = {"water as is (lite)", "no flat frame", "no rings", "no vertex upload", "no blending", "no sines",
-            "flat colour shader", "flat + no upload + no blend", "nothing drawn (water off)"};
-    private static final int[] BDEBUG = {0, 1, 2, 4, 8, 16, 0, 12, 0};
+    private static final String[] BNAME = {"water as is (lite)", "CPU only: update, no draw", "draw only, no CPU update", "only ring 0 (near)",
+            "only ring 1", "only ring 2", "only the flat frame", "depth test off", "nothing drawn (water off)"};
+    private static final int[] BDEBUG = {0, 3, 32 | 4, 128 | 1, 256 | 1, 512 | 1, 2, 64, 0};
     private boolean bisect, bDone;   // layer 8 starts the bisect
     private int bIdx;
     private float bT, bSum;
@@ -197,7 +197,7 @@ public final class WorldTestScene implements Scene {
             frame.terrain = false;
             frame.far = false;
             frame.water = bIdx != BNAME.length - 1;
-            frame.waterMode = bIdx == 6 || bIdx == 7 ? 2 : 1;
+            frame.waterMode = 1;
             frame.waterDebug = BDEBUG[bIdx];
             bT += dt;
             if (bT > 1f && gl.stats().fps() > 0f) {
@@ -367,7 +367,7 @@ public final class WorldTestScene implements Scene {
         sb.setLength(0);
         sb.append("fps ").append((int) s.fps()).append("  (").append((int) s.avgMs()).append(" ms, worst ").append((int) s.maxMs())
                 .append(")   terrain tris ").append(s.terrainTris()).append("   draws ").append(s.draws()).append("   builds/s ")
-                .append(s.buildsPerSec()).append("   water step ").append(s.waterStep());
+                .append(s.buildsPerSec()).append("   water step ").append(s.waterStep()).append("   surface ").append(s.surface());
         c.drawText(sb.toString(), 44f, 100f, text);
         sb.setLength(0);
         sb.append("native heap ").append((int) (Debug.getNativeHeapAllocatedSize() / 1048576L)).append(" MB   world load ")

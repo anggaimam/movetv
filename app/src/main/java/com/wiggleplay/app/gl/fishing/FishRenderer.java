@@ -110,6 +110,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     public void onSurfaceChanged(GL10 unused, int width, int height) {
         surfaceW = width;
         surfaceH = height;
+        stats.setSurface(width, height);
         GLES20.glViewport(0, 0, width, height);
     }
 
