@@ -361,8 +361,8 @@ public final class ChunkTerrain {
                 boolean all = true, anyVis = false;
                 for (int q = 0; q < B * B && all; q++) {
                     int ci = bi * B + q % B, cj = bj * B + q / B;
-                    if (!lod.inPlay(ci, cj) || lod.level(ci, cj) != ChunkLod.LEVELS - 1) all = false;
-                    else if (!anyVis && lod.mayBeVisible(frustum, ci, cj)) anyVis = true;
+                    if (!lod.inPlay(ci, cj) || (!lod.isDeep(ci, cj) && lod.level(ci, cj) != ChunkLod.LEVELS - 1)) all = false;
+                    else if (!anyVis && !lod.isDeep(ci, cj) && lod.mayBeVisible(frustum, ci, cj)) anyVis = true;
                 }
                 if (!all) continue;
                 int bk = bj * nb + bi;
@@ -381,7 +381,7 @@ public final class ChunkTerrain {
         }
         for (int cj = 0; cj < lod.n; cj++) {
             for (int ci = 0; ci < lod.n; ci++) {
-                if (!lod.inPlay(ci, cj) || covered[cj * lod.n + ci]) continue;
+                if (!lod.inPlay(ci, cj) || covered[cj * lod.n + ci] || lod.isDeep(ci, cj)) continue;
                 float d = lod.distance(ci, cj, eyeX, eyeZ);
                 boolean vis = lod.mayBeVisible(frustum, ci, cj);
                 if (!vis && d > PREFETCH_M) continue;

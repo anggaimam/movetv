@@ -28,6 +28,7 @@ public final class ChunkLod {
     public final float origin;
     private final boolean[] nearShore, inland, inPlay;
     private final float[] minH, maxH;
+    private final boolean[] deep;
     private final byte[] level;
     private final byte[] baseLv;
 
@@ -42,6 +43,7 @@ public final class ChunkLod {
         nearShore = new boolean[total];
         inland = new boolean[total];
         inPlay = new boolean[total];
+        deep = new boolean[total];
         minH = new float[total];
         maxH = new float[total];
         level = new byte[total];
@@ -67,6 +69,7 @@ public final class ChunkLod {
                 nearShore[k] = near;
                 inland[k] = all120;
                 minH[k] = lo - ChunkBuilder.SKIRT;
+                deep[k] = hi < -8f;      // the whole bed is more than 8 m down: the water (95% opaque from 6 m) hides it, so it is never drawn
                 maxH[k] = hi + 2f;      // between the 8 m samples a peak can be slightly higher
                 // the chunk is drawn when any part lies inside the play circle
                 float dx = Math.max(Math.max(x0, -(x0 + CHUNK)), 0f), dz = Math.max(Math.max(z0, -(z0 + CHUNK)), 0f);
@@ -211,7 +214,7 @@ public final class ChunkLod {
         for (int j = 0; j < n; j++) {
             for (int i = 0; i < n; i++) {
                 int k = j * n + i;
-                if (!inPlay[k] || !visible(f, i, j)) continue;
+                if (!inPlay[k] || deep[k] || !visible(f, i, j)) continue;
                 float d = distance(i, j, camX, camZ);
                 tris += triangles(withBonuses(k, d, baseLevel(d, scale, baseLv[k]), scale));
             }
@@ -236,10 +239,15 @@ public final class ChunkLod {
         for (int j = 0; j < n; j++) {
             for (int i = 0; i < n; i++) {
                 int k = j * n + i;
-                if (inPlay[k] && visible(frustum, i, j)) tris += triangles(level[k]);
+                if (inPlay[k] && !deep[k] && visible(frustum, i, j)) tris += triangles(level[k]);
             }
         }
         return tris;
+    }
+
+    /** @return whether the whole bed of a chunk is deep under the lake, so it is not drawn */
+    public boolean isDeep(int ci, int cj) {
+        return deep[cj * n + ci];
     }
 
     /** @return the visible triangles counted by the last {@link #updateBudgeted} */
