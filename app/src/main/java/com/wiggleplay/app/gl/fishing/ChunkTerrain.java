@@ -48,6 +48,13 @@ public final class ChunkTerrain {
     private final float[] reqDist = new float[MAX_IN_FLIGHT];
     private final int[] one = new int[1];
     private ByteBuffer vstage, istage;
+    /** Chunks per side of a merged far block: 4x4 chunks at the coarsest level are drawn as one mesh (one draw call). */
+    private static final int B = 4;
+    private final int nb;
+    private final Gpu[] blockGpu;
+    private final boolean[] blockReq;
+    private final boolean[] covered;
+    private final ConcurrentLinkedQueue<ChunkMesh> doneBlocks = new ConcurrentLinkedQueue<>();
     private long frameNo;
     private int builds, visibleTris, draws, pendingNear;
     private int budget = 26000;
@@ -63,6 +70,10 @@ public final class ChunkTerrain {
         this.stats = stats;
         lod = new ChunkLod(wd);
         slots = lod.n * lod.n * ChunkLod.LEVELS;
+        nb = lod.n / B;
+        blockGpu = new Gpu[nb * nb];
+        blockReq = new boolean[nb * nb];
+        covered = new boolean[lod.n * lod.n];
         gpu = new Gpu[slots];
         requested = new boolean[slots];
         worker = Executors.newSingleThreadExecutor(new ThreadFactory() {
@@ -94,6 +105,10 @@ public final class ChunkTerrain {
             gpu[i] = null;
             requested[i] = false;
         }
+        for (int i = 0; i < blockGpu.length; i++) {
+            blockGpu[i] = null;
+            blockReq[i] = false;
+        }
         resident.clear();
         vstage = null;
         istage = null;
@@ -108,8 +123,14 @@ public final class ChunkTerrain {
             gpu[i] = null;
             requested[i] = false;
         }
+        for (int i = 0; i < blockGpu.length; i++) {
+            if (blockGpu[i] != null) delete(blockGpu[i]);
+            blockGpu[i] = null;
+            blockReq[i] = false;
+        }
         resident.clear();
         done.clear();
+        doneBlocks.clear();
     }
 
     private void delete(Gpu g) {
@@ -153,6 +174,72 @@ public final class ChunkTerrain {
             resident.add(k);
             if (resident.size() > CACHE) evict();
         }
+    }
+
+    private void uploadBlock() {
+        ChunkMesh m = doneBlocks.poll();
+        if (m == null) return;
+        int k = m.cj * nb + m.ci;
+        blockReq[k] = false;
+        if (stopped || blockGpu[k] != null) return;
+        if (vstage == null) {
+            vstage = ByteBuffer.allocateDirect(1300 * ChunkMesh.STRIDE * 4).order(ByteOrder.nativeOrder());
+            istage = ByteBuffer.allocateDirect(7000 * 2).order(ByteOrder.nativeOrder());
+        }
+        Gpu g = new Gpu();
+        int[] ids = new int[2];
+        GLES20.glGenBuffers(2, ids, 0);
+        g.vbo = ids[0];
+        g.ibo = ids[1];
+        vstage.clear();
+        vstage.asFloatBuffer().put(m.vertices, 0, m.vertexCount * ChunkMesh.STRIDE);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, g.vbo);
+        GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, m.vertexCount * ChunkMesh.STRIDE * 4, vstage, GLES20.GL_STATIC_DRAW);
+        istage.clear();
+        istage.asShortBuffer().put(m.indices);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, g.ibo);
+        GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, m.indexCount * 2, istage, GLES20.GL_STATIC_DRAW);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
+        g.indexCount = m.indexCount;
+        blockGpu[k] = g;
+        builds++;
+    }
+
+    private void requestBlock(final int bi, final int bj) {
+        blockReq[bj * nb + bi] = true;
+        inFlight.incrementAndGet();
+        worker.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (stopped) return;
+                    ChunkBuilder builder = new ChunkBuilder(wd);
+                    ChunkMesh[] parts = new ChunkMesh[B * B];
+                    int tv = 0, ti = 0;
+                    float minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+                    for (int q = 0; q < B * B; q++) {
+                        ChunkMesh m = builder.build(lod, bi * B + q % B, bj * B + q / B, ChunkLod.LEVELS - 1);
+                        parts[q] = m;
+                        tv += m.vertexCount;
+                        ti += m.indexCount;
+                        minY = Math.min(minY, m.minY);
+                        maxY = Math.max(maxY, m.maxY);
+                    }
+                    float[] v = new float[tv * ChunkMesh.STRIDE];
+                    short[] idx = new short[ti];
+                    int vo = 0, io = 0;
+                    for (ChunkMesh m : parts) {
+                        System.arraycopy(m.vertices, 0, v, vo * ChunkMesh.STRIDE, m.vertexCount * ChunkMesh.STRIDE);
+                        for (int i = 0; i < m.indexCount; i++) idx[io++] = (short) (m.indices[i] + vo);
+                        vo += m.vertexCount;
+                    }
+                    doneBlocks.add(new ChunkMesh(bi, bj, ChunkLod.LEVELS - 1, v, tv, idx, minY, maxY));
+                } finally {
+                    inFlight.decrementAndGet();
+                }
+            }
+        });
     }
 
     private void evict() {
@@ -224,9 +311,41 @@ public final class ChunkTerrain {
         GLES20.glEnableVertexAttribArray(aPos);
         GLES20.glEnableVertexAttribArray(aCol);
         int stride = ChunkMesh.STRIDE * 4;
+        // far blocks: 4x4 chunks that are all at the coarsest level are one mesh and one draw call
+        uploadBlock();
+        java.util.Arrays.fill(covered, false);
+        for (int bj = 0; bj < nb; bj++) {
+            for (int bi = 0; bi < nb; bi++) {
+                boolean all = true, anyVis = false;
+                for (int q = 0; q < B * B && all; q++) {
+                    int ci = bi * B + q % B, cj = bj * B + q / B;
+                    if (!lod.inPlay(ci, cj) || lod.level(ci, cj) != ChunkLod.LEVELS - 1) all = false;
+                    else if (!anyVis && lod.mayBeVisible(frustum, ci, cj)) anyVis = true;
+                }
+                if (!all) continue;
+                int bk = bj * nb + bi;
+                Gpu g = blockGpu[bk];
+                if (g == null) {
+                    if (anyVis && !blockReq[bk] && free > 0) {
+                        free--;
+                        requestBlock(bi, bj);
+                    }
+                    continue;
+                }
+                for (int q = 0; q < B * B; q++) covered[(bj * B + q / B) * lod.n + bi * B + q % B] = true;
+                if (!anyVis) continue;
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, g.vbo);
+                GLES20.glVertexAttribPointer(aPos, 3, GLES20.GL_FLOAT, false, stride, 0);
+                GLES20.glVertexAttribPointer(aCol, 3, GLES20.GL_FLOAT, false, stride, 12);
+                GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, g.ibo);
+                GLES20.glDrawElements(GLES20.GL_TRIANGLES, g.indexCount, GLES20.GL_UNSIGNED_SHORT, 0);
+                tris += g.indexCount / 3;
+                calls++;
+            }
+        }
         for (int cj = 0; cj < lod.n; cj++) {
             for (int ci = 0; ci < lod.n; ci++) {
-                if (!lod.inPlay(ci, cj)) continue;
+                if (!lod.inPlay(ci, cj) || covered[cj * lod.n + ci]) continue;
                 float d = lod.distance(ci, cj, eyeX, eyeZ);
                 boolean vis = lod.mayBeVisible(frustum, ci, cj);
                 if (!vis && d > PREFETCH_M) continue;
