@@ -67,7 +67,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
 
     void setLow(boolean low) {
         lowQuality = low;
-        terrain.setBudget(low ? 30000 : 45000);
+        terrain.setBudget(low ? 16000 : 26000);
         resetQuality = true;
     }
 

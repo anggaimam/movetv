@@ -50,7 +50,7 @@ public final class ChunkTerrain {
     private ByteBuffer vstage, istage;
     private long frameNo;
     private int builds, visibleTris, draws, pendingNear;
-    private int budget = 45000;
+    private int budget = 26000;
     private volatile boolean stopped;
 
     /**
