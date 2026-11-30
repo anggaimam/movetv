@@ -41,6 +41,9 @@ public final class WaterRenderer {
     private int uVp, uTime, uDir, uWave, uWind, uSines, uFrame, uCentre, uFade, uEye, uShallow, uDeep, uSkyTop, uHorizon, uToSun,
             uFogNear, uFogFar, uGlint, uWobble, uWake, uSplash, uNormal, uFx, uDropVp, uPointScale;
     private int normalTex;
+    private int decalProg, uDecalVp;
+    private FloatBuffer decalStage;
+    private static final int DECAL_FLOATS = 9;
     /** Smoothed CPU milliseconds of the last water draws: update+stage, upload+uniforms, ring draws, droplets. */
     public final float[] timing = new float[4];
     /** With the speed-test flag 1024: smoothed milliseconds (glFinish after each) of update+upload, use program, uniforms, state, frame draw, rings, droplets. */
@@ -105,6 +108,9 @@ public final class WaterRenderer {
         dropProg = GlUtil.program(FishShaders.DROP_VS, FishShaders.DROP_FS, "aDrop");
         if (prog == 0 || dropProg == 0) return false;
         normalTex = WaterNormalMap.create();
+        decalProg = GlUtil.program(DECAL_VS, DECAL_FS, "aPos", "aQ", "aP");
+        uDecalVp = decalProg == 0 ? -1 : GlUtil.loc(decalProg, "uVp");
+        decalStage = ByteBuffer.allocateDirect((WaterEffects.WAKE + WaterEffects.RINGS) * 6 * DECAL_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         selectMode(1);      // compile the other programs now, not in the middle of the first frames
         selectMode(2);
         selectMode(0);
@@ -219,11 +225,80 @@ public final class WaterRenderer {
 
     }
 
-    /** @return whether a boat wake or a splash ring is alive (only then the near ring needs the effects shader) */
-    private boolean fxAlive() {
-        for (int i = 0; i < WaterEffects.WAKE; i++) if (fx.wakeUniform[i * 4 + 2] > 0.001f) return true;
-        for (int i = 0; i < WaterEffects.RINGS; i++) if (fx.ringUniform[i * 4 + 3] > 0.001f) return true;
-        return false;
+    private static final String DECAL_VS =
+            "uniform mat4 uVp;\n"
+            + "attribute vec3 aPos;\n"
+            + "attribute vec2 aQ;\n"
+            + "attribute vec4 aP;\n"
+            + "varying vec2 vQ;\n"
+            + "varying vec4 vP;\n"
+            + "void main() {\n"
+            + "  vQ = aQ;\n"
+            + "  vP = aP;\n"
+            + "  gl_Position = uVp * vec4(aPos, 1.0);\n"
+            + "}\n";
+
+    // aP = (half size m, ring radius m, strength, kind 0 disc / 1 ring): boat wake foam and splash rings as small quads, so the
+    // pixels of the whole near water do not pay for them
+    private static final String DECAL_FS =
+            "precision mediump float;\n"
+            + "varying vec2 vQ;\n"
+            + "varying vec4 vP;\n"
+            + "void main() {\n"
+            + "  float d = length(vQ) * vP.x;\n"
+            + "  float a;\n"
+            + "  if (vP.w < 0.5) a = vP.z * (1.0 - smoothstep(vP.x * 0.35, vP.x, d)) * 0.7;\n"
+            + "  else a = vP.z * (1.0 - smoothstep(0.0, 0.16, abs(d - vP.y)));\n"
+            + "  gl_FragColor = vec4(0.96, 0.98, 1.0, clamp(a, 0.0, 1.0) * 0.9);\n"
+            + "}\n";
+
+    private void quad(float x, float z, float h, float ring, float strength, float kind) {
+        float y = 0.2f;
+        float[][] c = {{-1, -1}, {1, -1}, {1, 1}, {-1, -1}, {1, 1}, {-1, 1}};
+        for (float[] k : c) {
+            decalStage.put(x + k[0] * h).put(y).put(z + k[1] * h).put(k[0]).put(k[1]).put(h).put(ring).put(strength).put(kind);
+        }
+    }
+
+    private int drawDecals(float[] vp) {
+        if (decalProg == 0) return 0;
+        decalStage.clear();
+        int n = 0;
+        for (int i = 0; i < WaterEffects.WAKE; i++) {
+            float st = fx.wakeUniform[i * 4 + 2];
+            if (st > 0.001f) {
+                quad(fx.wakeUniform[i * 4], fx.wakeUniform[i * 4 + 1], fx.wakeUniform[i * 4 + 3], 0f, st, 0f);
+                n++;
+            }
+        }
+        for (int i = 0; i < WaterEffects.RINGS; i++) {
+            float a = fx.ringUniform[i * 4 + 3];
+            if (a > 0.001f) {
+                float rr = fx.ringUniform[i * 4 + 2];
+                quad(fx.ringUniform[i * 4], fx.ringUniform[i * 4 + 1], rr + 0.3f, rr, a, 1f);
+                n++;
+            }
+        }
+        if (n == 0) return 0;
+        GLES20.glUseProgram(decalProg);
+        GLES20.glUniformMatrix4fv(uDecalVp, 1, false, vp, 0);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        int stride = DECAL_FLOATS * 4;
+        GLES20.glEnableVertexAttribArray(0);
+        GLES20.glEnableVertexAttribArray(1);
+        GLES20.glEnableVertexAttribArray(2);
+        decalStage.position(0);
+        GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, stride, decalStage);
+        decalStage.position(3);
+        GLES20.glVertexAttribPointer(1, 2, GLES20.GL_FLOAT, false, stride, decalStage);
+        decalStage.position(5);
+        GLES20.glVertexAttribPointer(2, 4, GLES20.GL_FLOAT, false, stride, decalStage);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, n * 6);
+        GLES20.glDisableVertexAttribArray(0);
+        GLES20.glDisableVertexAttribArray(1);
+        GLES20.glDisableVertexAttribArray(2);
+        decalStage.position(0);
+        return n * 2;
     }
 
     private void uploadIndices(int ring) {
@@ -323,13 +398,6 @@ public final class WaterRenderer {
         int only = (debug >> 7) & 7;
         for (int r = WaterGrid.RINGS - 1; r >= 0 && (debug & 2) == 0; r--) {
             if (only != 0 && (only & (1 << r)) == 0) continue;
-            if (r == 0 && mode == 0 && fxAlive()) {
-                selectMode(mode);
-                setUniforms(vp, time, eyeX, eyeY, eyeZ, sky, cx, cz);
-                GLES20.glUniform1f(uFrame, 0f);
-                GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : quality.sines());
-                GLES20.glUniform2f(uCentre, cx, cz);
-            }
             // a ring's grid can only carry waves longer than about 4 grid cells (4 m cells: 17 m and up; 12 m cells: 38 m only); the
             // shorter ones come from the fragment shader, otherwise the mesh aliases into a grid pattern
             GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : Math.min(quality.sines(), r == 0 ? 4 : (r == 1 ? 2 : 1)));
@@ -341,6 +409,7 @@ public final class WaterRenderer {
         step(5, fin);
         GLES20.glDisableVertexAttribArray(0);
         GLES20.glDisableVertexAttribArray(1);
+        tris += drawDecals(vp);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
 

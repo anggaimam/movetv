@@ -78,6 +78,7 @@ public final class WorldTestScene implements Scene {
     private static final int[] DV = {0, 1, 5};
     private static final int[] DL = {0, 1, 3, 2};
     private static final String[] DLN = {"everything", "no water", "terrain only", "water only"};
+    private static final boolean DIAG_ON = false;    // the automatic diagnosis run (kept for later)
     private boolean diag, diagDone;
     private int dIdx, dN;
     private float dT, dSum;
@@ -286,7 +287,7 @@ public final class WorldTestScene implements Scene {
             if (view == N - 1) {
                 boolean first = !saved;
                 finish();
-                if (first && !low && !diagDone) {
+                if (DIAG_ON && first && !low && !diagDone) {
                     diag = true;
                     dIdx = 0;
                     dT = 0f;

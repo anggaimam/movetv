@@ -129,7 +129,7 @@ final class WaterShader {
     }
 
     /** The water with boat wake and splash foam; used near the boat only while a wake or splash is alive. */
-    static final String FS = fragment(true);
+    static final String FS = fragment(false);
 
     /** The same water without the effects loops: the normal-map surface, fresnel sky, glint, shore foam and fog. */
     static final String FS_LITE = fragment(false);
