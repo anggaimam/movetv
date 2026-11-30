@@ -39,7 +39,8 @@ public final class WaterRenderer {
 
     // uniform locations
     private int uVp, uTime, uDir, uWave, uWind, uSines, uFrame, uCentre, uFade, uEye, uShallow, uDeep, uSkyTop, uHorizon, uToSun,
-            uFogNear, uFogFar, uGlint, uWobble, uWake, uSplash, uDropVp, uPointScale;
+            uFogNear, uFogFar, uGlint, uWobble, uWake, uSplash, uNormal, uFx, uDropVp, uPointScale;
+    private int normalTex;
     /** Smoothed CPU milliseconds of the last water draws: update+stage, upload+uniforms, ring draws, droplets. */
     public final float[] timing = new float[4];
     /** With the speed-test flag 1024: smoothed milliseconds (glFinish after each) of update+upload, use program, uniforms, state, frame draw, rings, droplets. */
@@ -103,6 +104,7 @@ public final class WaterRenderer {
         curMode = 0;
         dropProg = GlUtil.program(FishShaders.DROP_VS, FishShaders.DROP_FS, "aDrop");
         if (prog == 0 || dropProg == 0) return false;
+        normalTex = WaterNormalMap.create();
         locate();
         uDropVp = GlUtil.loc(dropProg, "uVp");
         uPointScale = GlUtil.loc(dropProg, "uPointScale");
@@ -158,7 +160,7 @@ public final class WaterRenderer {
     }
 
     private static final String[] UNIFORMS = {"uVp", "uTime", "uDir", "uWave", "uWind", "uSines", "uFrame", "uCentre", "uFade", "uEye",
-            "uShallow", "uDeep", "uSkyTop", "uHorizon", "uToSun", "uFogNear", "uFogFar", "uGlint", "uWobble", "uWake", "uSplash"};
+            "uShallow", "uDeep", "uSkyTop", "uHorizon", "uToSun", "uFogNear", "uFogFar", "uGlint", "uWobble", "uWake", "uSplash", "uNormal", "uFx"};
     private final int[][] locCache = new int[3][];
 
     private void locate() {
@@ -171,7 +173,7 @@ public final class WaterRenderer {
         int[] l = locCache[m];
         uVp = l[0]; uTime = l[1]; uDir = l[2]; uWave = l[3]; uWind = l[4]; uSines = l[5]; uFrame = l[6]; uCentre = l[7]; uFade = l[8];
         uEye = l[9]; uShallow = l[10]; uDeep = l[11]; uSkyTop = l[12]; uHorizon = l[13]; uToSun = l[14]; uFogNear = l[15];
-        uFogFar = l[16]; uGlint = l[17]; uWobble = l[18]; uWake = l[19]; uSplash = l[20];
+        uFogFar = l[16]; uGlint = l[17]; uWobble = l[18]; uWake = l[19]; uSplash = l[20]; uNormal = l[21]; uFx = l[22];
     }
 
     private void selectMode(int mode) {
@@ -208,6 +210,13 @@ public final class WaterRenderer {
         GLES20.glUniform1f(uWobble, quality.wobble());
         GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
         GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
+        boolean alive = false;
+        for (int i = 0; i < WaterEffects.WAKE && !alive; i++) alive = fx.wakeUniform[i * 4 + 2] > 0.001f;
+        for (int i = 0; i < WaterEffects.RINGS && !alive; i++) alive = fx.ringUniform[i * 4 + 3] > 0.001f;
+        GLES20.glUniform1f(uFx, alive ? 1f : 0f);
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, normalTex);
+        GLES20.glUniform1i(uNormal, 0);
 
     }
 

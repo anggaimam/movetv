@@ -63,7 +63,7 @@ public final class WaterQuality {
 
     /** @return the normal wobble: 0 none, 1 two scrolling patterns, 2 one scrolling normal (step 3) */
     public int wobble() {
-        return step >= 3 ? 2 : (step >= 1 ? 0 : 1);
+        return step >= 3 ? 2 : 1;
     }
 
     /** @return whether the inner ring uses the coarse 3 m grid */
