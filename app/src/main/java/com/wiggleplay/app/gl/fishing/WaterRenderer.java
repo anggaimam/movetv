@@ -315,6 +315,9 @@ public final class WaterRenderer {
                 GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : quality.sines());
                 GLES20.glUniform2f(uCentre, cx, cz);
             }
+            // a ring's grid can only carry waves longer than about 4 grid cells (4 m cells: 17 m and up; 12 m cells: 38 m only); the
+            // shorter ones come from the fragment shader, otherwise the mesh aliases into a grid pattern
+            GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : Math.min(quality.sines(), r == 0 ? 4 : (r == 1 ? 2 : 1)));
             bindVertices(vbo, grid.vertexOffset(r) * WaterGrid.STRIDE * 4);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[r]);
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, grid.indexCount(r), GLES20.GL_UNSIGNED_SHORT, 0);
