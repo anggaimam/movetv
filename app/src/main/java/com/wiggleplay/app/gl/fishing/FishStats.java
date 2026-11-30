@@ -23,6 +23,8 @@ public final class FishStats {
     }
 
     private volatile int surfaceW, surfaceH;
+    /** Terrain detail reach scale of the budget feedback (1 = full detail); set by the renderer. */
+    public volatile float lodScale = 1f;
 
     /** @return mean frame time in ms over the last second */
     public float avgMs() { return avgMs; }

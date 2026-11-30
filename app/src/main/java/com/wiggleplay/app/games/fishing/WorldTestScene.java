@@ -380,7 +380,7 @@ public final class WorldTestScene implements Scene {
         sb.setLength(0);
         sb.append("fps ").append((int) s.fps()).append("  (").append((int) s.avgMs()).append(" ms, worst ").append((int) s.maxMs())
                 .append(")   terrain tris ").append(s.terrainTris()).append("   draws ").append(s.draws()).append("   builds/s ")
-                .append(s.buildsPerSec()).append("   water step ").append(s.waterStep()).append("   surface ").append(s.surface());
+                .append(s.buildsPerSec()).append("   lod ").append(s.lodScale).append("   water step ").append(s.waterStep()).append("   surface ").append(s.surface());
         c.drawText(sb.toString(), 44f, 100f, text);
         sb.setLength(0);
         sb.append("native heap ").append((int) (Debug.getNativeHeapAllocatedSize() / 1048576L)).append(" MB   world load ")

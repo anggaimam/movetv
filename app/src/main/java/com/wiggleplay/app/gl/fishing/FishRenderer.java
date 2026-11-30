@@ -183,6 +183,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         if (frame.terrain) {
             terrain.draw(vp, eye[0], eye[2], 0, 1);
             tris += terrain.terrainTris();
+            stats.lodScale = terrain.lodScale();
             calls += terrain.draws();
         }
         long s2 = System.nanoTime();
