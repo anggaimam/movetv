@@ -60,6 +60,15 @@ public final class WorldTestScene implements Scene {
     private static final String[] LAYER = {"everything", "no water", "water only", "terrain only (no far ring)", "sky only",
             "everything, LITE water", "water only, LITE", "water only, FLAT colour"};
     private int layer;
+    // water bisect (Menu key): water only, lite shader, each variant 4 s, average fps of the last 3 s
+    private static final String[] BNAME = {"water as is (lite)", "no flat frame", "no rings", "no vertex upload", "no blending", "no sines",
+            "flat colour shader", "flat + no upload + no blend", "nothing drawn (water off)"};
+    private static final int[] BDEBUG = {0, 1, 2, 4, 8, 16, 0, 12, 0};
+    private boolean bisect, bDone;
+    private int bIdx;
+    private float bT, bSum;
+    private int bN;
+    private final float[] bFps = new float[BNAME.length];
     private boolean low, markers, saved;
     private String savedPath = "";
     private final FishFrame frame = new FishFrame();
@@ -174,6 +183,45 @@ public final class WorldTestScene implements Scene {
         frame.water = layer != 1 && layer != 3 && layer != 4;
         frame.waterMode = layer == 5 || layer == 6 ? 1 : layer == 7 ? 2 : 0;
 
+        if (f.input.pressed(KeyEvent.KEYCODE_MENU) && !bisect) {
+            bisect = true;
+            bDone = false;
+            bIdx = 0;
+            bT = 0f;
+            bSum = 0f;
+            bN = 0;
+            goView(5);
+        }
+        if (bisect) {
+            layer = 2;
+            frame.terrain = false;
+            frame.far = false;
+            frame.water = bIdx != BNAME.length - 1;
+            frame.waterMode = bIdx == 6 || bIdx == 7 ? 2 : 1;
+            frame.waterDebug = BDEBUG[bIdx];
+            bT += dt;
+            if (bT > 1f && gl.stats().fps() > 0f) {
+                bSum += gl.stats().fps() * dt;
+                bN++;
+                bFps[bIdx] += dt;   // time counted, converted below
+            }
+            if (bT >= 4f) {
+                bFps[bIdx] = bN > 0 ? bSum / Math.max(0.001f, bFps[bIdx]) : 0f;
+                Log.i(TAG, "FISHWORLD bisect " + BNAME[bIdx] + ": " + Math.round(bFps[bIdx] * 10f) / 10f + " fps");
+                bIdx++;
+                bT = 0f;
+                bSum = 0f;
+                bN = 0;
+                if (bIdx >= BNAME.length) {
+                    bisect = false;
+                    bDone = true;
+                    layer = 0;
+                }
+            }
+        } else {
+            frame.waterDebug = 0;
+        }
+
         clock += dt;
         boolean ready = gl.terrainReady();
         if (ready && firstImageMs < 0) {
@@ -183,7 +231,7 @@ public final class WorldTestScene implements Scene {
         // the viewpoint clock only runs when the first image is complete
         if (ready) tView += dt;
         String cam = scripted;
-        if (cam == null && tView >= DUR) {
+        if (cam == null && tView >= DUR && !bisect) {
             record(view, true);
             if (view == N - 1) finish();
             if (view < N - 1) goView(view + 1);
@@ -338,7 +386,20 @@ public final class WorldTestScene implements Scene {
         }
         text.setTextSize(20f);
         text.setColor(0xFFB0BEC5);
-        c.drawText("OK: High/Low  Left/Right: viewpoint  Up/Down: layers (find what is slow)  Play/Pause: markers  Back: leave", 44f, 204f, text);
+        c.drawText("OK: High/Low  Left/Right: viewpoint  Up/Down: layers  Menu: water bisect  Play/Pause: markers  Back: leave", 44f, 204f, text);
+        if (bisect || bDone) {
+            fill.setColor(0xD0101820);
+            r.set(20f, 340f, 760f, 340f + 40f + BNAME.length * 30f);
+            c.drawRoundRect(r, 20f, 20f, fill);
+            text.setTextSize(24f);
+            text.setColor(0xFFFFD54F);
+            c.drawText(bisect ? "Water bisect running (4 s each)..." : "Water bisect done (fps)", 40f, 376f, text);
+            text.setColor(0xFFFFFFFF);
+            for (int i = 0; i < BNAME.length; i++) {
+                String v = i < bIdx || bDone ? String.valueOf(Math.round(bFps[i] * 10f) / 10f) : i == bIdx ? "..." : "";
+                c.drawText(BNAME[i] + ": " + v, 40f, 408f + i * 30f, text);
+            }
+        }
         if (saved) {
             text.setColor(0xFF81C784);
             c.drawText("Done. Table saved to " + savedPath, 44f, 240f, text);

@@ -16,6 +16,8 @@ public final class FishFrame {
     public boolean markers;
     /** Water fragment shader: 0 full, 1 lite, 2 flat colour (speed test). */
     public int waterMode;
+    /** Water speed-test switches: 1 no frame, 2 no rings, 4 no vertex upload, 8 no blending, 16 no sines. */
+    public int waterDebug;
 
     /**
      * Copies another frame.
@@ -38,5 +40,6 @@ public final class FishFrame {
         water = o.water;
         markers = o.markers;
         waterMode = o.waterMode;
+        waterDebug = o.waterDebug;
     }
 }

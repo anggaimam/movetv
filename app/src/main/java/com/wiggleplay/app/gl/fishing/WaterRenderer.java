@@ -199,9 +199,10 @@ public final class WaterRenderer {
      * @param time water clock, seconds
      * @param sky colours and fog (see {@link SkyLook})
      * @param mode fragment shader: 0 full, 1 lite, 2 flat colour
+     * @param debug speed-test switches (see FishFrame.waterDebug)
      * @return triangles drawn
      */
-    public int draw(float[] vp, float eyeX, float eyeY, float eyeZ, float time, SkyLook sky, int mode) {
+    public int draw(float[] vp, float eyeX, float eyeY, float eyeZ, float time, SkyLook sky, int mode, int debug) {
         if (prog == 0 && !init()) return 0;
         selectMode(Math.max(0, Math.min(2, mode)));
         grid.setCoarseInner(quality.coarseInnerRing());
@@ -214,8 +215,10 @@ public final class WaterRenderer {
         int total = grid.vertexOffset(WaterGrid.RINGS - 1) + grid.vertexCount(WaterGrid.RINGS - 1);
         vertexStage.clear();
         vertexStage.put(grid.vertices(), 0, total * WaterGrid.STRIDE).position(0);
-        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo);
-        GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, total * WaterGrid.STRIDE * 4, vertexStage);
+        if ((debug & 4) == 0) {
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vbo);
+            GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, total * WaterGrid.STRIDE * 4, vertexStage);
+        }
 
         GLES20.glUseProgram(prog);
         GLES20.glUniformMatrix4fv(uVp, 1, false, vp, 0);
@@ -239,8 +242,10 @@ public final class WaterRenderer {
         GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
         GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
 
-        GLES20.glEnable(GLES20.GL_BLEND);
-        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        if ((debug & 8) == 0) {
+            GLES20.glEnable(GLES20.GL_BLEND);
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        }
         GLES20.glDepthMask(false);
         GLES20.glEnableVertexAttribArray(0);
         GLES20.glEnableVertexAttribArray(1);
@@ -252,11 +257,13 @@ public final class WaterRenderer {
         GLES20.glUniform2f(uCentre, cx, cz);
         bindVertices(frameVbo, 0);
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, frameIbo);
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 24, GLES20.GL_UNSIGNED_SHORT, 0);
-        tris += 8;
+        if ((debug & 1) == 0) {
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, 24, GLES20.GL_UNSIGNED_SHORT, 0);
+            tris += 8;
+        }
         GLES20.glUniform1f(uFrame, 0f);
-        GLES20.glUniform1f(uSines, quality.sines());
-        for (int r = WaterGrid.RINGS - 1; r >= 0; r--) {
+        GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : quality.sines());
+        for (int r = WaterGrid.RINGS - 1; r >= 0 && (debug & 2) == 0; r--) {
             bindVertices(vbo, grid.vertexOffset(r) * WaterGrid.STRIDE * 4);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[r]);
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, grid.indexCount(r), GLES20.GL_UNSIGNED_SHORT, 0);
