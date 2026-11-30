@@ -58,13 +58,13 @@ public final class WorldTestScene implements Scene {
     private int view;
     private float tView, clock, sampleClock;
     private static final String[] LAYER = {"everything", "no water", "water only", "terrain only (no far ring)", "sky only",
-            "everything, LITE water", "water only, LITE", "water only, FLAT colour"};
+            "everything, LITE water", "water only, LITE", "water only, FLAT colour", "WATER BISECT (starts by itself)"};
     private int layer;
     // water bisect (Menu key): water only, lite shader, each variant 4 s, average fps of the last 3 s
     private static final String[] BNAME = {"water as is (lite)", "no flat frame", "no rings", "no vertex upload", "no blending", "no sines",
             "flat colour shader", "flat + no upload + no blend", "nothing drawn (water off)"};
     private static final int[] BDEBUG = {0, 1, 2, 4, 8, 16, 0, 12, 0};
-    private boolean bisect, bDone;
+    private boolean bisect, bDone;   // layer 8 starts the bisect
     private int bIdx;
     private float bT, bSum;
     private int bN;
@@ -183,7 +183,7 @@ public final class WorldTestScene implements Scene {
         frame.water = layer != 1 && layer != 3 && layer != 4;
         frame.waterMode = layer == 5 || layer == 6 ? 1 : layer == 7 ? 2 : 0;
 
-        if (f.input.pressed(KeyEvent.KEYCODE_MENU) && !bisect) {
+        if (layer == 8 && !bisect) {
             bisect = true;
             bDone = false;
             bIdx = 0;
@@ -386,7 +386,7 @@ public final class WorldTestScene implements Scene {
         }
         text.setTextSize(20f);
         text.setColor(0xFFB0BEC5);
-        c.drawText("OK: High/Low  Left/Right: viewpoint  Up/Down: layers  Menu: water bisect  Play/Pause: markers  Back: leave", 44f, 204f, text);
+        c.drawText("OK: High/Low  Left/Right: viewpoint  Up/Down: layers  Up past the last layer: water bisect  Play/Pause: markers  Back: leave", 44f, 204f, text);
         if (bisect || bDone) {
             fill.setColor(0xD0101820);
             r.set(20f, 340f, 760f, 340f + 40f + BNAME.length * 30f);
