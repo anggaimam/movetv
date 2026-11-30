@@ -223,7 +223,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             sec[2] += (((s4 - s3) / 1e6f) - sec[2]) * 0.1f;
             sec[3] += (((s4 - now) / 1e6f) - sec[3]) * 0.1f;
             sec[4] += (gap - sec[4]) * 0.1f;
-            for (int i = 0; i < 4; i++) stats.wsec[i] = water.timing[i];
+            for (int i = 0; i < 7; i++) stats.wsec[i] = water.steps[i];
         }
         lastEnd = s4;
         float ms = stats.onFrame(now, tris, calls, terrain.builds(), quality.step());

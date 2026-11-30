@@ -58,7 +58,7 @@ public final class FishStats {
     /** The last raw water milliseconds (speed test). */
     public volatile float rawWater;
     /** Smoothed CPU milliseconds inside the water draw: update+stage, upload+uniforms, ring draws, droplets. */
-    public final float[] wsec = new float[4];
+    public final float[] wsec = new float[7];
 
     /**
      * Records one frame.

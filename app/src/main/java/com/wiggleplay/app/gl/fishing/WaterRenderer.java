@@ -40,6 +40,17 @@ public final class WaterRenderer {
             uFogNear, uFogFar, uGlint, uWobble, uWake, uSplash, uDropVp, uPointScale;
     /** Smoothed CPU milliseconds of the last water draws: update+stage, upload+uniforms, ring draws, droplets. */
     public final float[] timing = new float[4];
+    /** With the speed-test flag 1024: smoothed milliseconds (glFinish after each) of update+upload, use program, uniforms, state, frame draw, rings, droplets. */
+    public final float[] steps = new float[7];
+    private long lastMark;
+
+    private void step(int k, boolean fin) {
+        if (!fin) return;
+        GLES20.glFinish();
+        long now = System.nanoTime();
+        steps[k] += ((now - lastMark) / 1e6f - steps[k]) * 0.3f;
+        lastMark = now;
+    }
     private final float[] dir = new float[8], wave = new float[16];
 
     /**
@@ -208,6 +219,8 @@ public final class WaterRenderer {
         if (prog == 0 && !init()) return 0;
         selectMode(Math.max(0, Math.min(2, mode)));
         long n0 = System.nanoTime();
+        final boolean fin = (debug & 1024) != 0;
+        lastMark = n0;
         grid.setCoarseInner(quality.coarseInnerRing());
         if (quality.coarseInnerRing() != coarseUploaded) {
             coarseUploaded = quality.coarseInnerRing();
@@ -223,8 +236,10 @@ public final class WaterRenderer {
             GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, total * WaterGrid.STRIDE * 4, vertexStage);
         }
 
+        step(0, fin);
         long n1 = System.nanoTime();
         GLES20.glUseProgram(prog);
+        step(1, fin);
         GLES20.glUniformMatrix4fv(uVp, 1, false, vp, 0);
         GLES20.glUniform1f(uTime, time);
         GLES20.glUniform2fv(uDir, 4, dir, 0);
@@ -246,6 +261,7 @@ public final class WaterRenderer {
         GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
         GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
 
+        step(2, fin);
         long n2 = System.nanoTime();
         if ((debug & 8) == 0) {
             GLES20.glEnable(GLES20.GL_BLEND);
@@ -261,6 +277,7 @@ public final class WaterRenderer {
         GLES20.glEnableVertexAttribArray(1);
         int tris = 0;
 
+        step(3, fin);
         // the flat lake frame, then the rings from the outside in
         GLES20.glUniform1f(uSines, 0f);
         GLES20.glUniform1f(uFrame, 1f);
@@ -271,6 +288,7 @@ public final class WaterRenderer {
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, (debug & 4096) != 0 ? 0 : (debug & 8192) != 0 ? 3 : 24, GLES20.GL_UNSIGNED_SHORT, 0);
             tris += 8;
         }
+        step(4, fin);
         GLES20.glUniform1f(uFrame, 0f);
         GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : quality.sines());
         if ((debug & 64) != 0) GLES20.glDisable(GLES20.GL_DEPTH_TEST);
@@ -282,6 +300,7 @@ public final class WaterRenderer {
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, grid.indexCount(r), GLES20.GL_UNSIGNED_SHORT, 0);
             tris += grid.indexCount(r) / 3;
         }
+        step(5, fin);
         GLES20.glDisableVertexAttribArray(0);
         GLES20.glDisableVertexAttribArray(1);
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
@@ -300,6 +319,7 @@ public final class WaterRenderer {
             GLES20.glDrawArrays(GLES20.GL_POINTS, 0, drops);
             GLES20.glDisableVertexAttribArray(0);
         }
+        step(6, fin);
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
         GLES20.glDisable(GLES20.GL_CULL_FACE);
         long n4 = System.nanoTime();

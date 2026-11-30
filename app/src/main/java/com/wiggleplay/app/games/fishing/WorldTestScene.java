@@ -296,6 +296,10 @@ public final class WorldTestScene implements Scene {
         frame.boatSpeed = alt < 10f ? 8f : 0f;
     }
 
+    private static float f1(float v) {
+        return Math.round(v * 10f) / 10f;
+    }
+
     private void sample(float aiFps) {
         FishStats s = gl.stats();
         float fps = s.fps();
@@ -399,7 +403,7 @@ public final class WorldTestScene implements Scene {
         if (layer == 9) {
             FishStats q = gl.stats();
             fill.setColor(0xD0101820);
-            r.set(20f, 340f, 1100f, 470f);
+            r.set(20f, 340f, 1100f, 500f);
             c.drawRoundRect(r, 20f, 20f, fill);
             text.setTextSize(24f);
             text.setColor(0xFFFFFFFF);
@@ -407,8 +411,9 @@ public final class WorldTestScene implements Scene {
                     + Math.round(q.sec[1] * 10f) / 10f + "  water " + Math.round(q.sec[2] * 10f) / 10f, 40f, 376f, text);
             c.drawText("whole draw " + Math.round(q.sec[3] * 10f) / 10f + "   gap before the frame (swap/vsync) "
                     + Math.round(q.sec[4] * 10f) / 10f, 40f, 410f, text);
-            c.drawText("water CPU: update " + Math.round(q.wsec[0] * 100f) / 100f + "  upload+uniforms " + Math.round(q.wsec[1] * 100f) / 100f
-                    + "  ring draws " + Math.round(q.wsec[2] * 100f) / 100f + "  droplets " + Math.round(q.wsec[3] * 100f) / 100f, 40f, 444f, text);
+            c.drawText("water steps ms: update+upload " + f1(q.wsec[0]) + "  useProgram " + f1(q.wsec[1]) + "  uniforms " + f1(q.wsec[2])
+                    + "  state " + f1(q.wsec[3]), 40f, 444f, text);
+            c.drawText("frame draw " + f1(q.wsec[4]) + "  rings " + f1(q.wsec[5]) + "  droplets " + f1(q.wsec[6]), 40f, 478f, text);
         }
         if (bisect || bDone) {
             fill.setColor(0xD0101820);
