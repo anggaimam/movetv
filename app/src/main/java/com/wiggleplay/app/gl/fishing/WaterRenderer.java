@@ -210,14 +210,17 @@ public final class WaterRenderer {
         GLES20.glUniform1f(uWobble, quality.wobble());
         GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
         GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
-        boolean alive = false;
-        for (int i = 0; i < WaterEffects.WAKE && !alive; i++) alive = fx.wakeUniform[i * 4 + 2] > 0.001f;
-        for (int i = 0; i < WaterEffects.RINGS && !alive; i++) alive = fx.ringUniform[i * 4 + 3] > 0.001f;
-        GLES20.glUniform1f(uFx, alive ? 1f : 0f);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, normalTex);
         GLES20.glUniform1i(uNormal, 0);
 
+    }
+
+    /** @return whether a boat wake or a splash ring is alive (only then the near ring needs the effects shader) */
+    private boolean fxAlive() {
+        for (int i = 0; i < WaterEffects.WAKE; i++) if (fx.wakeUniform[i * 4 + 2] > 0.001f) return true;
+        for (int i = 0; i < WaterEffects.RINGS; i++) if (fx.ringUniform[i * 4 + 3] > 0.001f) return true;
+        return false;
     }
 
     private void uploadIndices(int ring) {
@@ -317,7 +320,7 @@ public final class WaterRenderer {
         int only = (debug >> 7) & 7;
         for (int r = WaterGrid.RINGS - 1; r >= 0 && (debug & 2) == 0; r--) {
             if (only != 0 && (only & (1 << r)) == 0) continue;
-            if (r == 0 && farMode != mode) {
+            if (r == 0 && mode == 0 && fxAlive()) {
                 selectMode(mode);
                 setUniforms(vp, time, eyeX, eyeY, eyeZ, sky, cx, cz);
                 GLES20.glUniform1f(uFrame, 0f);

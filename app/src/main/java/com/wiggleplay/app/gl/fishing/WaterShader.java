@@ -74,73 +74,24 @@ final class WaterShader {
             + "uniform vec3 uToSun;\n"
             + "uniform float uFogNear;\n"
             + "uniform float uFogFar;\n"
-            + "uniform float uGlint;\n"
             + "uniform float uWobble;\n"            // 1 two taps, 2 one tap (the cheapest step)
-            + "uniform float uFx;\n"                // 1 while a wake or a splash ring is alive
             + "uniform vec4 uWake[6];\n"            // x, z, strength, radius
             + "uniform vec4 uSplash[8];\n"          // x, z, radius, alpha
-            + "vec3 surfaceNormal() {\n"
-            + "  vec2 s = (texture2D(uNormal, vUv.xy).rg - 0.5) * 0.6;\n"
-            + "  if (uWobble < 1.5) s += (texture2D(uNormal, vUv.zw).rg - 0.5) * 0.36;\n"
+            // The fine ripples fade with distance (the water far away is calmer and the pattern is bigger), and the second tap is not
+            // even read beyond 260 m, which is most of the screen at a low camera.
+            + "vec3 surfaceNormal(float dist) {\n"
+            + "  vec2 s = (texture2D(uNormal, vUv.xy).rg - 0.5) * (0.6 - 0.3 * smoothstep(150.0, 900.0, dist));\n"
+            + "  if (uWobble < 1.5 && dist < 260.0) s += (texture2D(uNormal, vUv.zw).rg - 0.5) * (0.36 * (1.0 - smoothstep(40.0, 260.0, dist)));\n"
             + "  return normalize(vec3(vN.x + s.x, vN.y, vN.z + s.y));\n"
             + "}\n";
 
-    /**
-     * The water fragment shader: depth colour, sky reflected by the normal-map surface (fresnel), sun glint, foam in the shallows,
-     * around the boat wake and splash rings (only while those are alive), and fog.
-     */
-    static final String FS = PREC + COMMON
+    private static String fragment(boolean fx) {
+        return PREC + COMMON
             + "void main() {\n"
-            + "  vec3 n = surfaceNormal();\n"
-            + "  vec2 p = vWorld.xz;\n"
             + "  vec3 toEye = uEye - vWorld;\n"
             + "  float dist = length(toEye);\n"
             + "  vec3 v = toEye / max(dist, 0.001);\n"
-            + "  float depthM = vDepth * 6.0;\n"
-            + "  vec3 col = mix(uShallow, uDeep, clamp(vDepth * 1.4, 0.0, 1.0));\n"
-            + "  float alpha = mix(0.55, 0.95, clamp(vDepth, 0.0, 1.0));\n"
-            + "  float c1 = 1.0 - max(dot(n, v), 0.0);\n"
-            + "  float fres = c1 * c1 * c1;\n"
-            + "  vec3 r = reflect(-v, n);\n"
-            + "  vec3 sky = mix(uHorizon, uSkyTop, clamp(r.y, 0.0, 1.0));\n"
-            + "  col = mix(col, sky, clamp(fres * 0.75, 0.0, 0.85));\n"
-            + "  alpha = clamp(alpha + fres * 0.4, 0.0, 1.0);\n"
-            + "  if (uGlint > 0.5) {\n"
-            + "    float g = max(dot(r, uToSun), 0.0);\n"
-            + "    g *= g; g *= g; g *= g; g *= g; g *= g;\n"      // ^32
-            + "    col += vec3(1.0, 0.96, 0.85) * g * 0.9;\n"
-            + "  }\n"
-            + "  float foam = 0.0;\n"
-            + "  if (depthM < 1.2) foam = smoothstep(0.0, 1.0, 1.0 - depthM / 1.2) * (0.55 + 0.25 * sin(p.x * 2.1 + p.y * 1.7 + uTime * 1.3));\n"
-            + "  if (uFx > 0.5) {\n"
-            + "    for (int i = 0; i < 6; i++) {\n"
-            + "      if (uWake[i].z > 0.001) {\n"
-            + "        float d = distance(p, uWake[i].xy);\n"
-            + "        foam += uWake[i].z * smoothstep(uWake[i].w, uWake[i].w * 0.35, d) * 0.7;\n"
-            + "      }\n"
-            + "    }\n"
-            + "    for (int i = 0; i < 8; i++) {\n"
-            + "      if (uSplash[i].w > 0.001) {\n"
-            + "        float d = abs(distance(p, uSplash[i].xy) - uSplash[i].z);\n"
-            + "        foam += uSplash[i].w * smoothstep(0.16, 0.0, d);\n"
-            + "      }\n"
-            + "    }\n"
-            + "  }\n"
-            + "  foam = clamp(foam, 0.0, 1.0);\n"
-            + "  col = mix(col, vec3(0.96, 0.98, 1.0), foam);\n"
-            + "  alpha = max(alpha, foam * 0.9);\n"
-            + "  float f = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);\n"
-            + "  col = mix(col, uHorizon, f * f);\n"
-            + "  gl_FragColor = vec4(col, alpha);\n"
-            + "}\n";
-
-    /** The far rings: the same normal-map surface, fresnel sky, glint and fog; no foam, no effects. */
-    static final String FS_LITE = PREC + COMMON
-            + "void main() {\n"
-            + "  vec3 n = surfaceNormal();\n"
-            + "  vec3 toEye = uEye - vWorld;\n"
-            + "  float dist = length(toEye);\n"
-            + "  vec3 v = toEye / max(dist, 0.001);\n"
+            + "  vec3 n = surfaceNormal(dist);\n"
             + "  float c1 = 1.0 - max(dot(n, v), 0.0);\n"
             + "  float fres = c1 * c1;\n"
             + "  vec3 col = mix(uShallow, uDeep, clamp(vDepth * 1.4, 0.0, 1.0));\n"
@@ -148,12 +99,40 @@ final class WaterShader {
             + "  vec3 sky = mix(uHorizon, uSkyTop, clamp(r.y, 0.0, 1.0));\n"
             + "  col = mix(col, sky, clamp(fres * 0.8, 0.0, 0.8));\n"
             + "  float g = max(dot(r, uToSun), 0.0);\n"
-            + "  g *= g; g *= g; g *= g; g *= g; g *= g;\n"
+            + "  g *= g; g *= g; g *= g; g *= g; g *= g;\n"      // ^32
             + "  col += vec3(1.0, 0.96, 0.85) * g * 0.8;\n"
+            + "  float alpha = clamp(mix(0.6, 0.95, clamp(vDepth, 0.0, 1.0)) + fres * 0.3, 0.0, 1.0);\n"
+            + "  float foam = 0.0;\n"
+            + "  vec2 p = vWorld.xz;\n"
+            // foam only in a thin band at the water's edge (depth under 0.4 m), so a whole shallow pond is not white
+            + "  if (vDepth < 0.067) foam = smoothstep(0.0, 1.0, 1.0 - vDepth * 15.0) * (0.45 + 0.2 * sin(p.x * 2.1 + p.y * 1.7 + uTime * 1.3));\n"
+            + (fx ?
+              "  for (int i = 0; i < 6; i++) {\n"
+            + "    if (uWake[i].z > 0.001) {\n"
+            + "      float d = distance(p, uWake[i].xy);\n"
+            + "      foam += uWake[i].z * smoothstep(uWake[i].w, uWake[i].w * 0.35, d) * 0.7;\n"
+            + "    }\n"
+            + "  }\n"
+            + "  for (int i = 0; i < 8; i++) {\n"
+            + "    if (uSplash[i].w > 0.001) {\n"
+            + "      float d = abs(distance(p, uSplash[i].xy) - uSplash[i].z);\n"
+            + "      foam += uSplash[i].w * smoothstep(0.16, 0.0, d);\n"
+            + "    }\n"
+            + "  }\n" : "")
+            + "  foam = clamp(foam, 0.0, 1.0);\n"
+            + "  col = mix(col, vec3(0.96, 0.98, 1.0), foam);\n"
+            + "  alpha = max(alpha, foam * 0.9);\n"
             + "  float f = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);\n"
             + "  col = mix(col, uHorizon, f * f);\n"
-            + "  gl_FragColor = vec4(col, clamp(mix(0.6, 0.95, clamp(vDepth, 0.0, 1.0)) + fres * 0.3, 0.0, 1.0));\n"
+            + "  gl_FragColor = vec4(col, alpha);\n"
             + "}\n";
+    }
+
+    /** The water with boat wake and splash foam; used near the boat only while a wake or splash is alive. */
+    static final String FS = fragment(true);
+
+    /** The same water without the effects loops: the normal-map surface, fresnel sky, glint, shore foam and fog. */
+    static final String FS_LITE = fragment(false);
 
     /** Test shader: one flat colour (shows what the geometry and blending alone cost). */
     static final String FS_FLAT =

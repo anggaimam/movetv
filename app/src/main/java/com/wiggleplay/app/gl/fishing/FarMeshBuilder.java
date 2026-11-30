@@ -58,6 +58,14 @@ public final class FarMeshBuilder {
                 float dx = (wd.heightAt(x + 16f, z) - wd.heightAt(x - 16f, z)) / 32f, dz = (wd.heightAt(x, z + 16f) - wd.heightAt(x, z - 16f)) / 32f;
                 float l = (float) Math.sqrt(dx * dx + 1f + dz * dz);
                 pal.colour(wd, x, z, h, -dx / l, 1f / l, -dz / l, 1f, col);
+                if (h < 0f) {
+                    // under the lake: the bed is hidden by the water, but a 32 m triangle from a shore down to the deep reaches above the
+                    // water line and showed its dark bed colour there (a black wedge). Flatten it and use a water-like colour.
+                    h = Math.max(h, -1f);
+                    col[0] = 0.30f;
+                    col[1] = 0.52f;
+                    col[2] = 0.68f;
+                }
                 int o = m * ChunkMesh.STRIDE;
                 v[o] = x;
                 v[o + 1] = h - SINK;
