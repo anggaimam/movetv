@@ -58,7 +58,7 @@ public final class WorldTestScene implements Scene {
     private int view;
     private float tView, clock, sampleClock;
     private static final String[] LAYER = {"everything", "no water", "water only", "terrain only (no far ring)", "sky only",
-            "everything, LITE water", "water only, LITE", "water only, FLAT colour", "WATER BISECT (starts by itself)"};
+            "everything, LITE water", "water only, LITE", "water only, FLAT colour", "WATER BISECT (starts by itself)", "TIMING (glFinish after each part)"};
     private int layer;
     // water bisect (Menu key): water only, lite shader, each variant 4 s, average fps of the last 3 s
     private static final String[] BNAME = {"water as is (lite)", "CPU only: update, no draw", "draw only, no CPU update", "only ring 0 (near)",
@@ -183,6 +183,13 @@ public final class WorldTestScene implements Scene {
         frame.water = layer != 1 && layer != 3 && layer != 4;
         frame.waterMode = layer == 5 || layer == 6 ? 1 : layer == 7 ? 2 : 0;
 
+        if (layer == 9) {
+            frame.terrain = true;
+            frame.far = true;
+            frame.water = true;
+            frame.waterMode = 1;
+            frame.waterDebug = 1024;
+        }
         if (layer == 8 && !bisect) {
             bisect = true;
             bDone = false;
@@ -218,7 +225,7 @@ public final class WorldTestScene implements Scene {
                     layer = 0;
                 }
             }
-        } else {
+        } else if (layer != 9) {
             frame.waterDebug = 0;
         }
 
@@ -387,6 +394,20 @@ public final class WorldTestScene implements Scene {
         text.setTextSize(20f);
         text.setColor(0xFFB0BEC5);
         c.drawText("OK: High/Low  Left/Right: viewpoint  Up/Down: layers  Up past the last layer: water bisect  Play/Pause: markers  Back: leave", 44f, 204f, text);
+        if (layer == 9) {
+            FishStats q = gl.stats();
+            fill.setColor(0xD0101820);
+            r.set(20f, 340f, 1100f, 470f);
+            c.drawRoundRect(r, 20f, 20f, fill);
+            text.setTextSize(24f);
+            text.setColor(0xFFFFFFFF);
+            c.drawText("ms (GPU forced to finish after each): sky " + Math.round(q.sec[0] * 10f) / 10f + "  terrain+far "
+                    + Math.round(q.sec[1] * 10f) / 10f + "  water " + Math.round(q.sec[2] * 10f) / 10f, 40f, 376f, text);
+            c.drawText("whole draw " + Math.round(q.sec[3] * 10f) / 10f + "   gap before the frame (swap/vsync) "
+                    + Math.round(q.sec[4] * 10f) / 10f, 40f, 410f, text);
+            c.drawText("water CPU: update " + Math.round(q.wsec[0] * 100f) / 100f + "  upload+uniforms " + Math.round(q.wsec[1] * 100f) / 100f
+                    + "  ring draws " + Math.round(q.wsec[2] * 100f) / 100f + "  droplets " + Math.round(q.wsec[3] * 100f) / 100f, 40f, 444f, text);
+        }
         if (bisect || bDone) {
             fill.setColor(0xD0101820);
             r.set(20f, 340f, 760f, 340f + 40f + BNAME.length * 30f);

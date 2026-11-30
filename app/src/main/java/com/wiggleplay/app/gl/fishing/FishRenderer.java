@@ -164,8 +164,15 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         Mat4.lookAt(view, eye, target, up);
         Mat4.multiply(vp, proj, view);
 
+        boolean fin = (frame.waterDebug & 1024) != 0;
+        float gap = lastEnd == 0L ? 0f : (now - lastEnd) / 1e6f;
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
         drawSky();
+        long s1 = System.nanoTime();
+        if (fin) {
+            GLES20.glFinish();
+            s1 = System.nanoTime();
+        }
         int tris = 0, calls = 0;
         GLES20.glUseProgram(terrainProg);
         GLES20.glUniformMatrix4fv(tVp, 1, false, vp, 0);
@@ -178,10 +185,15 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             tris += terrain.terrainTris();
             calls += terrain.draws();
         }
+        long s2 = System.nanoTime();
         if (frame.far && !(lowQuality && quality.step() >= 2)) {
             tris += far.draw(0, 1);
             calls++;
         }
+        if (fin) {
+            GLES20.glFinish();
+        }
+        long s3 = System.nanoTime();
         if (frame.water) {
             water.draw(vp, eye[0], eye[1], eye[2], frame.time, look, frame.waterMode, frame.waterDebug);
             calls += 5;
@@ -201,10 +213,24 @@ final class FishRenderer implements GLSurfaceView.Renderer {
                 }
             }
         }
+        if (fin) GLES20.glFinish();
+        long s4 = System.nanoTime();
+        if (fin) {
+            float[] sec = stats.sec;
+            sec[0] += (((s1 - now) / 1e6f) - sec[0]) * 0.1f;
+            sec[1] += (((s3 - s1) / 1e6f) - sec[1]) * 0.1f;
+            sec[2] += (((s4 - s3) / 1e6f) - sec[2]) * 0.1f;
+            sec[3] += (((s4 - now) / 1e6f) - sec[3]) * 0.1f;
+            sec[4] += (gap - sec[4]) * 0.1f;
+            for (int i = 0; i < 4; i++) stats.wsec[i] = water.timing[i];
+        }
+        lastEnd = s4;
         float ms = stats.onFrame(now, tris, calls, terrain.builds(), quality.step());
         float inj = injectMs;
         if (ms > 0f) quality.onFrame(inj > 0f ? inj : ms);
     }
+
+    private long lastEnd;
 
     private void drawSky() {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);

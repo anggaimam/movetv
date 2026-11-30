@@ -53,6 +53,11 @@ public final class FishStats {
 
     void setLastBuildMs(float ms) { lastBuildMs = ms; }
 
+    /** Smoothed milliseconds of the parts of a frame (speed test): sky, terrain, water (each after a glFinish), whole draw, gap before it. */
+    public final float[] sec = new float[5];
+    /** Smoothed CPU milliseconds inside the water draw: update+stage, upload+uniforms, ring draws, droplets. */
+    public final float[] wsec = new float[4];
+
     /**
      * Records one frame.
      * @param nowNanos the frame start

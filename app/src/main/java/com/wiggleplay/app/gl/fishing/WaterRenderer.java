@@ -38,6 +38,8 @@ public final class WaterRenderer {
     // uniform locations
     private int uVp, uTime, uDir, uWave, uWind, uSines, uFrame, uCentre, uFade, uEye, uShallow, uDeep, uSkyTop, uHorizon, uToSun,
             uFogNear, uFogFar, uGlint, uWobble, uWake, uSplash, uDropVp, uPointScale;
+    /** Smoothed CPU milliseconds of the last water draws: update+stage, upload+uniforms, ring draws, droplets. */
+    public final float[] timing = new float[4];
     private final float[] dir = new float[8], wave = new float[16];
 
     /**
@@ -205,6 +207,7 @@ public final class WaterRenderer {
     public int draw(float[] vp, float eyeX, float eyeY, float eyeZ, float time, SkyLook sky, int mode, int debug) {
         if (prog == 0 && !init()) return 0;
         selectMode(Math.max(0, Math.min(2, mode)));
+        long n0 = System.nanoTime();
         grid.setCoarseInner(quality.coarseInnerRing());
         if (quality.coarseInnerRing() != coarseUploaded) {
             coarseUploaded = quality.coarseInnerRing();
@@ -220,6 +223,7 @@ public final class WaterRenderer {
             GLES20.glBufferSubData(GLES20.GL_ARRAY_BUFFER, 0, total * WaterGrid.STRIDE * 4, vertexStage);
         }
 
+        long n1 = System.nanoTime();
         GLES20.glUseProgram(prog);
         GLES20.glUniformMatrix4fv(uVp, 1, false, vp, 0);
         GLES20.glUniform1f(uTime, time);
@@ -242,6 +246,7 @@ public final class WaterRenderer {
         GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
         GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
 
+        long n2 = System.nanoTime();
         if ((debug & 8) == 0) {
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
@@ -277,6 +282,7 @@ public final class WaterRenderer {
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
 
+        long n3 = System.nanoTime();
         int drops = fx.dropCount();
         if (drops > 0) {
             GLES20.glUseProgram(dropProg);
@@ -289,6 +295,11 @@ public final class WaterRenderer {
             GLES20.glDrawArrays(GLES20.GL_POINTS, 0, drops);
             GLES20.glDisableVertexAttribArray(0);
         }
+        long n4 = System.nanoTime();
+        timing[0] += ((n1 - n0) / 1e6f - timing[0]) * 0.1f;
+        timing[1] += ((n2 - n1) / 1e6f - timing[1]) * 0.1f;
+        timing[2] += ((n3 - n2) / 1e6f - timing[2]) * 0.1f;
+        timing[3] += ((n4 - n3) / 1e6f - timing[3]) * 0.1f;
         GLES20.glDepthMask(true);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         GLES20.glDisable(GLES20.GL_BLEND);
