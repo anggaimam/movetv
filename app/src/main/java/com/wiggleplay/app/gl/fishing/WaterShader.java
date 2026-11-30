@@ -48,7 +48,12 @@ final class WaterShader {
             + "}\n";
 
     static final String FS =
-            "precision mediump float;\n"
+            // uniforms shared with the vertex shader (uTime) must have the same precision in both: the vertex shader is highp
+            "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+            + "precision highp float;\n"
+            + "#else\n"
+            + "precision mediump float;\n"
+            + "#endif\n"
             + "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
             + "varying highp vec3 vWorld;\n"
             + "#else\n"
