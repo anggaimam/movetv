@@ -111,4 +111,36 @@ final class WaterShader {
             + "  col = mix(col, uHorizon, f * f);\n"
             + "  gl_FragColor = vec4(col, alpha);\n"
             + "}\n";
+
+    /** Cheap fragment shader: depth colour, a squared fresnel, fog; no loops, no wobble, no glint. */
+    static final String FS_LITE =
+            "precision mediump float;\n"
+            + "varying vec3 vWorld;\n"
+            + "varying vec3 vN;\n"
+            + "varying float vDepth;\n"
+            + "uniform vec3 uEye;\n"
+            + "uniform vec3 uShallow;\n"
+            + "uniform vec3 uDeep;\n"
+            + "uniform vec3 uHorizon;\n"
+            + "uniform float uFogNear;\n"
+            + "uniform float uFogFar;\n"
+            + "void main() {\n"
+            + "  vec3 toEye = uEye - vWorld;\n"
+            + "  float dist = length(toEye);\n"
+            + "  float c = clamp(dot(vN, toEye) / max(dist, 0.001), 0.0, 1.0);\n"
+            + "  float fres = (1.0 - c) * (1.0 - c);\n"
+            + "  vec3 col = mix(uShallow, uDeep, clamp(vDepth * 1.4, 0.0, 1.0));\n"
+            + "  col = mix(col, uHorizon, fres * 0.6);\n"
+            + "  float f = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);\n"
+            + "  col = mix(col, uHorizon, f * f);\n"
+            + "  gl_FragColor = vec4(col, mix(0.6, 0.95, clamp(vDepth, 0.0, 1.0)));\n"
+            + "}\n";
+
+    /** Test shader: one flat colour (shows what the geometry and blending alone cost). */
+    static final String FS_FLAT =
+            "precision mediump float;\n"
+            + "uniform vec3 uShallow;\n"
+            + "void main() {\n"
+            + "  gl_FragColor = vec4(uShallow, 0.8);\n"
+            + "}\n";
 }

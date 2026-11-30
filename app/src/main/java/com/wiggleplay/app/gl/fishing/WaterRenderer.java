@@ -25,6 +25,8 @@ public final class WaterRenderer {
     private final WaterQuality quality;
 
     private int prog, dropProg;
+    private final int[] progs = new int[3];
+    private int curMode = -1;
     private int vbo, frameVbo;
     private final int[] ibo = new int[WaterGrid.RINGS];
     private int frameIbo;
@@ -67,6 +69,8 @@ public final class WaterRenderer {
     /** Forgets all GPU objects of a lost context. */
     public void onContextLost() {
         prog = 0;
+        progs[0] = progs[1] = progs[2] = 0;
+        curMode = -1;
         dropProg = 0;
         vbo = 0;
         frameVbo = 0;
@@ -77,30 +81,12 @@ public final class WaterRenderer {
     }
 
     private boolean init() {
-        prog = GlUtil.program(WaterShader.VS, WaterShader.FS, "aXZ", "aDepth");
+        progs[0] = GlUtil.program(WaterShader.VS, WaterShader.FS, "aXZ", "aDepth");
+        prog = progs[0];
+        curMode = 0;
         dropProg = GlUtil.program(FishShaders.DROP_VS, FishShaders.DROP_FS, "aDrop");
         if (prog == 0 || dropProg == 0) return false;
-        uVp = GlUtil.loc(prog, "uVp");
-        uTime = GlUtil.loc(prog, "uTime");
-        uDir = GlUtil.loc(prog, "uDir");
-        uWave = GlUtil.loc(prog, "uWave");
-        uWind = GlUtil.loc(prog, "uWind");
-        uSines = GlUtil.loc(prog, "uSines");
-        uFrame = GlUtil.loc(prog, "uFrame");
-        uCentre = GlUtil.loc(prog, "uCentre");
-        uFade = GlUtil.loc(prog, "uFade");
-        uEye = GlUtil.loc(prog, "uEye");
-        uShallow = GlUtil.loc(prog, "uShallow");
-        uDeep = GlUtil.loc(prog, "uDeep");
-        uSkyTop = GlUtil.loc(prog, "uSkyTop");
-        uHorizon = GlUtil.loc(prog, "uHorizon");
-        uToSun = GlUtil.loc(prog, "uToSun");
-        uFogNear = GlUtil.loc(prog, "uFogNear");
-        uFogFar = GlUtil.loc(prog, "uFogFar");
-        uGlint = GlUtil.loc(prog, "uGlint");
-        uWobble = GlUtil.loc(prog, "uWobble");
-        uWake = GlUtil.loc(prog, "uWake");
-        uSplash = GlUtil.loc(prog, "uSplash");
+        locate();
         uDropVp = GlUtil.loc(dropProg, "uVp");
         uPointScale = GlUtil.loc(dropProg, "uPointScale");
 
@@ -154,6 +140,41 @@ public final class WaterRenderer {
         return true;
     }
 
+    private void locate() {
+        uVp = GlUtil.loc(prog, "uVp");
+        uTime = GlUtil.loc(prog, "uTime");
+        uDir = GlUtil.loc(prog, "uDir");
+        uWave = GlUtil.loc(prog, "uWave");
+        uWind = GlUtil.loc(prog, "uWind");
+        uSines = GlUtil.loc(prog, "uSines");
+        uFrame = GlUtil.loc(prog, "uFrame");
+        uCentre = GlUtil.loc(prog, "uCentre");
+        uFade = GlUtil.loc(prog, "uFade");
+        uEye = GlUtil.loc(prog, "uEye");
+        uShallow = GlUtil.loc(prog, "uShallow");
+        uDeep = GlUtil.loc(prog, "uDeep");
+        uSkyTop = GlUtil.loc(prog, "uSkyTop");
+        uHorizon = GlUtil.loc(prog, "uHorizon");
+        uToSun = GlUtil.loc(prog, "uToSun");
+        uFogNear = GlUtil.loc(prog, "uFogNear");
+        uFogFar = GlUtil.loc(prog, "uFogFar");
+        uGlint = GlUtil.loc(prog, "uGlint");
+        uWobble = GlUtil.loc(prog, "uWobble");
+        uWake = GlUtil.loc(prog, "uWake");
+        uSplash = GlUtil.loc(prog, "uSplash");
+    }
+
+    private void selectMode(int mode) {
+        if (mode == curMode) return;
+        if (progs[mode] == 0) {
+            progs[mode] = GlUtil.program(WaterShader.VS, mode == 1 ? WaterShader.FS_LITE : WaterShader.FS_FLAT, "aXZ", "aDepth");
+        }
+        if (progs[mode] == 0) return;
+        curMode = mode;
+        prog = progs[mode];
+        locate();
+    }
+
     private void uploadIndices(int ring) {
         short[] idx = grid.indices(ring);
         int n = grid.indexCount(ring);
@@ -177,10 +198,12 @@ public final class WaterRenderer {
      * @param eyeZ camera south
      * @param time water clock, seconds
      * @param sky colours and fog (see {@link SkyLook})
+     * @param mode fragment shader: 0 full, 1 lite, 2 flat colour
      * @return triangles drawn
      */
-    public int draw(float[] vp, float eyeX, float eyeY, float eyeZ, float time, SkyLook sky) {
+    public int draw(float[] vp, float eyeX, float eyeY, float eyeZ, float time, SkyLook sky, int mode) {
         if (prog == 0 && !init()) return 0;
+        selectMode(Math.max(0, Math.min(2, mode)));
         grid.setCoarseInner(quality.coarseInnerRing());
         if (quality.coarseInnerRing() != coarseUploaded) {
             coarseUploaded = quality.coarseInnerRing();

@@ -57,7 +57,8 @@ public final class WorldTestScene implements Scene {
 
     private int view;
     private float tView, clock, sampleClock;
-    private static final String[] LAYER = {"everything", "no water", "water only", "terrain only (no far ring)", "sky only"};
+    private static final String[] LAYER = {"everything", "no water", "water only", "terrain only (no far ring)", "sky only",
+            "everything, LITE water", "water only, LITE", "water only, FLAT colour"};
     private int layer;
     private boolean low, markers, saved;
     private String savedPath = "";
@@ -168,9 +169,10 @@ public final class WorldTestScene implements Scene {
 
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) layer = (layer + 1) % LAYER.length;
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN)) layer = (layer + LAYER.length - 1) % LAYER.length;
-        frame.terrain = layer == 0 || layer == 1 || layer == 3;
-        frame.far = layer == 0 || layer == 1;
-        frame.water = layer == 0 || layer == 2;
+        frame.terrain = layer == 0 || layer == 1 || layer == 3 || layer == 5;
+        frame.far = layer == 0 || layer == 1 || layer == 5;
+        frame.water = layer != 1 && layer != 3 && layer != 4;
+        frame.waterMode = layer == 5 || layer == 6 ? 1 : layer == 7 ? 2 : 0;
 
         clock += dt;
         boolean ready = gl.terrainReady();

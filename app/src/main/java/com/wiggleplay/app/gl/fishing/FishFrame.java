@@ -14,6 +14,8 @@ public final class FishFrame {
     public boolean terrain = true, far = true, water = true;
     /** Draw 10 markers at the CPU wave height ahead of the camera (the CPU/GPU agreement check). */
     public boolean markers;
+    /** Water fragment shader: 0 full, 1 lite, 2 flat colour (speed test). */
+    public int waterMode;
 
     /**
      * Copies another frame.
@@ -35,5 +37,6 @@ public final class FishFrame {
         far = o.far;
         water = o.water;
         markers = o.markers;
+        waterMode = o.waterMode;
     }
 }

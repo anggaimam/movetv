@@ -182,7 +182,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             calls++;
         }
         if (frame.water) {
-            water.draw(vp, eye[0], eye[1], eye[2], frame.time, look);
+            water.draw(vp, eye[0], eye[1], eye[2], frame.time, look, frame.waterMode);
             calls += 5;
             if (frame.markers) {
                 float mdx = target[0] - eye[0], mdz = target[2] - eye[2];
