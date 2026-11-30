@@ -16,7 +16,7 @@ public final class WaterGrid {
     /** Outer half extent per ring, metres. */
     public static final float[] OUTER = {36f, 96f, 240f};
     /** Inner (hole) half extent per ring, metres; 0 = none. */
-    public static final float[] INNER = {0f, 36f, 96f};
+    public static final float[] INNER = {0f, 28f, 72f};
     /** Floats per vertex. */
     public static final int STRIDE = 3;
 

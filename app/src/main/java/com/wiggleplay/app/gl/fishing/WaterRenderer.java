@@ -122,7 +122,7 @@ public final class WaterRenderer {
         GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, total * WaterGrid.STRIDE * 4, null, GLES20.GL_DYNAMIC_DRAW);
 
         // the flat frame around the outer ring, relative to the ring centre: four rectangles, depth 1 (deep)
-        float h = WaterGrid.OUTER[WaterGrid.RINGS - 1], e = FRAME_EXTENT;
+        float h = WaterGrid.OUTER[WaterGrid.RINGS - 1] - 24f, e = FRAME_EXTENT;
         float[][] rects = {{-e, -e, e, -h}, {-e, h, e, e}, {-e, -h, -h, h}, {h, -h, e, h}};
         float[] fv = new float[16 * 3];
         short[] fi = new short[24];
@@ -157,28 +157,21 @@ public final class WaterRenderer {
         return true;
     }
 
+    private static final String[] UNIFORMS = {"uVp", "uTime", "uDir", "uWave", "uWind", "uSines", "uFrame", "uCentre", "uFade", "uEye",
+            "uShallow", "uDeep", "uSkyTop", "uHorizon", "uToSun", "uFogNear", "uFogFar", "uGlint", "uWobble", "uWake", "uSplash"};
+    private final int[][] locCache = new int[3][];
+
     private void locate() {
-        uVp = GlUtil.loc(prog, "uVp");
-        uTime = GlUtil.loc(prog, "uTime");
-        uDir = GlUtil.loc(prog, "uDir");
-        uWave = GlUtil.loc(prog, "uWave");
-        uWind = GlUtil.loc(prog, "uWind");
-        uSines = GlUtil.loc(prog, "uSines");
-        uFrame = GlUtil.loc(prog, "uFrame");
-        uCentre = GlUtil.loc(prog, "uCentre");
-        uFade = GlUtil.loc(prog, "uFade");
-        uEye = GlUtil.loc(prog, "uEye");
-        uShallow = GlUtil.loc(prog, "uShallow");
-        uDeep = GlUtil.loc(prog, "uDeep");
-        uSkyTop = GlUtil.loc(prog, "uSkyTop");
-        uHorizon = GlUtil.loc(prog, "uHorizon");
-        uToSun = GlUtil.loc(prog, "uToSun");
-        uFogNear = GlUtil.loc(prog, "uFogNear");
-        uFogFar = GlUtil.loc(prog, "uFogFar");
-        uGlint = GlUtil.loc(prog, "uGlint");
-        uWobble = GlUtil.loc(prog, "uWobble");
-        uWake = GlUtil.loc(prog, "uWake");
-        uSplash = GlUtil.loc(prog, "uSplash");
+        int m = Math.max(curMode, 0);
+        if (locCache[m] == null) {
+            int[] l = new int[UNIFORMS.length];
+            for (int i = 0; i < l.length; i++) l[i] = GlUtil.loc(prog, UNIFORMS[i]);
+            locCache[m] = l;
+        }
+        int[] l = locCache[m];
+        uVp = l[0]; uTime = l[1]; uDir = l[2]; uWave = l[3]; uWind = l[4]; uSines = l[5]; uFrame = l[6]; uCentre = l[7]; uFade = l[8];
+        uEye = l[9]; uShallow = l[10]; uDeep = l[11]; uSkyTop = l[12]; uHorizon = l[13]; uToSun = l[14]; uFogNear = l[15];
+        uFogFar = l[16]; uGlint = l[17]; uWobble = l[18]; uWake = l[19]; uSplash = l[20];
     }
 
     private void selectMode(int mode) {
@@ -193,6 +186,29 @@ public final class WaterRenderer {
         curMode = mode;
         prog = progs[mode];
         locate();
+    }
+
+    private void setUniforms(float[] vp, float time, float eyeX, float eyeY, float eyeZ, SkyLook sky, float cx, float cz) {
+        GLES20.glUseProgram(prog);
+        GLES20.glUniformMatrix4fv(uVp, 1, false, vp, 0);
+        GLES20.glUniform1f(uTime, time);
+        GLES20.glUniform2fv(uDir, 4, dir, 0);
+        GLES20.glUniform4fv(uWave, 4, wave, 0);
+        GLES20.glUniform1f(uWind, waves.windScale());
+        GLES20.glUniform3f(uFade, cx, cz, WaterGrid.OUTER[2]);
+        GLES20.glUniform3f(uEye, eyeX, eyeY, eyeZ);
+        GLES20.glUniform3fv(uShallow, 1, sky.shallow, 0);
+        GLES20.glUniform3fv(uDeep, 1, sky.deep, 0);
+        GLES20.glUniform3fv(uSkyTop, 1, sky.top, 0);
+        GLES20.glUniform3fv(uHorizon, 1, sky.horizon, 0);
+        GLES20.glUniform3fv(uToSun, 1, sky.toSun, 0);
+        GLES20.glUniform1f(uFogNear, sky.fogNear);
+        GLES20.glUniform1f(uFogFar, sky.fogFar);
+        GLES20.glUniform1f(uGlint, quality.glint() ? 1f : 0f);
+        GLES20.glUniform1f(uWobble, quality.wobble());
+        GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
+        GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
+
     }
 
     private void uploadIndices(int ring) {
@@ -230,7 +246,7 @@ public final class WaterRenderer {
                 return 0;
             }
         }
-        selectMode(Math.max(0, Math.min(2, mode)));
+        mode = Math.max(0, Math.min(2, mode));
         long n0 = System.nanoTime();
         final boolean fin = (debug & 1024) != 0;
         lastMark = n0;
@@ -251,29 +267,13 @@ public final class WaterRenderer {
 
         step(0, fin);
         long n1 = System.nanoTime();
-        GLES20.glUseProgram(prog);
-        step(1, fin);
-        GLES20.glUniformMatrix4fv(uVp, 1, false, vp, 0);
-        GLES20.glUniform1f(uTime, time);
-        GLES20.glUniform2fv(uDir, 4, dir, 0);
-        GLES20.glUniform4fv(uWave, 4, wave, 0);
-        GLES20.glUniform1f(uWind, waves.windScale());
         float c2 = WaterGrid.SPACING[2];
         float cx = Math.round(eyeX / c2) * c2, cz = Math.round(eyeZ / c2) * c2;
-        GLES20.glUniform3f(uFade, cx, cz, WaterGrid.OUTER[2]);
-        GLES20.glUniform3f(uEye, eyeX, eyeY, eyeZ);
-        GLES20.glUniform3fv(uShallow, 1, sky.shallow, 0);
-        GLES20.glUniform3fv(uDeep, 1, sky.deep, 0);
-        GLES20.glUniform3fv(uSkyTop, 1, sky.top, 0);
-        GLES20.glUniform3fv(uHorizon, 1, sky.horizon, 0);
-        GLES20.glUniform3fv(uToSun, 1, sky.toSun, 0);
-        GLES20.glUniform1f(uFogNear, sky.fogNear);
-        GLES20.glUniform1f(uFogFar, sky.fogFar);
-        GLES20.glUniform1f(uGlint, quality.glint() ? 1f : 0f);
-        GLES20.glUniform1f(uWobble, quality.wobble());
-        GLES20.glUniform4fv(uWake, WaterEffects.WAKE, fx.wakeUniform, 0);
-        GLES20.glUniform4fv(uSplash, WaterEffects.RINGS, fx.ringUniform, 0);
-
+        // far rings and the frame use the cheap fragment shader; only the nearest ring gets the full one
+        final int farMode = mode == 0 ? 1 : mode;
+        selectMode(farMode);
+        setUniforms(vp, time, eyeX, eyeY, eyeZ, sky, cx, cz);
+        step(1, fin);
         step(2, fin);
         long n2 = System.nanoTime();
         if ((debug & 8) == 0) {
@@ -308,6 +308,13 @@ public final class WaterRenderer {
         int only = (debug >> 7) & 7;
         for (int r = WaterGrid.RINGS - 1; r >= 0 && (debug & 2) == 0; r--) {
             if (only != 0 && (only & (1 << r)) == 0) continue;
+            if (r == 0 && farMode != mode) {
+                selectMode(mode);
+                setUniforms(vp, time, eyeX, eyeY, eyeZ, sky, cx, cz);
+                GLES20.glUniform1f(uFrame, 0f);
+                GLES20.glUniform1f(uSines, (debug & 16) != 0 ? 0f : quality.sines());
+                GLES20.glUniform2f(uCentre, cx, cz);
+            }
             bindVertices(vbo, grid.vertexOffset(r) * WaterGrid.STRIDE * 4);
             GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo[r]);
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, grid.indexCount(r), GLES20.GL_UNSIGNED_SHORT, 0);
