@@ -14,6 +14,8 @@ import com.wiggleplay.app.games.common.Hud;
 import com.wiggleplay.app.games.fishing.world.BoatModel;
 import com.wiggleplay.app.games.fishing.world.WaveField;
 import com.wiggleplay.app.games.fishing.world.WorldData;
+import com.wiggleplay.app.games.fishing.dress.Birds;
+import com.wiggleplay.app.games.fishing.dress.TimeOfDay;
 import com.wiggleplay.app.gl.fishing.FishFrame;
 import com.wiggleplay.app.gl.fishing.FishGlView;
 import com.wiggleplay.app.input.BodyLean;
@@ -44,6 +46,8 @@ public final class SailScene implements Scene {
     private final BoatCamera cam = new BoatCamera();
     private final BoatView view = new BoatView();
     private final FishFrame frame = new FishFrame();
+    private final TimeOfDay day = new TimeOfDay();
+    private final Birds birds = new Birds();
     private final WaveField waves = new WaveField(40f, 1f);
     private final HowToFigure figure = new HowToFigure();
     private final HowToPose pose = new HowToPose();
@@ -125,6 +129,26 @@ public final class SailScene implements Scene {
         lean.reset();
         cam.reset(boat.x(), boat.heave(), boat.z(), boat.yaw(), floor);
         hud.start(1, false);
+        placeBirds();
+    }
+
+    /** Gull flocks over the lake near the start and at the hotel shore, two loons on quiet water. */
+    private void placeBirds() {
+        birds.clear();
+        birds.spawnFlock(world.startX + (float) Math.sin(Math.toRadians(world.startYawDeg)) * 220f, world.startZ + (float) Math.cos(Math.toRadians(world.startYawDeg)) * 220f, 55f, 5);
+        if (world.hotelGroundY > 1f) birds.spawnFlock(world.hotelX, world.hotelZ + 60f, 40f, 4);
+        float[] lx = new float[2], lz = new float[2];
+        int found = 0;
+        for (int k = 0; k < 36 && found < 2; k++) {
+            float a = k * 0.6981f, r = 140f + (k % 3) * 70f;
+            float x = world.startX + (float) Math.cos(a) * r, z = world.startZ + (float) Math.sin(a) * r;
+            if (world.depthAt(x, z) > 3f && world.shoreDist(x, z) < -40f) {
+                lx[found] = x;
+                lz[found] = z;
+                found++;
+            }
+        }
+        if (found == 2) birds.placeLoons(lx[0], lz[0], lx[1], lz[1]);
     }
 
     @Override
@@ -208,7 +232,17 @@ public final class SailScene implements Scene {
         frame.fovY = cam.fov;
         frame.camRoll = cam.roll;
         frame.time = clock;
-        view.update(dt, boat, clock, lamp, nearShore, frame);
+        float progress = hud.phase() == Hud.PLAYING ? Math.min(1f, hud.elapsed() / ROUND_S) : (hud.phase() == Hud.ENDING ? 1f : 0f);
+        day.set(progress);
+        birds.update(dt, 0f);
+        frame.dress = true;
+        System.arraycopy(day.top, 0, frame.skyTop, 0, 3);
+        System.arraycopy(day.horizon, 0, frame.skyHorizon, 0, 3);
+        System.arraycopy(day.toSun, 0, frame.sunDir, 0, 3);
+        System.arraycopy(day.tint, 0, frame.tint, 0, 3);
+        frame.birdN = Math.min(birds.count(), FishFrame.BIRDS);
+        System.arraycopy(birds.data, 0, frame.bird, 0, frame.birdN * FishFrame.BIRD_F);
+        view.update(dt, boat, clock, Math.max(lamp, day.lamp), nearShore, frame);
         gl.submit(frame);
         fps = gl.stats().fps();
 

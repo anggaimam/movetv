@@ -29,6 +29,12 @@ public final class FishFrame {
     public int partN;
     /** Draw the terrain, the far ring and the water. */
     public boolean terrain = true, far = true, water = true;
+    /** Lake dressing: draw it, the sky and light of the moment, the birds (x, y, z, yaw, flap phase, kind per bird). */
+    public boolean dress;
+    public final float[] skyTop = {0.30f, 0.55f, 0.88f}, skyHorizon = {0.78f, 0.88f, 0.96f}, sunDir = {0.387f, 0.773f, 0.435f}, tint = {1f, 1f, 1f};
+    public static final int BIRDS = 14, BIRD_F = 6;
+    public final float[] bird = new float[BIRDS * BIRD_F];
+    public int birdN;
     /** Draw 10 markers at the CPU wave height ahead of the camera (the CPU/GPU agreement check). */
     public boolean markers;
     /** Water fragment shader: 0 full, 1 lite, 2 flat colour (speed test). */
@@ -67,6 +73,13 @@ public final class FishFrame {
         lamp = o.lamp;
         partN = o.partN;
         System.arraycopy(o.part, 0, part, 0, partN * 5);
+        dress = o.dress;
+        System.arraycopy(o.skyTop, 0, skyTop, 0, 3);
+        System.arraycopy(o.skyHorizon, 0, skyHorizon, 0, 3);
+        System.arraycopy(o.sunDir, 0, sunDir, 0, 3);
+        System.arraycopy(o.tint, 0, tint, 0, 3);
+        birdN = o.birdN;
+        System.arraycopy(o.bird, 0, bird, 0, birdN * BIRD_F);
         terrain = o.terrain;
         far = o.far;
         water = o.water;

@@ -46,6 +46,9 @@ public final class WorldData {
 
     /** Start of the boat (metres) and its yaw in degrees (0 = heading +z, 90 = heading +x). */
     public float startX, startZ, startYawDeg;
+    /** The terrain around the hotel is levelled to its ground height inside {@link #PATCH_FLAT} metres and blended out to {@link #PATCH_OUTER}. */
+    public static final float PATCH_FLAT = 20f, PATCH_OUTER = 34f;
+    private boolean patchOn;
     /** The hotel marker. */
     public float hotelX, hotelZ, hotelGroundY;
     /** The raw text of the JSON files (parsed later by the code that needs them). */
@@ -121,6 +124,7 @@ public final class WorldData {
         hotelX = (float) MiniJson.num(ho, "x", 0);
         hotelZ = (float) MiniJson.num(ho, "z", 0);
         hotelGroundY = (float) MiniJson.num(ho, "groundY", 0);
+        patchOn = hotelGroundY > 1f;
         buildingsJson = text(buildings);
         piersJson = text(piers);
         waterfallsJson = text(falls);
@@ -192,9 +196,22 @@ public final class WorldData {
      * @return metres; the far ring outside the play grid; 0 outside both
      */
     public float heightAt(float x, float z) {
-        if (gh.inside(x, z)) return bilinearH(gh, hq, hMin, hMax, x, z);
-        if (gf.inside(x, z)) return bilinearH(gf, fq, fMin, fMax, x, z);
-        return 0f;
+        float h;
+        if (gh.inside(x, z)) h = bilinearH(gh, hq, hMin, hMax, x, z);
+        else if (gf.inside(x, z)) h = bilinearH(gf, fq, fMin, fMax, x, z);
+        else return 0f;
+        if (patchOn) {
+            float dx = x - hotelX, dz = z - hotelZ;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < PATCH_OUTER * PATCH_OUTER) {
+                float d = (float) Math.sqrt(d2);
+                if (d <= PATCH_FLAT) return hotelGroundY;
+                float t = (d - PATCH_FLAT) / (PATCH_OUTER - PATCH_FLAT);
+                t = t * t * (3f - 2f * t);
+                h = hotelGroundY + (h - hotelGroundY) * t;
+            }
+        }
+        return h;
     }
 
     /**

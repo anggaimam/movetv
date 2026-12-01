@@ -24,6 +24,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     private final FishStats stats;
     private final ChunkTerrain terrain;
     private final FarTerrain far;
+    private final DressGl dress;
     private final WaterRenderer water;
     private final WaterEffects fx;
     private final WaterQuality quality = new WaterQuality();
@@ -34,7 +35,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     private volatile BoatGl boatGl;
 
     private int terrainProg, skyProg;
-    private int tVp, tEye, tFogNear, tFogFar, tFogColor, tTex, tTexOn, tGround, tNear, tNearOn, tNearG, sTop, sHorizon, sHorizonY;
+    private int tVp, tEye, tFogNear, tFogFar, tFogColor, tTex, tTexOn, tGround, tNear, tNearOn, tNearG, tTint, sTop, sHorizon, sHorizonY;
     private FloatBuffer quad;
     private int surfaceW, surfaceH;
     private boolean lowQuality;
@@ -53,6 +54,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         this.fxLock = fxLock;
         terrain = new ChunkTerrain(world, stats);
         far = new FarTerrain(world);
+        dress = new DressGl(world);
         water = new WaterRenderer(world, fx, quality);
         wanted.eyeY = 30f;
         wanted.targetY = 30f;
@@ -73,6 +75,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     void setLow(boolean low) {
         lowQuality = low;
         terrain.setBudget(low ? 14000 : 24000);
+        dress.setLow(low);
         resetQuality = true;
     }
 
@@ -95,6 +98,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     void unload() {
         terrain.unload();
         far.unload();
+        dress.unload();
     }
 
     @Override
@@ -103,6 +107,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         skyProg = 0;
         terrain.onContextLost();
         far.onContextLost();
+        dress.onContextLost();
         water.onContextLost();
         if (boatGl != null) boatGl.onContextLost();
         stats.reset();
@@ -135,6 +140,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         tNear = GlUtil.loc(terrainProg, "uNear");
         tNearOn = GlUtil.loc(terrainProg, "uNearOn");
         tNearG = GlUtil.loc(terrainProg, "uNearG");
+        tTint = GlUtil.loc(terrainProg, "uTint");
         sTop = GlUtil.loc(skyProg, "uTop");
         sHorizon = GlUtil.loc(skyProg, "uHorizon");
         sHorizonY = GlUtil.loc(skyProg, "uHorizonY");
@@ -153,6 +159,11 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         }
         synchronized (lock) {
             frame.set(wanted);
+        }
+        if (frame.dress) {
+            System.arraycopy(frame.skyTop, 0, look.top, 0, 3);
+            System.arraycopy(frame.skyHorizon, 0, look.horizon, 0, 3);
+            System.arraycopy(frame.sunDir, 0, look.toSun, 0, 3);
         }
         if (resetQuality) {
             resetQuality = false;
@@ -213,6 +224,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform1f(tFogNear, look.fogNear);
         GLES20.glUniform1f(tFogFar, look.fogFar);
         GLES20.glUniform3fv(tFogColor, 1, look.horizon, 0);
+        GLES20.glUniform3f(tTint, frame.dress ? frame.tint[0] : 1f, frame.dress ? frame.tint[1] : 1f, frame.dress ? frame.tint[2] : 1f);
         TerrainTexture gt = terrain.texture();
         gt.update(eye[0], eye[2]);
         boolean texOn = gt.bind();
@@ -235,6 +247,12 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             GLES20.glUniform1f(tTexOn, 0f);   // the far ring keeps its own vertex colours
             tris += far.draw(0, 1);
             calls++;
+        }
+        if (frame.dress && frame.terrain) {
+            GLES20.glUniform1f(tNearOn, 0f);
+            GLES20.glUniform1f(tTexOn, 0f);
+            calls += dress.draw(frame, vp, eye[0], eye[1], eye[2]);
+            tris += dress.triangles();
         }
         if (fin) {
             GLES20.glFinish();

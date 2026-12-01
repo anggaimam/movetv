@@ -38,12 +38,31 @@ public class WorldTest {
         Random r = new Random(1);
         for (int i = 0; i < 500; i++) {
             float x = -240f + r.nextFloat() * 480f, z = -240f + r.nextFloat() * 480f;
+            if (Math.hypot(x - 150f, z) < 40f) continue;   // the hotel height patch lives here
             assertEquals(plane.at(x, z), w.heightAt(x, z), 0.01f);
         }
         float[] n = new float[3];
         w.normalAt(0f, 0f, n);
         assertEquals(1f, n[0] * n[0] + n[1] * n[1] + n[2] * n[2], 1e-4);
         assertEquals(w.slopeAt(0f, 0f), (float) Math.sqrt(0.05 * 0.05 + 0.02 * 0.02), 1e-3);
+    }
+
+    @Test
+    public void hotelPatchIsFlatInsideAndBlendsOut() throws Exception {
+        TestWorld.F plane = (x, z) -> 0.05f * x - 0.02f * z + 3f;
+        WorldData w = TestWorld.build(TestWorld.heightFile("FHM1", 128, 4f, -256f, plane));
+        for (int i = 0; i < 36; i++) {
+            double a = i * Math.PI / 18.0;
+            assertEquals(30f, w.heightAt(150f + (float) (19.9 * Math.cos(a)), (float) (19.9 * Math.sin(a))), 1e-3f);
+            assertEquals(plane.at(150f + (float) (34.5 * Math.cos(a)), (float) (34.5 * Math.sin(a))),
+                    w.heightAt(150f + (float) (34.5 * Math.cos(a)), (float) (34.5 * Math.sin(a))), 0.01f);
+        }
+        float prev = w.heightAt(170f, 0f);
+        for (float d = 20f; d <= 34f; d += 0.5f) {                       // no step anywhere in the blend ring
+            float h = w.heightAt(150f + d, 0f);
+            assertTrue(Math.abs(h - prev) < 2.5f);
+            prev = h;
+        }
     }
 
     @Test

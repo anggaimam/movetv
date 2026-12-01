@@ -37,6 +37,7 @@ final class FishShaders {
     static final String TERRAIN_FS =
             "precision mediump float;\n"
             + "uniform vec3 uFogColor;\n"
+            + "uniform vec3 uTint;\n"
             + "uniform sampler2D uGround;\n"
             + "uniform sampler2D uNearG;\n"
             + "varying vec3 vCol;\n"
@@ -50,7 +51,7 @@ final class FishShaders {
             + "  vec2 e = abs(vNuv - 0.5);\n"
             + "  float w = vNearOn * (1.0 - smoothstep(0.36, 0.48, max(e.x, e.y)));\n"
             + "  if (w > 0.0) g = mix(g, texture2D(uNearG, vNuv).rgb, w);\n"
-            + "  vec3 c = vCol * mix(vec3(1.0), g, vOn);\n"
+            + "  vec3 c = vCol * uTint * mix(vec3(1.0), g, vOn);\n"
             + "  gl_FragColor = vec4(mix(c, uFogColor, vFog), 1.0);\n"
             + "}\n";
 
