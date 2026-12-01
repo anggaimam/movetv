@@ -269,6 +269,8 @@ public final class FishLabScene implements Scene {
         wig.update(p, tMs, dt);
         pull.update(p, tMs, dt);
         cyc.update(p, tMs, dt);
+        // while the hand is winding, keep it as the active wrist: the other hand cannot steal the ring in the follow modes
+        if (mode == FOLLOW || mode == FOLLOW2) aw.lock(cyc.rate() > 0.15f);
         follow1.update(p, tMs, dt);
         follow2.update(p, tMs, dt);
         int early = pull.earlyPulls();
@@ -322,7 +324,19 @@ public final class FishLabScene implements Scene {
 
     private void updateTarget(float dt) {
         hardPhase = ((int) (modeTime / 20f)) % 2 == 1;
-        float speed = hardPhase ? 0.55f : 0.30f;
+        float speed = hardPhase ? 0.40f : 0.30f;
+        if (!hardPhase) {
+            dartLeft = 0f;     // Medium moves smoothly: no sudden darts
+            tx += tdir * speed * dt;
+            if (tx > 0.8f) {
+                tx = 0.8f;
+                tdir = -1f;
+            } else if (tx < -0.8f) {
+                tx = -0.8f;
+                tdir = 1f;
+            }
+            return;
+        }
         if (dartLeft > 0f) {
             dartLeft -= dt;
             tx += dartDir * speed * 3f * dt;
@@ -536,6 +550,18 @@ public final class FishLabScene implements Scene {
             line.setColor(0xFFFFD54F);
             line.setStrokeWidth(8f);
             c.drawCircle(aw.x(), aw.y(), 34f, line);
+            if (mode == FOLLOW2) {
+                // which hand does what: the winding hand (yellow ring) and the pointing hand (orange ring)
+                Keypoint o = Math.hypot(wl.x - aw.rawX(), wl.y - aw.rawY()) > Math.hypot(wr.x - aw.rawX(), wr.y - aw.rawY()) ? wl : wr;
+                fill.setColor(0xFFFFFFFF);
+                fill.setTextSize(30f);
+                c.drawText("WIND", aw.x() - 40f, aw.y() - 46f, fill);
+                if (o.s >= MIN_DRAW) {
+                    line.setColor(0xFFFF7043);
+                    c.drawCircle(o.x, o.y, 34f, line);
+                    c.drawText("POINT", o.x - 45f, o.y - 46f, fill);
+                }
+            }
         }
     }
 
@@ -736,7 +762,7 @@ public final class FishLabScene implements Scene {
         path.lineTo(ax + 20f, TRACK_Y - 84f);
         path.close();
         c.drawPath(path, fill);
-        label(c, hardPhase ? "HARD  (0.55 per second)" : "MEDIUM  (0.30 per second)", TRACK_X0, TRACK_Y - 90f, 30f, 0xFFFFFFFF);
+        label(c, hardPhase ? "HARD  (0.40 per second, with darts)" : "MEDIUM  (0.30 per second)", TRACK_X0, TRACK_Y - 90f, 30f, 0xFFFFFFFF);
         label(c, panel[6], TRACK_X0, TRACK_Y + 100f, 30f, 0xFFFFD54F);
     }
 
