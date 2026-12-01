@@ -299,10 +299,10 @@ public final class SailScene implements Scene {
         frame.camRoll = cam.roll;
         frame.time = clock;
         if (plan != null && approach.firstPerson()) {
-            SpotPlanner.Spot act = plan.spots.get(approach.active());
-            Pier pier = act.isPier() ? nearestPier(act) : null;
-            if (pier != null) pov.forPier(pier, act.x, act.z);
-            else pov.forBoat(boat.x(), boat.heave(), boat.z(), boat.yaw(), act.x, act.z);
+            SpotPlanner.Spot here = plan.spots.get(approach.active());
+            Pier pier = here.isPier() ? nearestPier(here) : null;
+            if (pier != null) pov.forPier(pier, here.x, here.z);
+            else pov.forBoat(boat.x(), boat.heave(), boat.z(), boat.yaw(), here.x, here.z);
             frame.eyeX = pov.eyeX;
             frame.eyeY = pov.eyeY;
             frame.eyeZ = pov.eyeZ;
