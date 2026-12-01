@@ -15,6 +15,10 @@ import com.wiggleplay.app.games.fishing.world.BoatModel;
 import com.wiggleplay.app.games.fishing.world.WaveField;
 import com.wiggleplay.app.games.fishing.world.WorldData;
 import com.wiggleplay.app.games.fishing.dress.Birds;
+import com.wiggleplay.app.games.fishing.dress.Pier;
+import com.wiggleplay.app.games.fishing.logic.Difficulty;
+import com.wiggleplay.app.games.fishing.world.LakeMap;
+import com.wiggleplay.app.games.fishing.world.SpotCatalog;
 import com.wiggleplay.app.games.fishing.dress.TimeOfDay;
 import com.wiggleplay.app.gl.fishing.FishFrame;
 import com.wiggleplay.app.gl.fishing.FishGlView;
@@ -25,6 +29,8 @@ import com.wiggleplay.app.ui.Theme;
 import com.wiggleplay.app.ui.TileMenu;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Random;
 
 /**
  * F-07: the boat and sailing scene. The child leans to steer the cartoon fishing ship across Waterton Lake; a chase camera follows
@@ -48,6 +54,19 @@ public final class SailScene implements Scene {
     private final FishFrame frame = new FishFrame();
     private final TimeOfDay day = new TimeOfDay();
     private final Birds birds = new Birds();
+    private final SpotView spotView = new SpotView();
+    private final Pov pov = new Pov();
+    private final Random rnd = new Random(11);
+    private SpotPlanner planner;
+    private SpotPlanner.Plan plan;
+    private ClueSystem clues;
+    private ApproachController approach;
+    private ChartOverlay chart;
+    private List<Pier> piers;
+    private final int[] flockId = new int[SpotPlanner.SPOTS];
+    private int roundNo;
+    private boolean hardLabels;
+    private float fishT;
     private final WaveField waves = new WaveField(40f, 1f);
     private final HowToFigure figure = new HowToFigure();
     private final HowToPose pose = new HowToPose();
@@ -129,14 +148,56 @@ public final class SailScene implements Scene {
         lean.reset();
         cam.reset(boat.x(), boat.heave(), boat.z(), boat.yaw(), floor);
         hud.start(1, false);
+        planSpots();
         placeBirds();
     }
 
-    /** Gull flocks over the lake near the start and at the hotel shore, two loons on quiet water. */
+    /** Plans the four spots of the round from the real candidates and sets up the clues and the arrival. */
+    private void planSpots() {
+        if (planner == null) {
+            LakeMap map = new LakeMap(world);
+            planner = new SpotPlanner(map, new SpotCatalog(world.spotsJson, world), world.startX, world.startZ);
+            chart = new ChartOverlay(map);
+            piers = Pier.parse(world.piersJson);
+        }
+        roundNo++;
+        long seed = (System.currentTimeMillis() / 86400000L) * 10L + roundNo;
+        plan = planner.plan(seed, Difficulty.MEDIUM, world.startX, world.startZ);
+        clues = new ClueSystem(plan.spots, seed);
+        approach = new ApproachController(plan.spots);
+        boat.setSpeedScale(1f);
+        Log.i(TAG, "FISHSAIL plan seed " + seed + " relaxed " + plan.relaxed + " route " + Math.round(plan.routeMeters) + " m: " + describePlan());
+    }
+
+    private String describePlan() {
+        StringBuilder b = new StringBuilder();
+        for (SpotPlanner.Spot sp : plan.spots) {
+            b.append(sp.type).append('#').append(sp.id).append(' ').append(sp.species[0].label).append('/').append(sp.species[1].label).append(" school ").append(sp.school).append("; ");
+        }
+        return b.toString();
+    }
+
+    private Pier nearestPier(SpotPlanner.Spot sp) {
+        Pier best = null;
+        float bd = 1e9f;
+        for (Pier p : piers) {
+            float d = p.distance(sp.x, sp.z);
+            if (d < bd) {
+                bd = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    /** One gull flock over every planned spot (shown by the clue system), two loons on quiet water. */
     private void placeBirds() {
         birds.clear();
-        birds.spawnFlock(world.startX + (float) Math.sin(Math.toRadians(world.startYawDeg)) * 220f, world.startZ + (float) Math.cos(Math.toRadians(world.startYawDeg)) * 220f, 55f, 5);
-        if (world.hotelGroundY > 1f) birds.spawnFlock(world.hotelX, world.hotelZ + 60f, 40f, 4);
+        for (int i = 0; i < plan.spots.size(); i++) {
+            SpotPlanner.Spot sp = plan.spots.get(i);
+            flockId[i] = birds.spawnFlock(sp.x, sp.z, 32f, 3);
+            birds.setFlockShown(flockId[i], 0f);
+        }
         float[] lx = new float[2], lz = new float[2];
         int found = 0;
         for (int k = 0; k < 36 && found < 2; k++) {
@@ -164,19 +225,23 @@ public final class SailScene implements Scene {
             if (!shoreDone) runShoreTest();
         }
         if (!attached) return;
-        String act = hud.update(dt, f);
+        String act = hud.update(approach == null || approach.timerRunning() ? dt : 0f, f);
         if ("back".equals(act) || "home".equals(act)) {
             env.go("gameselect", SceneArgs.EMPTY);
             return;
         }
         if ("again".equals(act)) newRound();
-        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER)) {
+        boolean ok = f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER);
+        if (ok && approach.phase() == ApproachController.Phase.FISH && fishT > 0.8f) {
+            approach.finishFishing();   // the placeholder for the fishing of F-14
+            cam.setSideView(false, 1f);
+        } else if (ok) {
             low = !low;
             gl.setLow(low);
             gl.resetWaterLadder();
         }
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) lamp = lamp > 0.5f ? 0f : 1f;
-        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN)) {
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN) && approach.phase() == ApproachController.Phase.SAIL) {
             anchored = !anchored;
             if (anchored) boat.anchor();
             else boat.resume();
@@ -206,6 +271,7 @@ public final class SailScene implements Scene {
         }
         boolean sail = started && hud.running();
         clock += dt;
+        if (sail) updateSpots(dt);
         if (sail) {
             boat.update(dt, -s, clock);
             if (hud.phase() == Hud.PLAYING) introT += dt;
@@ -232,6 +298,24 @@ public final class SailScene implements Scene {
         frame.fovY = cam.fov;
         frame.camRoll = cam.roll;
         frame.time = clock;
+        if (plan != null && approach.firstPerson()) {
+            SpotPlanner.Spot act = plan.spots.get(approach.active());
+            Pier pier = act.isPier() ? nearestPier(act) : null;
+            if (pier != null) pov.forPier(pier, act.x, act.z);
+            else pov.forBoat(boat.x(), boat.heave(), boat.z(), boat.yaw(), act.x, act.z);
+            frame.eyeX = pov.eyeX;
+            frame.eyeY = pov.eyeY;
+            frame.eyeZ = pov.eyeZ;
+            frame.targetX = pov.targetX;
+            frame.targetY = pov.targetY;
+            frame.targetZ = pov.targetZ;
+            frame.fovY = 60f;
+            frame.camRoll = 0f;
+        }
+        if (plan != null) {
+            spotView.setCamera(frame);
+            spotView.fillShadows(frame, plan.spots, clues, clock);
+        }
         float progress = hud.phase() == Hud.PLAYING ? Math.min(1f, hud.elapsed() / ROUND_S) : (hud.phase() == Hud.ENDING ? 1f : 0f);
         day.set(progress);
         birds.update(dt, 0f);
@@ -255,6 +339,38 @@ public final class SailScene implements Scene {
                 env.sfx.stopLoop("fish_engine");
                 env.sfx.stopLoop("fish_wash");
             }
+        }
+    }
+
+    /** Spots: the slow zone, the clues, the ring and the arrival (everything between sailing and the first-person view). */
+    private void updateSpots(float dt) {
+        ApproachController.Phase before = approach.phase();
+        float near = 1e9f;
+        for (SpotPlanner.Spot sp : plan.spots) {
+            if (!sp.visited) near = Math.min(near, (float) Math.hypot(sp.x - boat.x(), sp.z - boat.z()));
+        }
+        if (before == ApproachController.Phase.SAIL) boat.setSpeedScale(near < 45f ? 0.5f : 1f);
+        approach.update(dt, boat.x(), boat.z(), boat.speed());
+        clues.update(dt, boat.x(), boat.z());
+        for (int i = 0; i < plan.spots.size(); i++) {
+            birds.setFlockShown(flockId[i], clues.gull(i));
+            if (clues.takeRipple(i)) {
+                SpotPlanner.Spot sp = plan.spots.get(i);
+                gl.ripple(sp.x + (rnd.nextFloat() - 0.5f) * 10f, sp.z + (rnd.nextFloat() - 0.5f) * 10f);
+            }
+        }
+        if (approach.takeAnchorEvent()) {
+            boat.anchor();
+            cam.setSideView(true, 1f);
+            gl.splash(boat.x() + (float) Math.sin(boat.yaw()) * 3.5f, boat.z() + (float) Math.cos(boat.yaw()) * 3.5f, 0.8f);
+            env.sfx("bonk", 0.5f);
+        }
+        if (approach.takeCutEvent()) fishT = 0f;
+        if (approach.phase() == ApproachController.Phase.FISH) fishT += dt;
+        if (approach.takeLiftedEvent()) {
+            boat.resume();
+            boat.setSpeedScale(1f);
+            cam.setSideView(false, 1f);
         }
     }
 
@@ -311,6 +427,20 @@ public final class SailScene implements Scene {
             return;
         }
         hud.draw(c, 0, 0);
+        if (plan != null && (hud.phase() == Hud.PLAYING || hud.phase() == Hud.ENDING)) {
+            if (approach.firstPerson()) {
+                SpotPlanner.Spot act = plan.spots.get(approach.active());
+                spotView.drawCard(c, act, !hardLabels);
+                Theme.drawBanner(c, "Fishing here (stand-in: press OK to sail on)", Stage.W / 2f, 850f, 44f, 0xE6F3EBDD, Theme.INK);
+            } else {
+                spotView.drawLabels(c, plan.spots, clues, !hardLabels);
+                if (approach.phase() == ApproachController.Phase.SAIL && approach.ringSpot() >= 0) {
+                    spotView.drawRing(c, plan.spots.get(approach.ringSpot()), approach.ringProgress(), clock);
+                }
+            }
+            chart.draw(c, Stage.W - 130f, Stage.H - 270f, boat.x(), boat.z(), boat.yaw(), world.startX, world.startZ, plan.spots);
+            spotView.drawWipe(c, approach.wipe());
+        }
         if (hud.phase() == Hud.PLAYING || hud.phase() == Hud.ENDING) {
             // sun arc: a small half circle with the sun at the share of the round used up
             float cx = Stage.W - 150f, cy = 235f, r = 70f;

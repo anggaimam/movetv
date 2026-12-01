@@ -442,6 +442,23 @@ final class DressGl {
             calls++;
         }
 
+        // school shadows: flat dark fish a little under the surface (the water is translucent over them)
+        if (f.shadowN > 0) {
+            fallBuf.clear();
+            int sv = 0;
+            for (int i = 0; i < f.shadowN && sv < 12 * 9; i++) {
+                int o = i * FishFrame.SHADOW_F;
+                float a = f.shadow[o + 3], len = f.shadow[o + 4];
+                float cr = 0.30f + (0.05f - 0.30f) * a, cg = 0.46f + (0.10f - 0.46f) * a, cb = 0.50f + (0.14f - 0.50f) * a;
+                float sn = (float) Math.sin(f.shadow[o + 2]), cs = (float) Math.cos(f.shadow[o + 2]);
+                sv += fishTri(f.shadow[o], f.shadow[o + 1], sn, cs, len, 0f, 0.5f, -0.2f, 0.12f, 0.2f, 0.12f, cr, cg, cb)
+                        + fishTri(f.shadow[o], f.shadow[o + 1], sn, cs, len, -0.2f, 0.12f, 0.2f, 0.12f, 0f, -0.3f, cr, cg, cb)
+                        + fishTri(f.shadow[o], f.shadow[o + 1], sn, cs, len, 0f, -0.26f, -0.26f, -0.5f, 0.26f, -0.5f, cr, cg, cb);
+            }
+            drawClient(fallBuf, sv);
+            calls++;
+        }
+
         // waterfalls: a camera-facing strip with bands that run down
         rumble = 0f;
         int fv = 0;
@@ -470,6 +487,14 @@ final class DressGl {
         GLES20.glDisableVertexAttribArray(1);
         GLES20.glDisableVertexAttribArray(0);
         return calls;
+    }
+
+    /** One triangle of a fish shadow (local x across, y forward in units of the length), 0.3 m under the surface. */
+    private int fishTri(float cx, float cz, float sn, float cs, float len, float x0, float y0, float x1, float y1, float x2, float y2, float r, float g, float b) {
+        putVert(cx + (x0 * cs + y0 * sn) * len, -0.3f, cz + (-x0 * sn + y0 * cs) * len, r, g, b);
+        putVert(cx + (x1 * cs + y1 * sn) * len, -0.3f, cz + (-x1 * sn + y1 * cs) * len, r, g, b);
+        putVert(cx + (x2 * cs + y2 * sn) * len, -0.3f, cz + (-x2 * sn + y2 * cs) * len, r, g, b);
+        return 3;
     }
 
     private int putVert(float x, float y, float z, float r, float g, float b) {

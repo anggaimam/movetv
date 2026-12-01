@@ -11,7 +11,7 @@ public final class Birds {
     public static final int F = 6;
 
     private final float[] fx = new float[4], fz = new float[4], fr = new float[4];
-    private final int[] fn = new int[4];
+    private final int[] fn = new int[4], first = new int[4];
     private int flocks;
     private final float[] ang = new float[MAX_GULLS], spd = new float[MAX_GULLS], rad = new float[MAX_GULLS], alt = new float[MAX_GULLS];
     private final int[] owner = new int[MAX_GULLS];
@@ -22,10 +22,34 @@ public final class Birds {
     /** Bird states: {@link #F} floats each, gulls first then loons. */
     public final float[] data = new float[(MAX_GULLS + LOONS) * F];
     private int count;
+    private final float[] shown = {1f, 1f, 1f, 1f};
+
+    /**
+     * Fades a flock in or out by letting its gulls appear one by one (never a pop of the whole flock).
+     * @param id flock id from {@link #spawnFlock}
+     * @param fraction 0 none .. 1 all gulls
+     */
+    public void setFlockShown(int id, float fraction) {
+        if (id >= 0 && id < shown.length) shown[id] = Math.max(0f, Math.min(1f, fraction));
+    }
+
+    /**
+     * Moves a flock's centre (used when the spot of the flock changes).
+     * @param id flock id
+     * @param x east
+     * @param z south
+     */
+    public void moveFlock(int id, float x, float z) {
+        if (id >= 0 && id < flocks) {
+            fx[id] = x;
+            fz[id] = z;
+        }
+    }
 
     /** Removes every flock. */
     public void clear() {
         flocks = 0;
+        java.util.Arrays.fill(shown, 1f);
         gulls = 0;
         loons = 0;
     }
@@ -46,6 +70,7 @@ public final class Birds {
         fr[id] = radius;
         int n = Math.min(count, MAX_GULLS - gulls);
         fn[id] = n;
+        first[id] = gulls;
         for (int i = 0; i < n; i++) {
             int k = gulls++;
             owner[k] = id;
@@ -83,6 +108,7 @@ public final class Birds {
         for (int k = 0; k < gulls; k++) {
             ang[k] += spd[k] * dt / Math.max(8f, rad[k]) * 12f;
             int f = owner[k];
+            if (k - first[f] >= (int) Math.ceil(shown[f] * fn[f] - 1e-4f)) continue;
             float a = ang[k], x = fx[f] + (float) Math.cos(a) * rad[k], z = fz[f] + (float) Math.sin(a) * rad[k];
             float yaw = (float) Math.atan2(-Math.sin(a) * Math.signum(spd[k]), Math.cos(a) * Math.signum(spd[k]));
             int o = count * F;

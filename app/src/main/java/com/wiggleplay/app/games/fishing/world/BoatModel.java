@@ -49,6 +49,16 @@ public final class BoatModel {
         cruise = easy ? CRUISE_EASY : CRUISE;
     }
 
+    private float speedScale = 1f;
+
+    /**
+     * Scales the cruise speed (the approach to a fishing spot slows the boat to about half; 1 is full cruise).
+     * @param scale 0.3 to 1
+     */
+    public void setSpeedScale(float scale) {
+        speedScale = Math.max(0.3f, Math.min(1f, scale));
+    }
+
     /** Stops the boat in 1.5 seconds and ignores steering until {@link #resume()}. */
     public void anchor() {
         anchored = true;
@@ -99,7 +109,7 @@ public final class BoatModel {
             speed = Math.max(0f, speed - stopRate * dt);
             steer = 0f;
         } else {
-            float target = cruise;
+            float target = cruise * speedScale;
             float sh = shoreAhead(yaw, LOOK);
             float depth = wd.depthAt(x + (float) Math.sin(yaw) * LOOK, z + (float) Math.cos(yaw) * LOOK);
             if (sh > -4f || depth < 1.5f) {
