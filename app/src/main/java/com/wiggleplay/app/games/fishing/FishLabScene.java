@@ -94,7 +94,7 @@ public final class FishLabScene implements Scene {
     // follow target
     private float tx, tdir = 1f, dartLeft, dartIn, dartDir;
     private float medOn, medAll, hardOn, hardAll;
-    private boolean hardPhase;
+    private boolean hardPhase, wasOn;
     private final Random rnd = new Random(7);
 
     // lag and rate display
@@ -302,8 +302,13 @@ public final class FishLabScene implements Scene {
         // follow scoring
         if (mode == FOLLOW || mode == FOLLOW2) {
             float aim = (mode == FOLLOW ? follow1 : follow2).aim();
-            float zone = hardPhase ? 0.22f : 0.30f;
+            float zone = zone();
+            // magnet: near the hand the fish eases toward it (stronger the closer), so a child who gets close stays on it
+            float d = aim - tx;
+            float near = 1f - Math.abs(d) / (zone * 2.2f);
+            if (near > 0f) tx += d * Math.min(1f, 2.2f * near * dt);
             boolean on = Math.abs(aim - tx) < zone;
+            wasOn = on;
             if (hardPhase) {
                 hardAll += dt;
                 if (on) hardOn += dt;
@@ -342,9 +347,14 @@ public final class FishLabScene implements Scene {
         }
     }
 
+    /** Half width of the green zone: 0.30 Medium, 0.26 Hard, and 40% wider while the hand is on it (sticky). */
+    private float zone() {
+        return (hardPhase ? 0.26f : 0.30f) * (wasOn ? 1.4f : 1f);
+    }
+
     private void updateTarget(float dt) {
         hardPhase = ((int) (modeTime / 20f)) % 2 == 1;
-        float speed = hardPhase ? 0.40f : 0.30f;
+        float speed = hardPhase ? 0.32f : 0.30f;
         if (!hardPhase) {
             dartLeft = 0f;     // Medium moves smoothly: no sudden darts
             tx += tdir * speed * dt;
@@ -359,14 +369,14 @@ public final class FishLabScene implements Scene {
         }
         if (dartLeft > 0f) {
             dartLeft -= dt;
-            tx += dartDir * speed * 3f * dt;
+            tx += dartDir * speed * 1.8f * dt;
         } else {
             tx += tdir * speed * dt;
             dartIn -= dt;
             if (dartIn <= 0f) {
-                dartLeft = 0.25f;
+                dartLeft = 0.2f;
                 dartDir = rnd.nextBoolean() ? 1f : -1f;
-                dartIn = 2.5f + rnd.nextFloat() * 2f;
+                dartIn = 3.5f + rnd.nextFloat() * 2.5f;
             }
         }
         if (tx > 0.8f) {
@@ -766,7 +776,7 @@ public final class FishLabScene implements Scene {
 
     private void drawFollow(Canvas c) {
         float mid = (TRACK_X0 + TRACK_X1) / 2f, half = (TRACK_X1 - TRACK_X0) / 2f;
-        float zone = hardPhase ? 0.22f : 0.30f;
+        float zone = zone();
         fill.setColor(0xAA000000);
         r.set(TRACK_X0 - 20f, TRACK_Y - 60f, TRACK_X1 + 20f, TRACK_Y + 60f);
         c.drawRoundRect(r, 30f, 30f, fill);
@@ -784,7 +794,7 @@ public final class FishLabScene implements Scene {
         path.lineTo(ax + 20f, TRACK_Y - 84f);
         path.close();
         c.drawPath(path, fill);
-        label(c, hardPhase ? "HARD  (0.40 per second, with darts)" : "MEDIUM  (0.30 per second)", TRACK_X0, TRACK_Y - 90f, 30f, 0xFFFFFFFF);
+        label(c, hardPhase ? "HARD  (0.32 per second, small darts, sticky)" : "MEDIUM  (0.30 per second, sticky)", TRACK_X0, TRACK_Y - 90f, 30f, 0xFFFFFFFF);
         label(c, panel[6], TRACK_X0, TRACK_Y + 100f, 30f, 0xFFFFD54F);
     }
 
