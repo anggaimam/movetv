@@ -87,11 +87,6 @@ public final class SailScene implements Scene {
     }
 
     @Override
-    public boolean world3d() {
-        return true;
-    }
-
-    @Override
     public void enter(SceneArgs args) {
         env.leaveMenus();
         low = GameView.quality == GameView.LOW;
@@ -305,7 +300,7 @@ public final class SailScene implements Scene {
         float d = boat == null ? 0f : world.depthAt(boat.x(), boat.z());
         sb.append("speed ").append(Math.round(boat.speed() * 10f) / 10f).append(" m/s   yaw ").append(Math.round(Math.toDegrees(boat.yaw())))
                 .append("   depth ").append(Math.round(d * 10f) / 10f).append(" m   steer ").append(Math.round(steerShown * 100f) / 100f)
-                .append("   fps ").append(Math.round(fps)).append(low ? "  LOW" : "  HIGH").append(anchored ? "  ANCHORED" : "");
+                .append("   cam ").append(Math.round(BoatCamera.DIST)).append("/").append(Math.round(BoatCamera.HEIGHT)).append(" m   fps ").append(Math.round(fps)).append(low ? "  LOW" : "  HIGH").append(anchored ? "  ANCHORED" : "");
         fill.setColor(0x99000000);
         c.drawRect(20f, Stage.H - 110f, 1460f, Stage.H - 20f, fill);
         text.setColor(0xFFFFFFFF);

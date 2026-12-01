@@ -40,6 +40,8 @@ public final class ActiveWrist {
     private final int[] histHead = new int[2], histN = new int[2];
     private final float[] sx = new float[2], sy = new float[2];
     private final boolean[] present = new boolean[2];
+    /** When each slot's wrist was last seen (the {@code time} clock); -100 = never. */
+    private final double[] seenT = {-100, -100};
 
     private double time;
     private boolean hasPic, hasBody, newPic, hasValue, prevBoth;
@@ -64,6 +66,7 @@ public final class ActiveWrist {
         lastTMs = pictureMs = 0;
         histHead[0] = histHead[1] = histN[0] = histN[1] = 0;
         present[0] = present[1] = false;
+        seenT[0] = seenT[1] = -100;
         active = RIGHT;
         leadSince = -1;
         fx.reset();
@@ -111,8 +114,8 @@ public final class ActiveWrist {
         present[0] = present[1] = false;
         if (oa && ob) {
             Keypoint l = a.x <= b.x ? a : b, r = a.x <= b.x ? b : a;
-            if (prevBoth) {
-                // keep each hand in its slot when they cross: take the pairing that moved least since the last picture
+            if (time - seenT[LEFT] < 1.0 && time - seenT[RIGHT] < 1.0) {
+                // keep each hand in its slot when they cross: take the pairing that moved least since the last time each was seen
                 float keep = Math.abs(l.x - sx[LEFT]) + Math.abs(l.y - sy[LEFT]) + Math.abs(r.x - sx[RIGHT]) + Math.abs(r.y - sy[RIGHT]);
                 float swap = Math.abs(r.x - sx[LEFT]) + Math.abs(r.y - sy[LEFT]) + Math.abs(l.x - sx[RIGHT]) + Math.abs(l.y - sy[RIGHT]);
                 if (swap < keep) {
@@ -125,7 +128,16 @@ public final class ActiveWrist {
             set(RIGHT, r);
         } else if (oa || ob) {
             Keypoint k = oa ? a : b;
-            set(k.x < midX ? LEFT : RIGHT, k);
+            // a single wrist belongs to the slot whose hand it follows (nearest to where that hand was last seen); the side of the body is only
+            // the first guess, otherwise a hand crossing the middle of the body would swap slots and the active hand would seem lost
+            int slot = k.x < midX ? LEFT : RIGHT;
+            boolean rl = time - seenT[LEFT] < 3.0, rr = time - seenT[RIGHT] < 3.0;
+            if (rl || rr) {
+                float dl = rl ? dist(k, LEFT) : 1e9f, dr = rr ? dist(k, RIGHT) : 1e9f;
+                int near = dl <= dr ? LEFT : RIGHT;
+                if (Math.min(dl, dr) < 2.5f * sw) slot = near;
+            }
+            set(slot, k);
         } else {
             return;     // no wrist: hold everything
         }
@@ -176,7 +188,13 @@ public final class ActiveWrist {
         fy.reset();
     }
 
+    private float dist(Keypoint k, int slot) {
+        float dx = k.x - sx[slot], dy = k.y - sy[slot];
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
     private void set(int slot, Keypoint k) {
+        seenT[slot] = time;
         present[slot] = true;
         sx[slot] = k.x;
         sy[slot] = k.y;

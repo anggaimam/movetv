@@ -12,8 +12,10 @@ public final class FishFrame {
     public float boatX, boatZ, boatSpeed;
     /** Camera bank, radians (positive tilts the up vector towards the camera's left, like the boat roll). */
     public float camRoll;
-    /** Where the two side wake lines start (left, right), metres. */
-    public float wakeLX, wakeLZ, wakeRX, wakeRZ;
+    /** Foam ribbons behind the boat: left arm, right arm, stern churn. Per point x, y, z, half width, alpha, distance along (m). */
+    public static final int RIBBONS = 3, RIB_PTS = 30, RIB_F = 6;
+    public final float[] rib = new float[RIBBONS * RIB_PTS * RIB_F];
+    public final int[] ribN = new int[RIBBONS];
     /** The ship: draw it, where (hull origin at the water line), heading, pitch (bow up), roll, lamp 0..1. */
     public boolean boat;
     public float shipX, shipY, shipZ, shipYaw, shipPitch, shipRoll, lamp;
@@ -47,10 +49,8 @@ public final class FishFrame {
         boatZ = o.boatZ;
         boatSpeed = o.boatSpeed;
         camRoll = o.camRoll;
-        wakeLX = o.wakeLX;
-        wakeLZ = o.wakeLZ;
-        wakeRX = o.wakeRX;
-        wakeRZ = o.wakeRZ;
+        System.arraycopy(o.rib, 0, rib, 0, rib.length);
+        System.arraycopy(o.ribN, 0, ribN, 0, RIBBONS);
         boat = o.boat;
         shipX = o.shipX;
         shipY = o.shipY;

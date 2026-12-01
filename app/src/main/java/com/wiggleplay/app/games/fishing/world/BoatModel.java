@@ -73,8 +73,25 @@ public final class BoatModel {
         return anchored;
     }
 
+    /** The drawn ship is 8.5 m long and 4.2 m wide: bow and stern tips and both sides must be in the water too (F-07: no hull inside the shore). */
+    private static final float BOW = 3.9f, SIDE = 1.9f;
+
+    /** @return how far inside the water the shallowest of the five hull points is (negative: some of the hull is on land or too shallow) */
+    private float margin(float px, float pz) {
+        float sy = (float) Math.sin(yaw), cy = (float) Math.cos(yaw);
+        float m = hullPoint(px, pz);
+        m = Math.min(m, hullPoint(px + sy * BOW, pz + cy * BOW));
+        m = Math.min(m, hullPoint(px - sy * BOW, pz - cy * BOW));
+        m = Math.min(m, hullPoint(px + cy * SIDE, pz - sy * SIDE));
+        return Math.min(m, hullPoint(px - cy * SIDE, pz + sy * SIDE));
+    }
+
+    private float hullPoint(float px, float pz) {
+        return wd.depthAt(px, pz) >= 0.4f ? -wd.shoreDist(px, pz) : -1f;
+    }
+
     private boolean ok(float px, float pz) {
-        return wd.shoreDist(px, pz) < 0f && wd.depthAt(px, pz) >= MIN_DEPTH;
+        return wd.shoreDist(px, pz) < 0f && wd.depthAt(px, pz) >= MIN_DEPTH && margin(px, pz) >= 0f;
     }
 
     private float shoreAhead(float yawRad, float dist) {
@@ -145,7 +162,8 @@ public final class BoatModel {
             }
             nx = x + dx;
             nz = z + dz;
-            if (!ok(nx, nz)) {
+            // when turning has put a corner of the hull on the shore, any move that gets it out again is allowed
+            if (!ok(nx, nz) && !(margin(nx, nz) > margin(x, z) && wd.depthAt(nx, nz) >= MIN_DEPTH)) {
                 nx = x;
                 nz = z;
             }

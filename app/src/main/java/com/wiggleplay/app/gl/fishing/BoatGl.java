@@ -44,15 +44,36 @@ final class BoatGl {
             + "void main() {\n  float d = length(vQ.xy);\n"
             + "  float a = (1.0 - smoothstep(0.72, 0.97, d)) * vA;\n  vec3 col = mix(vec3(0.62, 0.82, 0.96), vec3(1.0), clamp(1.0 - d * 0.9 + vQ.y * 0.25, 0.0, 1.0));\n  gl_FragColor = vec4(col, a);\n}\n";
 
+    private static final String RVS =
+            "uniform mat4 uVp;\nattribute vec3 aPos;\nattribute vec3 aQ;\nattribute float aA;\nvarying vec3 vQ;\nvarying float vA;\n"
+            + "void main() {\n  vQ = aQ;\n  vA = aA;\n  gl_Position = uVp * vec4(aPos, 1.0);\n}\n";
+    // aQ = (across -1..1, metres along the ribbon, seed); lacy foam: two octaves of value noise cut by a threshold that closes up as it ages
+    private static final String RFS =
+            "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+            + "varying vec3 vQ;\nvarying float vA;\n"
+            + "float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n"
+            + "float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);\n"
+            + "  return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }\n"
+            + "void main() {\n"
+            + "  float u = abs(vQ.x);\n"
+            + "  vec2 p = vec2(vQ.x * 2.2 + vQ.z, vQ.y * 1.7);\n"
+            + "  float n = vn(p) * 0.6 + vn(p * 2.7 + 5.0) * 0.4;\n"
+            + "  float core = 1.0 - smoothstep(0.35, 1.0, u);\n"
+            + "  float thr = mix(0.30, 0.62, 1.0 - vA);\n"
+            + "  float body = smoothstep(thr, thr + 0.12, n * 0.75 + core * 0.55);\n"
+            + "  float a = body * core * clamp(vA * 1.6, 0.0, 1.0);\n"
+            + "  vec3 col = mix(vec3(0.66, 0.86, 0.96), vec3(1.0), clamp(n * 1.2 + 0.2, 0.0, 1.0));\n"
+            + "  gl_FragColor = vec4(col, a);\n}\n";
+
     private final BoatAssets assets;
     private GlMesh hi, lo;
-    private int tex, prog, pprog;
+    private int tex, prog, pprog, rprog, rVp;
     private int uMvp, uModel, uEye, uFogNear, uFogFar, uTex, uFogColor, uGlow;
     private int pVp, pRight, pUp;
     private final float[][] localHi, localLo, worldHi, worldLo;
     private final float[] boatM = new float[16], t1 = new float[16], t2 = new float[16], partM = new float[16], mvp = new float[16];
-    private final FloatBuffer pbuf = ByteBuffer.allocateDirect(FishFrame.PARTICLES * 6 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-    private final float[] pdata = new float[FishFrame.PARTICLES * 6 * 7];
+    private final FloatBuffer pbuf = ByteBuffer.allocateDirect(Math.max(FishFrame.PARTICLES, FishFrame.RIBBONS * FishFrame.RIB_PTS * 2) * 6 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    private final float[] pdata = new float[Math.max(FishFrame.PARTICLES, FishFrame.RIBBONS * FishFrame.RIB_PTS * 2) * 6 * 7];
     private int tris;
 
     BoatGl(BoatAssets assets) {
@@ -97,12 +118,15 @@ final class BoatGl {
         tex = 0;
         prog = 0;
         pprog = 0;
+        rprog = 0;
     }
 
     private boolean init() {
         prog = GlUtil.program(VS, FS, "aPos", "aNormal", "aUv");
         pprog = GlUtil.program(PVS, PFS, "aPos", "aQ", "aA");
-        if (prog == 0 || pprog == 0) return false;
+        rprog = GlUtil.program(RVS, RFS, "aPos", "aQ", "aA");
+        if (prog == 0 || pprog == 0 || rprog == 0) return false;
+        rVp = GlUtil.loc(rprog, "uVp");
         uMvp = GlUtil.loc(prog, "uMvp");
         uModel = GlUtil.loc(prog, "uModel");
         uEye = GlUtil.loc(prog, "uEye");
@@ -194,6 +218,62 @@ final class BoatGl {
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, 0);
         GLES20.glDisable(GLES20.GL_CULL_FACE);
+    }
+
+    /** Draws the foam ribbons (wake arms and stern churn) flat on the water, after the water. */
+    void drawRibbons(FishFrame f, float[] vp) {
+        if (rprog == 0 && !init()) return;
+        int o = 0, segs = 0;
+        for (int r = 0; r < FishFrame.RIBBONS; r++) {
+            int n = f.ribN[r];
+            for (int i = 0; i + 1 < n; i++) {
+                int a = (r * FishFrame.RIB_PTS + i) * FishFrame.RIB_F, b = a + FishFrame.RIB_F;
+                // across direction: perpendicular to the ribbon, in the water plane
+                float dx = f.rib[b] - f.rib[a], dz = f.rib[b + 2] - f.rib[a + 2];
+                float l = (float) Math.sqrt(dx * dx + dz * dz);
+                if (l < 1e-4f) continue;
+                float nx = -dz / l, nz = dx / l;
+                for (int e = 0; e < 6; e++) {
+                    boolean newer = e == 0 || e == 3 || e == 5;     // vertices of the two triangles: (a-),(b-),(b+),(a-),(b+),(a+)
+                    float side = (e == 0 || e == 1 || e == 3) ? -1f : 1f;
+                    int pt = newer ? a : b;
+                    float w = f.rib[pt + 3];
+                    pdata[o++] = f.rib[pt] + nx * w * side;
+                    pdata[o++] = f.rib[pt + 1];
+                    pdata[o++] = f.rib[pt + 2] + nz * w * side;
+                    pdata[o++] = side;
+                    pdata[o++] = f.rib[pt + 5];
+                    pdata[o++] = r * 3.7f;
+                    pdata[o++] = f.rib[pt + 4];
+                }
+                segs++;
+            }
+        }
+        if (segs == 0) return;
+        pbuf.position(0);
+        pbuf.put(pdata, 0, o);
+        GLES20.glUseProgram(rprog);
+        GLES20.glUniformMatrix4fv(rVp, 1, false, vp, 0);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        GLES20.glDepthMask(false);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        GLES20.glEnableVertexAttribArray(0);
+        GLES20.glEnableVertexAttribArray(1);
+        GLES20.glEnableVertexAttribArray(2);
+        pbuf.position(0);
+        GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 28, pbuf);
+        pbuf.position(3);
+        GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 28, pbuf);
+        pbuf.position(6);
+        GLES20.glVertexAttribPointer(2, 1, GLES20.GL_FLOAT, false, 28, pbuf);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, segs * 6);
+        GLES20.glDisableVertexAttribArray(0);
+        GLES20.glDisableVertexAttribArray(1);
+        GLES20.glDisableVertexAttribArray(2);
+        GLES20.glDepthMask(true);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        tris += segs * 2;
     }
 
     /** Draws the particles as soft white sprites facing the camera (after the water). */

@@ -110,7 +110,7 @@ public final class WaterRenderer {
         normalTex = WaterNormalMap.create();
         decalProg = GlUtil.program(DECAL_VS, DECAL_FS, "aPos", "aQ", "aP");
         uDecalVp = decalProg == 0 ? -1 : GlUtil.loc(decalProg, "uVp");
-        decalStage = ByteBuffer.allocateDirect((WaterEffects.WAKE + 2 * WaterEffects.SIDE + WaterEffects.RINGS) * 6 * DECAL_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        decalStage = ByteBuffer.allocateDirect((WaterEffects.WAKE + WaterEffects.RINGS) * 6 * DECAL_FLOATS * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         selectMode(1);      // compile the other programs now, not in the middle of the first frames
         selectMode(2);
         selectMode(0);
@@ -247,9 +247,9 @@ public final class WaterRenderer {
             + "void main() {\n"
             + "  float d = length(vQ) * vP.x;\n"
             + "  float a;\n"
-            + "  if (vP.w < 0.5) a = vP.z * (1.0 - smoothstep(vP.x * 0.62, vP.x, d));\n"
+            + "  if (vP.w < 0.5) a = vP.z * (1.0 - smoothstep(vP.x * 0.35, vP.x, d)) * 0.7;\n"
             + "  else a = vP.z * (1.0 - smoothstep(0.0, 0.16, abs(d - vP.y)));\n"
-            + "  gl_FragColor = vec4(0.96, 0.98, 1.0, clamp(a * 1.25, 0.0, 1.0));\n"
+            + "  gl_FragColor = vec4(0.96, 0.98, 1.0, clamp(a, 0.0, 1.0) * 0.9);\n"
             + "}\n";
 
     private void quad(float x, float z, float h, float ring, float strength, float kind) {
@@ -268,13 +268,6 @@ public final class WaterRenderer {
             float st = fx.wakeUniform[i * 4 + 2];
             if (st > 0.001f) {
                 quad(fx.wakeUniform[i * 4], fx.wakeUniform[i * 4 + 1], fx.wakeUniform[i * 4 + 3], 0f, st, 0f);
-                n++;
-            }
-        }
-        for (int i = 0; i < 2 * WaterEffects.SIDE; i++) {
-            float st = fx.sideUniform[i * 4 + 2];
-            if (st > 0.001f) {
-                quad(fx.sideUniform[i * 4], fx.sideUniform[i * 4 + 1], fx.sideUniform[i * 4 + 3], 0f, st, 0f);
                 n++;
             }
         }

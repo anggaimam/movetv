@@ -277,7 +277,7 @@ public final class FishLabScene implements Scene {
         pull.update(p, tMs, dt);
         cyc.update(p, tMs, dt);
         // while the hand is winding, keep it as the active wrist: the other hand cannot steal the ring in the follow modes
-        if (cyc.rate() > 0.15f) lockUntil = time + 1.5f;
+        if (cyc.rate() > 0.15f) lockUntil = time + 6f;
         if (mode == FOLLOW || mode == FOLLOW2) aw.lock(time < lockUntil);
         follow1.update(p, tMs, dt);
         follow2.update(p, tMs, dt);
