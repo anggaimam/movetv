@@ -163,6 +163,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         if (dt < 0f || dt > 0.5f) dt = 0.016f;
         synchronized (fxLock) {
             fx.setBoat(frame.boatX, frame.boatZ, frame.boatSpeed, dt);
+            if (frame.boat) fx.setSides(frame.wakeLX, frame.wakeLZ, frame.wakeRX, frame.wakeRZ, frame.boatSpeed, dt);
             fx.update(dt);
         }
 

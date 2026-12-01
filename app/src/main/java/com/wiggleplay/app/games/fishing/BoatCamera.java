@@ -10,7 +10,7 @@ package com.wiggleplay.app.games.fishing;
  */
 public final class BoatCamera {
     /** Distance behind the boat, height above the lake level of the boat, look-ahead, all metres. */
-    public static final float DIST = 11f, HEIGHT = 5f, AHEAD = 6f;
+    public static final float DIST = 16f, HEIGHT = 7f, AHEAD = 8f;
     /** Vertical field of view, degrees. */
     public static final float FOV = 62f;
     /** Heading lag, seconds (time constant). */

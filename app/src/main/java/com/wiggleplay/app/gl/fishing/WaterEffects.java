@@ -20,6 +20,12 @@ public final class WaterEffects {
 
     private final float[] wx = new float[WAKE], wz = new float[WAKE], wage = new float[WAKE], wstr = new float[WAKE];
     private float wakeClock;
+    /** Two bold side wake lines (F-07): points per side, (x, z, strength, half size) per point, left side first. */
+    public static final int SIDE = 12;
+    private static final float SIDE_STEP = 0.14f;
+    private final float[] sx = new float[2 * SIDE], sz = new float[2 * SIDE], sage = new float[2 * SIDE], sstr = new float[2 * SIDE];
+    public final float[] sideUniform = new float[2 * SIDE * 4];
+    private float sideClock;
     private int seed = 12345;
 
     /** Uniform data for the shader: vec4 (x, z, radius, alpha) per ring; (x, z, strength, radius) per wake point. */
@@ -102,6 +108,35 @@ public final class WaterEffects {
     }
 
     /**
+     * Feeds the two side wake lines of the boat; call every frame (F-07).
+     * @param lx left start east
+     * @param lz left start south
+     * @param rx right start east
+     * @param rz right start south
+     * @param speed m/s
+     * @param dt seconds since the last call
+     */
+    public void setSides(float lx, float lz, float rx, float rz, float speed, float dt) {
+        sideClock += dt;
+        if (sideClock < SIDE_STEP) return;
+        sideClock -= SIDE_STEP;
+        float st = Math.max(0f, Math.min(1f, (speed - 1f) / 7f));
+        for (int side = 0; side < 2; side++) {
+            int b = side * SIDE;
+            for (int i = SIDE - 1; i > 0; i--) {
+                sx[b + i] = sx[b + i - 1];
+                sz[b + i] = sz[b + i - 1];
+                sage[b + i] = sage[b + i - 1] + SIDE_STEP;
+                sstr[b + i] = sstr[b + i - 1];
+            }
+            sx[b] = side == 0 ? lx : rx;
+            sz[b] = side == 0 ? lz : rz;
+            sage[b] = 0f;
+            sstr[b] = st;
+        }
+    }
+
+    /**
      * Moves everything on and fills the uniform arrays.
      * @param dt seconds
      */
@@ -142,6 +177,15 @@ public final class WaterEffects {
             dropData[o + 2] = dz[i];
             dropData[o + 3] = Math.min(1f, dlife[i] / 0.3f);
             dropAlive++;
+        }
+        for (int i = 0; i < 2 * SIDE; i++) {
+            int o = i * 4;
+            float age = sage[i] + sideClock;
+            float life = 1f - age / (SIDE * SIDE_STEP);
+            sideUniform[o] = sx[i];
+            sideUniform[o + 1] = sz[i];
+            sideUniform[o + 2] = life > 0f ? Math.min(1f, sstr[i] * life * 1.6f) : 0f;
+            sideUniform[o + 3] = 0.55f + age * 0.75f;
         }
         for (int i = 0; i < WAKE; i++) {
             int o = i * 4;

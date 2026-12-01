@@ -12,11 +12,13 @@ public final class FishFrame {
     public float boatX, boatZ, boatSpeed;
     /** Camera bank, radians (positive tilts the up vector towards the camera's left, like the boat roll). */
     public float camRoll;
+    /** Where the two side wake lines start (left, right), metres. */
+    public float wakeLX, wakeLZ, wakeRX, wakeRZ;
     /** The ship: draw it, where (hull origin at the water line), heading, pitch (bow up), roll, lamp 0..1. */
     public boolean boat;
     public float shipX, shipY, shipZ, shipYaw, shipPitch, shipRoll, lamp;
     /** Boat particles (spray, foam): x, y, z, size, alpha per particle. */
-    public static final int PARTICLES = 40;
+    public static final int PARTICLES = 80;
     public final float[] part = new float[PARTICLES * 5];
     public int partN;
     /** Draw the terrain, the far ring and the water. */
@@ -45,6 +47,10 @@ public final class FishFrame {
         boatZ = o.boatZ;
         boatSpeed = o.boatSpeed;
         camRoll = o.camRoll;
+        wakeLX = o.wakeLX;
+        wakeLZ = o.wakeLZ;
+        wakeRX = o.wakeRX;
+        wakeRZ = o.wakeRZ;
         boat = o.boat;
         shipX = o.shipX;
         shipY = o.shipY;

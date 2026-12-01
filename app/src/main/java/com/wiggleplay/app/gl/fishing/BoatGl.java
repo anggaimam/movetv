@@ -42,7 +42,7 @@ final class BoatGl {
     private static final String PFS =
             "precision mediump float;\nvarying vec3 vQ;\nvarying float vA;\n"
             + "void main() {\n  float d = length(vQ.xy);\n"
-            + "  float a = (1.0 - smoothstep(0.35, 1.0, d)) * vA;\n  gl_FragColor = vec4(1.0, 1.0, 1.0, a);\n}\n";
+            + "  float a = (1.0 - smoothstep(0.72, 0.97, d)) * vA;\n  vec3 col = mix(vec3(0.62, 0.82, 0.96), vec3(1.0), clamp(1.0 - d * 0.9 + vQ.y * 0.25, 0.0, 1.0));\n  gl_FragColor = vec4(col, a);\n}\n";
 
     private final BoatAssets assets;
     private GlMesh hi, lo;

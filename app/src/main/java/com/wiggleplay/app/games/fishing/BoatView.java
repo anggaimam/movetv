@@ -76,28 +76,33 @@ public final class BoatView {
         f.shipPitch = b.pitch();
         f.shipRoll = b.roll() + sway;
         f.lamp = lamp;
-        f.boatX = b.x();
-        f.boatZ = b.z();
+        // the centre wake trail starts behind the stern, the two side lines at the bow quarters, so none of them lies inside the hull
+        f.boatX = b.x() + sy * (STERN_Z - 0.8f);
+        f.boatZ = b.z() + cy * (STERN_Z - 0.8f);
+        f.wakeLX = b.x() + sy * 1.5f + cy * 2.3f;
+        f.wakeLZ = b.z() + cy * 1.5f - sy * 2.3f;
+        f.wakeRX = b.x() + sy * 1.5f - cy * 2.3f;
+        f.wakeRZ = b.z() + cy * 1.5f + sy * 2.3f;
         f.boatSpeed = speed;
 
         float go = Math.max(0f, Math.min(1f, (speed - 1.5f) / 8f));
         float wy = b.heave();
-        bowAcc += dt * 26f * go;
+        bowAcc += dt * 34f * go;
         while (bowAcc >= 1f) {
             bowAcc -= 1f;
             float side = rnd() < 0.5f ? -1f : 1f;
-            float px = b.x() + sy * BOW_Z, pz = b.z() + cy * BOW_Z;
+            float px = b.x() + sy * (BOW_Z + 0.9f) + cy * side * 0.5f, pz = b.z() + cy * (BOW_Z + 0.9f) - sy * side * 0.5f;
             // flies up and out to the side of the bow, a little backwards
             float ox = cy * side * (1.2f + 1.6f * rnd()), oz = -sy * side * (1.2f + 1.6f * rnd());
             spawn(px, wy + 0.1f, pz, ox - sy * 0.8f * speed * 0.1f, 1.6f + 1.8f * rnd() * go, oz - cy * 0.8f * speed * 0.1f,
-                    0.55f + 0.3f * rnd(), 0.22f, 0.5f, 0.75f, true);
+                    0.6f + 0.3f * rnd(), 0.3f, 0.5f, 0.95f, true);
         }
         sternAcc += dt * 9f * go;
         while (sternAcc >= 1f) {
             sternAcc -= 1f;
             float jitter = (rnd() - 0.5f) * 1.2f;
-            float px = b.x() + sy * STERN_Z + cy * jitter, pz = b.z() + cy * STERN_Z - sy * jitter;
-            spawn(px, wy * 0.3f + 0.05f, pz, -sy * 0.5f, 0f, -cy * 0.5f, 1.3f, 0.7f, 1.9f, 0.45f, false);
+            float px = b.x() + sy * (STERN_Z - 0.6f) + cy * jitter, pz = b.z() + cy * (STERN_Z - 0.6f) - sy * jitter;
+            spawn(px, wy * 0.3f + 0.05f, pz, -sy * 0.5f, 0f, -cy * 0.5f, 1.3f, 0.9f, 2.0f, 0.85f, false);
         }
         shoreAcc += dt * 10f * nearShore;
         while (shoreAcc >= 1f) {

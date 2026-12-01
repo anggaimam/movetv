@@ -57,7 +57,7 @@ public final class SailScene implements Scene {
     private BoatModel boat;
     private boolean attached, started, low, anchored, leaned, shoreDone;
     private float clock, lamp, nearShore, lastBump = -9f, introT;
-    private float steerShown, fps;
+    private float steerShown, fps, keyHold;
     private String shoreResult = "shore test: waiting";
     private final BoatCamera.Floor floor = new BoatCamera.Floor() {
         @Override
@@ -168,8 +168,15 @@ public final class SailScene implements Scene {
         boolean test = "test".equals(f.pose.source);
         lean.update(test ? null : f.pose.players[0], f.pose.timeMs, dt);
         float s = lean.steer();
-        if (f.input.held(KeyEvent.KEYCODE_DPAD_LEFT)) s = -1f;
-        if (f.input.held(KeyEvent.KEYCODE_DPAD_RIGHT)) s = 1f;
+        // the remote's Left key arrives as one tap (long press is the fps view), so a tap steers for half a second
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_LEFT) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_REWIND)) keyHold = -0.5f;
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_RIGHT) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) keyHold = 0.5f;
+        if (f.input.held(KeyEvent.KEYCODE_DPAD_RIGHT)) keyHold = 0.5f;
+        if (keyHold != 0f) {
+            s = keyHold < 0f ? -1f : 1f;
+            keyHold -= Math.signum(keyHold) * dt;
+            if (Math.abs(keyHold) < dt) keyHold = 0f;
+        }
         steerShown = s;
         if (Math.abs(s) > 0.5f) leaned = true;
 
