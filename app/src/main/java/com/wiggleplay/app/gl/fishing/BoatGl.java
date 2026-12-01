@@ -52,28 +52,20 @@ final class BoatGl {
             "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
             + "varying vec3 vQ;\nvarying float vA;\n"
             + "float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n"
-            + "vec2 h2(vec2 p) { return vec2(h(p), h(p + 17.3)); }\n"
             + "float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);\n"
             + "  return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }\n"
-            // cellular foam: F2 - F1 is small along the edges of the cells, which are drawn as white lines round dark holes
-            + "float cells(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); float d1 = 9.0; float d2 = 9.0;\n"
-            + "  for (int y = -1; y <= 1; y++) { for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y));\n"
-            + "    vec2 r = g + h2(i + g) - f; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; } } }\n"
-            + "  return sqrt(d2) - sqrt(d1); }\n"
             + "void main() {\n"
-            + "  float wm = vQ.z;\n"                       // half width in metres
-            + "  vec2 p = vec2(vQ.x * wm, vQ.y) * 0.75;\n"  // about 1.3 m cells, round
-            + "  float edge = abs(vQ.x) + (vn(p * 1.3) - 0.5) * 0.45;\n"
-            + "  float core = 1.0 - smoothstep(0.55, 1.0, edge);\n"
-            + "  float young = smoothstep(0.55, 0.95, vA);\n"                        // fresh foam is solid near the boat
-            + "  float lw = mix(0.30, 0.07, 1.0 - vA);\n"                            // cell walls thin out as it ages
-            + "  float c = cells(p + vn(p * 2.1) * 0.5);\n"
-            + "  float walls = 1.0 - smoothstep(lw * 0.5, lw, c);\n"
-            + "  float fine = smoothstep(0.62, 0.8, vn(p * 5.0 + 7.0));\n"            // bubbles and flecks
-            + "  float foam = max(max(young * 0.9, walls), fine * 0.8 * vA);\n"
-            + "  float a = max(foam, 0.2) * core * clamp(vA * 1.7, 0.0, 1.0);\n"
-            + "  a = max(a * 0.95, 0.0);\n"
-            + "  vec3 col = mix(vec3(0.50, 0.74, 0.90), vec3(1.0), clamp(foam + 0.15, 0.0, 1.0));\n"
+            + "  float u = abs(vQ.x);\n"
+            + "  vec2 p = vec2(vQ.x * 2.2 + vQ.z, vQ.y * 1.7);\n"
+            + "  float n = vn(p) * 0.6 + vn(p * 2.7 + 5.0) * 0.4;\n"
+            + "  float core = 1.0 - smoothstep(0.35, 1.0, u);\n"
+            + "  float thr = mix(0.30, 0.62, 1.0 - vA);\n"
+            + "  float body = smoothstep(thr, thr + 0.12, n * 0.75 + core * 0.55);\n"
+            + "  float bub = smoothstep(0.70, 0.84, vn(p * 4.5 + 13.0));\n"
+            + "  float a = max(body, 0.4 * core) * core * clamp(vA * 1.6, 0.0, 1.0);\n"
+            + "  a = max(a, bub * core * vA * 0.9);\n"
+            + "  vec3 col = mix(vec3(0.62, 0.82, 0.95), vec3(1.0), clamp(n * 1.3 + 0.1, 0.0, 1.0));\n"
+            + "  col = mix(col * mix(0.82, 1.0, core), vec3(1.0), bub);\n"
             + "  gl_FragColor = vec4(col, a);\n}\n";
 
     private final BoatAssets assets;
@@ -86,6 +78,7 @@ final class BoatGl {
     private final FloatBuffer pbuf = ByteBuffer.allocateDirect(Math.max(FishFrame.PARTICLES, FishFrame.RIBBONS * FishFrame.RIB_PTS * 2) * 6 * 7 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     private final float[] pdata = new float[Math.max(FishFrame.PARTICLES, FishFrame.RIBBONS * FishFrame.RIB_PTS * 2) * 6 * 7];
     private int tris;
+    private final float[] nxs = new float[FishFrame.RIB_PTS], nzs = new float[FishFrame.RIB_PTS];
 
     BoatGl(BoatAssets assets) {
         this.assets = assets;
@@ -237,24 +230,34 @@ final class BoatGl {
         int o = 0, segs = 0;
         for (int r = 0; r < FishFrame.RIBBONS; r++) {
             int n = f.ribN[r];
-            for (int i = 0; i + 1 < n; i++) {
-                int a = (r * FishFrame.RIB_PTS + i) * FishFrame.RIB_F, b = a + FishFrame.RIB_F;
-                // across direction: perpendicular to the ribbon, in the water plane
-                float dx = f.rib[b] - f.rib[a], dz = f.rib[b + 2] - f.rib[a + 2];
+            if (n < 2) continue;
+            int base = r * FishFrame.RIB_PTS;
+            // one across-direction per point (from the neighbours, so that neighbouring quads share their corners and no wedge opens in a turn)
+            float lastX = 0f, lastZ = 1f;
+            for (int i = 0; i < n; i++) {
+                int p0 = (base + Math.max(0, i - 1)) * FishFrame.RIB_F, p1 = (base + Math.min(n - 1, i + 1)) * FishFrame.RIB_F;
+                float dx = f.rib[p1] - f.rib[p0], dz = f.rib[p1 + 2] - f.rib[p0 + 2];
                 float l = (float) Math.sqrt(dx * dx + dz * dz);
-                if (l < 1e-4f) continue;
-                float nx = -dz / l, nz = dx / l;
+                if (l > 1e-4f) {
+                    lastX = dx / l;
+                    lastZ = dz / l;
+                }
+                nxs[i] = -lastZ;
+                nzs[i] = lastX;
+            }
+            for (int i = 0; i + 1 < n; i++) {
+                int a = (base + i) * FishFrame.RIB_F, b = a + FishFrame.RIB_F;
                 for (int e = 0; e < 6; e++) {
                     boolean newer = e == 0 || e == 3 || e == 5;     // vertices of the two triangles: (a-),(b-),(b+),(a-),(b+),(a+)
                     float side = (e == 0 || e == 1 || e == 3) ? -1f : 1f;
-                    int pt = newer ? a : b;
+                    int pt = newer ? a : b, k = newer ? i : i + 1;
                     float w = f.rib[pt + 3];
-                    pdata[o++] = f.rib[pt] + nx * w * side;
+                    pdata[o++] = f.rib[pt] + nxs[k] * w * side;
                     pdata[o++] = f.rib[pt + 1];
-                    pdata[o++] = f.rib[pt + 2] + nz * w * side;
+                    pdata[o++] = f.rib[pt + 2] + nzs[k] * w * side;
                     pdata[o++] = side;
-                    pdata[o++] = f.rib[pt + 5] + r * 37f;
-                    pdata[o++] = f.rib[pt + 3];
+                    pdata[o++] = f.rib[pt + 5];
+                    pdata[o++] = r * 3.7f;
                     pdata[o++] = f.rib[pt + 4];
                 }
                 segs++;
