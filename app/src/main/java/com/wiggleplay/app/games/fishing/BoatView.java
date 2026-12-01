@@ -15,8 +15,8 @@ public final class BoatView {
     public static final float BOW_Z = 4.25f, STERN_Z = -4.25f;
 
     private static final int N = FishFrame.PARTICLES, P = FishFrame.RIB_PTS;
-    private static final float STEP_S = 0.1f;
-    private static final float[] LIFE = {3.2f, 3.2f, 3.8f};
+    private static final float STEP_S = 0.12f;
+    private static final float[] LIFE = {3.6f, 3.6f, 3.6f};
 
     private final float[] x = new float[N], y = new float[N], z = new float[N], vx = new float[N], vy = new float[N], vz = new float[N];
     private final float[] age = new float[N], life = new float[N], size0 = new float[N], size1 = new float[N], alpha = new float[N];
@@ -109,8 +109,8 @@ public final class BoatView {
         stepClock += dt;
         float lx = cy, lz = -sy;   // the ship's left in the world
         // the three ribbons start inside the hull (arms at the mid-ship sides, the churn near the stern) so they come out of the boat
-        float[] ax = {b.x() + sy * 1.2f + lx * 1.0f, b.x() + sy * 1.2f - lx * 1.0f, b.x() + sy * -3.2f};
-        float[] az = {b.z() + cy * 1.2f + lz * 1.0f, b.z() + cy * 1.2f - lz * 1.0f, b.z() + cy * -3.2f};
+        float[] ax = {b.x() + sy * 2.8f + lx * 1.7f, b.x() + sy * 2.8f - lx * 1.7f, b.x() + sy * -3.2f};
+        float[] az = {b.z() + cy * 2.8f + lz * 1.7f, b.z() + cy * 2.8f - lz * 1.7f, b.z() + cy * -3.2f};
         if (stepClock >= STEP_S) {
             stepClock -= STEP_S;
             push(0, ax[0], wy, az[0], lx, lz, go);
@@ -131,8 +131,8 @@ public final class BoatView {
                     float ddx = px - f.rib[(r * P + out - 1) * FishFrame.RIB_F], ddz = pz - f.rib[(r * P + out - 1) * FishFrame.RIB_F + 2];
                     along += (float) Math.sqrt(ddx * ddx + ddz * ddz);
                 }
-                float drift = r < 2 ? a0 * 0.5f : 0f;
-                float width = r < 2 ? 0.4f + a0 * 0.5f : 1.1f + a0 * 0.5f;
+                float drift = r < 2 ? 0.6f * a0 + 0.9f * a0 * a0 : 0f;   // hugs the hull first, then fans out (about 20 degrees) like a real bow wave
+                float width = r < 2 ? 0.8f + a0 * 0.45f : 1.3f + a0 * 0.25f;
                 float fade = (1f - u) * (1f - u);
                 int o = (r * P + out) * FishFrame.RIB_F;
                 f.rib[o] = px + ux * drift;
