@@ -39,8 +39,10 @@ public final class TerrainPalette {
                 ((light >> 16) & 255) / 255f, ((light >> 8) & 255) / 255f, (light & 255) / 255f};
     }
 
-    private static float edge(WorldData wd, float x, float z, int bit) {
-        return smooth(wd.maskCover(x, z, bit), 0.4f, 0.6f);
+    private final float[] cov = new float[7];
+
+    private float edge(int bitIndex) {
+        return smooth(cov[bitIndex], 0.35f, 0.65f);
     }
 
     private static float smooth(float v, float e0, float e1) {
@@ -139,12 +141,13 @@ public final class TerrainPalette {
             mix(a, ROCK, smooth(slope, 0.75f, 1.15f) * (1f - smooth(h, SNOW_H + 40f, SNOW_H + 80f) * 0.0f));
             // the mask is 2 m cells; its bilinear cover with a soft threshold gives smooth edges instead of stair steps
             float shoreSand = shore < 3f ? 0.65f * (1f - smooth(shore, 0.5f, 3f)) : 0f;
-            mix(a, SAND, Math.max(edge(wd, x, z, WorldData.M_SAND), shoreSand));
-            mix(a, SOIL, 0.9f * edge(wd, x, z, WorldData.M_TRAIL));
-            mix(a, ROAD, edge(wd, x, z, WorldData.M_ROAD));
-            mix(a, BUILD, edge(wd, x, z, WorldData.M_BUILDING));
-            mix(a, WOOD, edge(wd, x, z, WorldData.M_PIER));
-            mix(a, FALL, edge(wd, x, z, WorldData.M_FALL));
+            wd.maskCovers(x, z, cov);
+            mix(a, SAND, Math.max(edge(4), shoreSand));
+            mix(a, SOIL, 0.9f * edge(3));
+            mix(a, ROAD, edge(2));
+            mix(a, BUILD, edge(1));
+            mix(a, WOOD, edge(5));
+            mix(a, FALL, edge(6));
         }
         for (int i = 0; i < 3; i++) out[i] = a[i] + (a[i + 3] - a[i]) * t;
         return bake;

@@ -242,6 +242,26 @@ public final class WorldData {
         return (a + (b - a) * fu) * (1f - fv) + (c + (d - c) * fu) * fv;
     }
 
+    /**
+     * Like {@link #maskCover} for all seven bits in one pass over the four cells.
+     * @param out receives the cover of bit k (value 1 << k) at index k, length at least 7
+     */
+    public void maskCovers(float x, float z, float[] out) {
+        float u = gm.u(x), v = gm.v(z);
+        int i0 = (int) Math.floor(u), j0 = (int) Math.floor(v);
+        float fu = u - i0, fv = v - j0;
+        float w00 = (1f - fu) * (1f - fv), w10 = fu * (1f - fv), w01 = (1f - fu) * fv, w11 = fu * fv;
+        int m00 = cellAt(i0, j0), m10 = cellAt(i0 + 1, j0), m01 = cellAt(i0, j0 + 1), m11 = cellAt(i0 + 1, j0 + 1);
+        for (int k = 0; k < 7; k++) {
+            out[k] = (((m00 >> k) & 1) * w00) + (((m10 >> k) & 1) * w10) + (((m01 >> k) & 1) * w01) + (((m11 >> k) & 1) * w11);
+        }
+    }
+
+    private int cellAt(int i, int j) {
+        if (i < 0 || j < 0 || i >= gm.w || j >= gm.h) return 0;
+        return mq[j * gm.w + i] & 0xFF;
+    }
+
     private float bitAt(int i, int j, int bit) {
         if (i < 0 || j < 0 || i >= gm.w || j >= gm.h) return 0f;
         return (mq[j * gm.w + i] & bit) != 0 ? 1f : 0f;
