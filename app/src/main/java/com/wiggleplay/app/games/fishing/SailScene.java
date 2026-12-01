@@ -157,7 +157,7 @@ public final class SailScene implements Scene {
         if (planner == null) {
             LakeMap map = new LakeMap(world);
             planner = new SpotPlanner(map, new SpotCatalog(world.spotsJson, world), world.startX, world.startZ);
-            chart = new ChartOverlay(map);
+            chart = new ChartOverlay(world);
             piers = Pier.parse(world.piersJson);
         }
         roundNo++;
@@ -466,9 +466,10 @@ public final class SailScene implements Scene {
                 .append("   depth ").append(Math.round(d * 10f) / 10f).append(" m   steer ").append(Math.round(steerShown * 100f) / 100f)
                 .append("   cam ").append(Math.round(BoatCamera.DIST)).append("/").append(Math.round(BoatCamera.HEIGHT)).append(" m   fps ").append(Math.round(fps)).append(low ? "  LOW" : "  HIGH").append(anchored ? "  ANCHORED" : "");
         fill.setColor(0x99000000);
-        c.drawRect(20f, Stage.H - 110f, 1460f, Stage.H - 20f, fill);
+        c.drawRect(20f, Stage.H - 150f, 1460f, Stage.H - 20f, fill);
         text.setColor(0xFFFFFFFF);
         c.drawText(sb.toString(), 36f, Stage.H - 70f, text);
         c.drawText(shoreResult, 36f, Stage.H - 36f, text);
+        c.drawText("dress " + gl.stats().dressTris + " tris  " + gl.stats().dressCalls + " calls  " + Math.round(gl.stats().dressMs * 10f) / 10f + " ms", 36f, Stage.H - 110f, text);
     }
 }

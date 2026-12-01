@@ -46,11 +46,60 @@ public final class WorldData {
 
     /** Start of the boat (metres) and its yaw in degrees (0 = heading +z, 90 = heading +x). */
     public float startX, startZ, startYawDeg;
+    /** Moves the hotel to the highest ground of its headland: the exported height smooths the real crest away from the given point. */
+    private void snapHotelToSummit() {
+        int n = SUMMIT_R / 8 * 2 + 1;
+        float[] score = new float[n * n];
+        float best = -1e9f;
+        for (int a = 0; a < n; a++) {
+            for (int c = 0; c < n; c++) {
+                float x = hotelX + (a - n / 2) * 8f, z = hotelZ + (c - n / 2) * 8f;
+                float sd = shoreDist(x, z), h = rawHeightAt(x, z);
+                float sc = -1e9f;
+                if (h > 1f && sd >= SUMMIT_MIN_SHORE && sd <= SUMMIT_MAX_SHORE && Math.hypot(x - hotelX, z - hotelZ) <= SUMMIT_R) {
+                    float mean = 0f;
+                    for (int k = 0; k < 8; k++) {
+                        double an = k * Math.PI / 4.0;
+                        mean += rawHeightAt(x + (float) Math.cos(an) * 20f, z + (float) Math.sin(an) * 20f);
+                    }
+                    sc = (h + mean / 8f) * 0.5f;   // a crest, not a lone spike
+                }
+                score[a * n + c] = sc;
+                best = Math.max(best, sc);
+            }
+        }
+        // the crest is a wide plateau in the export: take the spot on it closest to the position in meta.json
+        float bx = hotelX, bz = hotelZ, bd = 1e9f;
+        for (int a = 0; a < n; a++) {
+            for (int c = 0; c < n; c++) {
+                if (score[a * n + c] < best - SUMMIT_TOL) continue;
+                float d = (a - n / 2) * (a - n / 2) + (c - n / 2) * (c - n / 2);
+                if (d < bd) {
+                    bd = d;
+                    bx = hotelX + (a - n / 2) * 8f;
+                    bz = hotelZ + (c - n / 2) * 8f;
+                }
+            }
+        }
+        hotelX = bx;
+        hotelZ = bz;
+        float top = -1e9f;
+        for (int k = 0; k < 16; k++) {
+            double a = k * Math.PI / 8.0;
+            top = Math.max(top, rawHeightAt(bx + (float) Math.cos(a) * PATCH_FLAT * 0.8f, bz + (float) Math.sin(a) * PATCH_FLAT * 0.8f));
+        }
+        hotelGroundY = Math.max(top, rawHeightAt(bx, bz));
+    }
+
     /**
-     * The hotel stands on a knoll: the ground is levelled {@link #PATCH_RAISE} m above the exported height (the export smooths the bluff
-     * away) inside {@link #PATCH_FLAT} metres and blended out to the terrain at {@link #PATCH_OUTER}.
+     * The hotel stands on the top of its headland: the ground is levelled to the top of the crest (the hotel is moved there, see
+     * {@link #SUMMIT_R}) inside {@link #PATCH_FLAT} metres and blended out to the terrain at {@link #PATCH_OUTER}.
      */
-    public static final float PATCH_FLAT = 24f, PATCH_OUTER = 75f, PATCH_RAISE = 8f;
+    public static final float PATCH_FLAT = 24f, PATCH_OUTER = 75f;
+    /** The hotel looks for the highest ground within this distance (metres) of the position in meta.json. */
+    public static final int SUMMIT_R = 160;
+    /** ... and only on ground this far from the water (metres): the front of the headland. */
+    public static final float SUMMIT_MIN_SHORE = 25f, SUMMIT_MAX_SHORE = 120f, SUMMIT_TOL = 3.5f;
     private boolean patchOn;
     /** The hotel marker. */
     public float hotelX, hotelZ, hotelGroundY;
@@ -74,7 +123,9 @@ public final class WorldData {
         InputStream[] in = new InputStream[NAMES.length];
         try {
             for (int i = 0; i < NAMES.length; i++) in[i] = am.open("fishing/world/" + NAMES[i]);
-            return new WorldData(in[1], in[2], in[3], in[4], in[5], in[0], in[6], in[7], in[8], in[9]);
+            WorldData wd = new WorldData(in[1], in[2], in[3], in[4], in[5], in[0], in[6], in[7], in[8], in[9]);
+            wd.snapHotelToSummit(150f);
+            return wd;
         } finally {
             for (InputStream s : in) if (s != null) try { s.close(); } catch (IOException ignored) { }
         }
@@ -127,6 +178,8 @@ public final class WorldData {
         hotelX = (float) MiniJson.num(ho, "x", 0);
         hotelZ = (float) MiniJson.num(ho, "z", 0);
         hotelGroundY = (float) MiniJson.num(ho, "groundY", 0);
+        patchOn = false;
+        if (hotelGroundY > 1f) snapHotelToSummit();
         patchOn = hotelGroundY > 1f;
         buildingsJson = text(buildings);
         piersJson = text(piers);
@@ -198,9 +251,47 @@ public final class WorldData {
      * @param z south, metres
      * @return metres; the far ring outside the play grid; 0 outside both
      */
-    /** @return the height of the hotel's levelled pad (the top of the knoll), or 0 when there is no hotel */
+    /**
+     * Moves the hotel up the exported ground to the top of its headland (hill climb, at most {@code maxMove} metres). The export is smooth
+     * (30 m cells), so the real position of the hotel lies on the shoulder; the game wants it on the summit. Call once after loading.
+     * @param maxMove furthest the hotel may move, metres
+     */
+    public void snapHotelToSummit(float maxMove) {
+        if (!patchOn) return;
+        patchOn = false;   // climb the exported ground, not the levelled pad
+        float x0 = hotelX, z0 = hotelZ, x = x0, z = z0;
+        for (int it = 0; it < 600; it++) {
+            float best = heightAt(x, z), nx = x, nz = z;
+            for (int k = 0; k < 16; k++) {
+                double a = k * Math.PI / 8.0;
+                float tx = x + 6f * (float) Math.cos(a), tz = z + 6f * (float) Math.sin(a);
+                if ((tx - x0) * (tx - x0) + (tz - z0) * (tz - z0) > maxMove * maxMove || isWater(tx, tz)) continue;
+                float h = heightAt(tx, tz);
+                if (h > best + 0.01f) {
+                    best = h;
+                    nx = tx;
+                    nz = tz;
+                }
+            }
+            if (nx == x && nz == z) break;
+            x = nx;
+            z = nz;
+        }
+        hotelX = x;
+        hotelZ = z;
+        hotelGroundY = heightAt(x, z);
+        patchOn = hotelGroundY > 1f;
+    }
+
+    /** @return the height of the hotel's levelled pad (the top of the headland), or 0 when there is no hotel */
     public float hotelPadY() {
-        return patchOn ? hotelGroundY + PATCH_RAISE : 0f;
+        return patchOn ? hotelGroundY : 0f;
+    }
+
+    public float rawHeightAt(float x, float z) {
+        if (gh.inside(x, z)) return bilinearH(gh, hq, hMin, hMax, x, z);
+        if (gf.inside(x, z)) return bilinearH(gf, fq, fMin, fMax, x, z);
+        return 0f;
     }
 
     public float heightAt(float x, float z) {
@@ -213,7 +304,7 @@ public final class WorldData {
             float d2 = dx * dx + dz * dz;
             if (d2 < PATCH_OUTER * PATCH_OUTER) {
                 float d = (float) Math.sqrt(d2);
-                float pad = hotelGroundY + PATCH_RAISE;
+                float pad = hotelGroundY;
                 if (d <= PATCH_FLAT) return pad;
                 float t = (d - PATCH_FLAT) / (PATCH_OUTER - PATCH_FLAT);
                 t = t * t * (3f - 2f * t);

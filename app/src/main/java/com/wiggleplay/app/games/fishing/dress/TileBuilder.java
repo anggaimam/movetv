@@ -64,6 +64,12 @@ public final class TileBuilder {
         return Hash.h((int) (trees[o] * 4f), (int) (trees[o + 2] * 4f), 9) < 0.25f;
     }
 
+    /** Level 3 keeps about one tree in twelve (a subset of the level 2 trees, so the forest does not shuffle between the levels). */
+    private static boolean thin3(float[] trees, int i) {
+        int o = i * TreeRules.F;
+        return Hash.h((int) (trees[o] * 4f), (int) (trees[o + 2] * 4f), 9) < 0.085f;
+    }
+
     private void scanProps(Tile t, float ox, float oz) {
         float[] tmp = new float[64 * 6];
         int n = 0;
@@ -110,22 +116,31 @@ public final class TileBuilder {
     /**
      * Builds the mesh of a tile at one level of detail.
      * @param t the scan
-     * @param lod 0 full, 1 cheap, 2 thinned stands
+     * @param lod 0 full, 1 cheap, 2 thinned stands (one in four), 3 far stands (one in twelve, bigger)
      * @param props true to add the shore props (levels 0 and 1 near the camera)
      * @param low true for Low quality (no changes yet except cheaper aspen)
      * @param out receives the triangles (cleared first)
      */
     public void build(Tile t, int lod, boolean props, boolean low, MeshBuilder out) {
         out.clear();
+        add(t, lod, props, low, out);
+    }
+
+    /** Like {@link #build} but appends to {@code out} (several tiles into one mesh). */
+    public void add(Tile t, int lod, boolean props, boolean low, MeshBuilder out) {
         for (int i = 0; i < t.treeCount; i++) {
             int o = i * TreeRules.F;
             float scale = t.trees[o + 3];
             if (lod == 2) {
                 if (!thin(t.trees, i)) continue;
                 scale *= 1.6f;
+            } else if (lod == 3) {
+                if (!thin3(t.trees, i)) continue;
+                scale *= 2.6f;
             }
             boolean aspen = t.trees[o + 4] > 0.5f;
-            MeshBuilder m = aspen ? PropMeshes.ASPEN[lod] : PropMeshes.PINE[lod];
+            int mi = Math.min(lod, 2);
+            MeshBuilder m = aspen && lod < 3 ? PropMeshes.ASPEN[mi] : PropMeshes.PINE[mi];
             out.instance(m, t.trees[o], t.trees[o + 1] - 0.15f, t.trees[o + 2], scale, scale, t.trees[o + 5]);
         }
         if (props && t.props != null) {

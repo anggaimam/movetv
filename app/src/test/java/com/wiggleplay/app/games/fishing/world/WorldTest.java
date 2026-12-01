@@ -17,7 +17,7 @@ public class WorldTest {
         assertEquals(0f, w.startX, 1e-4);
         assertEquals(-50f, w.startZ, 1e-4);
         assertEquals(90f, w.startYawDeg, 1e-4);
-        assertEquals(30f, w.hotelGroundY, 1e-4);
+        assertTrue(w.hotelGroundY >= 30f - 1e-3f);
         assertEquals(TestWorld.height(10f, 10f), w.heightAt(10f, 10f), 0.15f);
         assertEquals(-50f, w.shoreDist(50f, 0f), 0.3f);
         assertEquals(15f, w.depthAt(50f, 0f), 0.6f);
@@ -38,7 +38,7 @@ public class WorldTest {
         Random r = new Random(1);
         for (int i = 0; i < 500; i++) {
             float x = -240f + r.nextFloat() * 480f, z = -240f + r.nextFloat() * 480f;
-            if (Math.hypot(x - 150f, z) < 80f) continue;   // the hotel height patch lives here
+            if (Math.hypot(x - w.hotelX, z - w.hotelZ) < 80f) continue;   // the hotel height patch lives here
             assertEquals(plane.at(x, z), w.heightAt(x, z), 0.01f);
         }
         float[] n = new float[3];
@@ -53,13 +53,14 @@ public class WorldTest {
         WorldData w = TestWorld.build(TestWorld.heightFile("FHM1", 128, 4f, -256f, plane));
         for (int i = 0; i < 36; i++) {
             double a = i * Math.PI / 18.0;
-            assertEquals(w.hotelPadY(), w.heightAt(150f + (float) (23.9 * Math.cos(a)), (float) (23.9 * Math.sin(a))), 1e-3f);
-            assertEquals(plane.at(150f + (float) (75.5 * Math.cos(a)), (float) (75.5 * Math.sin(a))),
-                    w.heightAt(150f + (float) (75.5 * Math.cos(a)), (float) (75.5 * Math.sin(a))), 0.01f);
+            if (Math.abs(w.hotelX + 75.5 * Math.cos(a)) > 250 || Math.abs(w.hotelZ + 75.5 * Math.sin(a)) > 250) continue;   // outside the test grid
+            assertEquals(w.hotelPadY(), w.heightAt(w.hotelX + (float) (23.9 * Math.cos(a)), w.hotelZ + (float) (23.9 * Math.sin(a))), 1e-3f);
+            assertEquals(plane.at(w.hotelX + (float) (75.5 * Math.cos(a)), w.hotelZ + (float) (75.5 * Math.sin(a))),
+                    w.heightAt(w.hotelX + (float) (75.5 * Math.cos(a)), w.hotelZ + (float) (75.5 * Math.sin(a))), 0.01f);
         }
-        float prev = w.heightAt(170f, 0f);
-        for (float d = 24f; d <= 75f; d += 0.5f) {                       // no step anywhere in the blend ring
-            float h = w.heightAt(150f + d, 0f);
+        float prev = w.heightAt(w.hotelX - 24f, w.hotelZ);
+        for (float d = -24f; d >= -75f; d -= 0.5f) {                       // no step anywhere in the blend ring
+            float h = w.heightAt(w.hotelX + d, w.hotelZ);
             assertTrue(Math.abs(h - prev) < 1.5f);
             prev = h;
         }

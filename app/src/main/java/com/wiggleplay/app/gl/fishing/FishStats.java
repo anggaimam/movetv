@@ -61,6 +61,9 @@ public final class FishStats {
     public volatile float rawWater;
     /** The last shader failure (type and log), or null. */
     public volatile String error;
+    /** The lake dressing of the last frame: triangles, draw calls, and the CPU milliseconds the GL thread spent submitting it. */
+    public volatile int dressTris, dressCalls;
+    public volatile float dressMs;
     /** Smoothed CPU milliseconds inside the water draw: update+stage, upload+uniforms, ring draws, droplets. */
     public final float[] wsec = new float[7];
 

@@ -18,51 +18,60 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
 /**
- * The lake dressing on the GL thread: trees and shore props in 64 m tiles (built on a worker, three levels of detail, a byte-capped
- * cache), the buildings in 128 m cells, the piers, the hotel, the birds and the waterfalls. Everything is drawn with the terrain
- * program (vertex colours with the light baked in), so there is no extra shader. Call {@link #draw} with that program bound.
+ * The lake dressing on the GL thread: trees and shore props in 64 m tiles at three levels of detail plus far stands in 256 m cells
+ * (built on a worker, kept in a byte-capped cache), the buildings in 128 m cells, the piers, the hotel, the birds, the school shadows and
+ * the waterfalls. It has its own small shader (vertex colours with the light baked, fog, no texture) in two flavours: opaque, and
+ * dithered. The dithered one lets two levels of detail trade places pixel by pixel, lets new meshes fade in and lets the far forest and
+ * the buildings fade out, so nothing pops. All lookups are array indexes, so a frame allocates nothing.
  */
 final class DressGl {
-    /** Distances of the three tree levels, metres (tile centre). */
-    static final float LOD0 = 70f, LOD1 = 250f, LOD2 = 720f;
-    /** Instance caps per level (trees and props). */
-    private static final int[] CAP_HIGH = {24, 220, 700}, CAP_LOW = {12, 110, 350};
-    private static final long BYTES_HIGH = 28L << 20, BYTES_LOW = 14L << 20;
-    private static final int MAX_PENDING = 5, UPLOADS_PER_FRAME = 2;
-    private static final float TILE_R = 70f, CELL = 128f, STATIC_RANGE = 1700f;
+    /** Trees fade between levels in these distance bands (metres, tile centre): 0 to 1, 1 to 2, and 2 to the far stands (cell centre). */
+    static final float B01_A = 55f, B01_B = 85f, B12_A = 200f, B12_B = 260f, B23_A = 700f, B23_B = 800f;
+    /** The far stands fade out between these distances; buildings between theirs. */
+    static final float FAR_OUT_A = 1500f, FAR_OUT_B = 1700f, BLD_A = 650f, BLD_B = 800f, PIER_RANGE = 1000f;
+    private static final float FADE_IN_S = 0.6f;
+    /** Triangles allowed per frame, nearest first: level 0, levels 0 and 1, level 2 (High / Low). */
+    private static final int[] TRIS_HIGH = {6500, 14000, 5500}, TRIS_LOW = {4000, 8500, 3500};
+    private static final long BYTES_HIGH = 36L << 20, BYTES_LOW = 20L << 20;
+    private static final int MAX_PENDING = 6, REQUESTS_PER_FRAME = 2, UPLOAD_BYTES = 700 * 1024;
+    private static final int GRID = 64, HALF = 32, CELLS = 16, CELL_HALF = 8, REACH_TILES = 15;
     private static final int FALL_SEGS = 24;
+    private static final int KIND_BUILDINGS = 0, KIND_PIER = 1, KIND_HOTEL = 2;
 
     private static final class Batch {
-        int vbo, n, lod, instances, bytes;
+        int vbo, n, bytes, kind;
         float cx, cy, cz, r;
+        float born;
         long used;
+
+        int tris() {
+            return n / 3;
+        }
     }
 
     private static final class Job {
-        final int ti, tj, lod;
-        final boolean statics;
+        final int kind, a, b, lod;   // kind 0 tile (a, b = tile; lod 0..2), 1 far cell, 2 statics
 
-        Job(int ti, int tj, int lod, boolean statics) {
-            this.ti = ti;
-            this.tj = tj;
+        Job(int kind, int a, int b, int lod) {
+            this.kind = kind;
+            this.a = a;
+            this.b = b;
             this.lod = lod;
-            this.statics = statics;
         }
     }
 
     private static final class Result {
-        long key;
+        int kind, a, b, lod, staticKind;
         float[] v;
-        int instances, lod;
-        boolean statics;
     }
 
     private final WorldData world;
@@ -70,16 +79,19 @@ final class DressGl {
     private final List<Pier> piers;
     private final LinkedBlockingQueue<Job> jobs = new LinkedBlockingQueue<>();
     private final ConcurrentLinkedQueue<Result> done = new ConcurrentLinkedQueue<>();
-    private final Map<Long, Batch> tiles = new HashMap<>();
-    private final HashSet<Long> pending = new HashSet<>();
+    private final Batch[][] tiles = new Batch[3][GRID * GRID];
+    private final boolean[][] pend = new boolean[3][GRID * GRID];
+    private final Batch[] cells = new Batch[CELLS * CELLS];
+    private final boolean[] cellPend = new boolean[CELLS * CELLS];
     private final List<Batch> statics = new ArrayList<>();
     private final ViewFrustum frustum = new ViewFrustum();
-    private final int[] used = new int[3];
-    private int[] order = new int[1400];
-    private int[] cand = new int[1400];
-    private float[] dist = new float[1400];
+    private final int[] offI, offJ;
+    private final Batch[] ob = new Batch[2048], db = new Batch[2048];
+    private final float[] dLo = new float[2048], dHi = new float[2048];
+    private int on, dn;
     private final MeshBuilder bm = new MeshBuilder();
-    private FloatBuffer birdBuf, fallBuf;
+    private final FloatBuffer birdBuf, fallBuf;
+    private ByteBuffer staging = ByteBuffer.allocateDirect(1 << 20).order(ByteOrder.nativeOrder());
     private final float[] fallTop, fallBottom, fallX, fallZ;
     private final int falls;
     private Thread worker;
@@ -87,8 +99,11 @@ final class DressGl {
     private volatile boolean low;
     private boolean staticsRequested;
     private long frameNo, bytes;
-    private int tris, drawn;
-    private float rumble;
+    private int pending, tris, drawn;
+    private float rumble, now;
+
+    private int progO, progD;
+    private final int[] uO = new int[6], uD = new int[7];
 
     DressGl(WorldData wd) {
         world = wd;
@@ -125,6 +140,32 @@ final class DressGl {
         }
         fallBuf = ByteBuffer.allocateDirect(Math.max(1, falls) * FALL_SEGS * 6 * 6 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         birdBuf = ByteBuffer.allocateDirect((Birds.MAX_GULLS + Birds.LOONS) * 48 * 3 * 6 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        // tile offsets round the camera tile, nearest first, so the loop in draw() is nearest-first without sorting
+        int m = 0;
+        int[] ti = new int[(2 * REACH_TILES + 1) * (2 * REACH_TILES + 1)], tj = new int[ti.length];
+        for (int a = -REACH_TILES; a <= REACH_TILES; a++) {
+            for (int c = -REACH_TILES; c <= REACH_TILES; c++) {
+                if (a * a + c * c > REACH_TILES * REACH_TILES) continue;
+                ti[m] = a;
+                tj[m] = c;
+                m++;
+            }
+        }
+        Integer[] ord = new Integer[m];
+        for (int i = 0; i < m; i++) ord[i] = i;
+        final int[] fi = ti, fj = tj;
+        Arrays.sort(ord, new Comparator<Integer>() {
+            @Override
+            public int compare(Integer x, Integer y) {
+                return Integer.compare(fi[x] * fi[x] + fj[x] * fj[x], fi[y] * fi[y] + fj[y] * fj[y]);
+            }
+        });
+        offI = new int[m];
+        offJ = new int[m];
+        for (int i = 0; i < m; i++) {
+            offI[i] = ti[ord[i]];
+            offJ[i] = tj[ord[i]];
+        }
     }
 
     void setLow(boolean l) {
@@ -146,24 +187,31 @@ final class DressGl {
 
     /** The context is gone: forget every buffer (their names are invalid) and build the static meshes again. */
     void onContextLost() {
-        tiles.clear();
+        forgetAll();
+        progO = 0;
+        progD = 0;
+    }
+
+    private void forgetAll() {
+        for (Batch[] a : tiles) Arrays.fill(a, null);
+        for (boolean[] a : pend) Arrays.fill(a, false);
+        Arrays.fill(cells, null);
+        Arrays.fill(cellPend, false);
         statics.clear();
-        pending.clear();
+        pending = 0;
         bytes = 0;
         staticsRequested = false;
+        done.clear();
     }
 
     void unload() {
-        for (Batch b : tiles.values()) free(b);
+        for (Batch[] a : tiles) for (Batch b : a) if (b != null) free(b);
+        for (Batch b : cells) if (b != null) free(b);
         for (Batch b : statics) free(b);
-        tiles.clear();
-        statics.clear();
-        pending.clear();
-        bytes = 0;
+        forgetAll();
         stop = true;
-        jobs.offer(new Job(0, 0, 0, false));
+        jobs.offer(new Job(2, 0, 0, 0));
         worker = null;
-        staticsRequested = false;
     }
 
     private static void free(Batch b) {
@@ -197,18 +245,25 @@ final class DressGl {
             }
             if (stop) return;
             try {
-                if (j.statics) {
+                if (j.kind == 2) {
                     buildStatics();
-                } else {
-                    TileBuilder.Tile t = tb.scan(j.ti, j.tj);
-                    tb.build(t, j.lod, j.lod < 2, low, mb);
-                    Result r = new Result();
-                    r.key = key(j.ti, j.tj, j.lod);
-                    r.lod = j.lod;
-                    r.instances = t.instances[j.lod] + (j.lod < 2 ? t.propCount : 0);
-                    r.v = mb.triangles() == 0 ? null : mb.toArray();
-                    done.add(r);
+                    continue;
                 }
+                Result r = new Result();
+                r.kind = j.kind;
+                r.a = j.a;
+                r.b = j.b;
+                r.lod = j.lod;
+                if (j.kind == 1) {
+                    mb.clear();
+                    for (int a = 0; a < 4; a++) {
+                        for (int c = 0; c < 4; c++) tb.add(tb.scan(j.a * 4 + a, j.b * 4 + c), 3, false, low, mb);
+                    }
+                } else {
+                    tb.build(tb.scan(j.a, j.b), j.lod, j.lod < 2, low, mb);
+                }
+                r.v = mb.triangles() == 0 ? null : mb.toArray();
+                done.add(r);
             } catch (RuntimeException e) {
                 android.util.Log.w("FishDress", "job failed: " + e);
             }
@@ -216,51 +271,61 @@ final class DressGl {
     }
 
     private void buildStatics() {
-        Map<Long, MeshBuilder> cells = new HashMap<>();
+        Map<Long, MeshBuilder> cellMeshes = new HashMap<>();
         for (BuildingBuilder.Building b : BuildingBuilder.parse(world.buildingsJson)) {
-            long k = key((int) Math.floor(b.cx / CELL), (int) Math.floor(b.cz / CELL), 0);
-            MeshBuilder m = cells.get(k);
+            long k = ((long) Math.floor(b.cx / 128f)) * 100000L + (long) Math.floor(b.cz / 128f);
+            MeshBuilder m = cellMeshes.get(k);
             if (m == null) {
                 m = new MeshBuilder();
-                cells.put(k, m);
+                cellMeshes.put(k, m);
             }
             BuildingBuilder.build(b, ground, true, m);
         }
-        for (MeshBuilder m : cells.values()) emitStatic(m);
+        for (MeshBuilder m : cellMeshes.values()) emitStatic(m, KIND_BUILDINGS);
         MeshBuilder p = new MeshBuilder();
         for (Pier pier : piers) PierBuilder.build(pier, p);
-        emitStatic(p);
+        emitStatic(p, KIND_PIER);
         if (world.hotelGroundY > 1f) {
             MeshBuilder h = new MeshBuilder();
             HotelMesh.build(world.hotelX, world.hotelZ, world.hotelPadY(), h);
-            emitStatic(h);
+            emitStatic(h, KIND_HOTEL);
         }
     }
 
-    private void emitStatic(MeshBuilder m) {
+    private void emitStatic(MeshBuilder m, int kind) {
         if (m.triangles() == 0) return;
         Result r = new Result();
-        r.statics = true;
+        r.kind = 2;
+        r.staticKind = kind;
         r.v = m.toArray();
         done.add(r);
     }
 
-    private static long key(int ti, int tj, int lod) {
-        return (((long) (ti + 2048)) * 4096L + (tj + 2048)) * 4L + lod;
+    private static int tileIdx(int ti, int tj) {
+        int a = ti + HALF, b = tj + HALF;
+        return a < 0 || b < 0 || a >= GRID || b >= GRID ? -1 : a * GRID + b;
     }
 
-    private void upload(Result r) {
+    private static int cellIdx(int ci, int cj) {
+        int a = ci + CELL_HALF, b = cj + CELL_HALF;
+        return a < 0 || b < 0 || a >= CELLS || b >= CELLS ? -1 : a * CELLS + b;
+    }
+
+    private Batch upload(Result r) {
         Batch b = new Batch();
-        b.lod = r.lod;
-        b.instances = r.instances;
+        b.born = r.kind == 2 ? -100f : now;
+        b.used = frameNo;
+        b.kind = r.staticKind;
         if (r.v != null) {
             b.n = r.v.length / MeshBuilder.STRIDE;
             b.bytes = r.v.length * 4;
+            if (staging.capacity() < b.bytes) staging = ByteBuffer.allocateDirect(b.bytes + (1 << 18)).order(ByteOrder.nativeOrder());
+            staging.clear();
+            FloatBuffer fb = staging.asFloatBuffer();
+            fb.put(r.v).position(0);
             int[] id = new int[1];
             GLES20.glGenBuffers(1, id, 0);
             b.vbo = id[0];
-            FloatBuffer fb = ByteBuffer.allocateDirect(b.bytes).order(ByteOrder.nativeOrder()).asFloatBuffer();
-            fb.put(r.v).position(0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, b.vbo);
             GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, b.bytes, fb, GLES20.GL_STATIC_DRAW);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
@@ -280,152 +345,297 @@ final class DressGl {
             b.r = 0.5f * (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
             bytes += b.bytes;
         }
-        b.used = frameNo;
-        if (r.statics) {
+        return b;
+    }
+
+    private void takeResult(Result r) {
+        Batch b = upload(r);
+        if (r.kind == 2) {
             statics.add(b);
-        } else {
-            Batch old = tiles.put(r.key, b);
-            if (old != null) {
-                bytes -= old.bytes;
-                free(old);
+        } else if (r.kind == 1) {
+            int i = cellIdx(r.a, r.b);
+            if (i >= 0) {
+                if (cells[i] != null) {
+                    bytes -= cells[i].bytes;
+                    free(cells[i]);
+                }
+                cells[i] = b;
+                cellPend[i] = false;
             }
-            pending.remove(r.key);
+            pending--;
+        } else {
+            int i = tileIdx(r.a, r.b);
+            if (i >= 0) {
+                if (tiles[r.lod][i] != null) {
+                    bytes -= tiles[r.lod][i].bytes;
+                    free(tiles[r.lod][i]);
+                }
+                tiles[r.lod][i] = b;
+                pend[r.lod][i] = false;
+            }
+            pending--;
         }
     }
 
+    /** Frees the tiles nobody has asked for lately when the cache is over its byte cap. */
     private void evict() {
         long cap = low ? BYTES_LOW : BYTES_HIGH;
         int guard = 0;
         while (bytes > cap && guard++ < 6) {
-            Long worst = null;
-            long oldest = frameNo - 2;
-            for (Map.Entry<Long, Batch> e : tiles.entrySet()) {
-                if (e.getValue().used < oldest) {
-                    oldest = e.getValue().used;
-                    worst = e.getKey();
+            int bl = -1, bi = -1;
+            long oldest = frameNo - 60;
+            for (int l = 0; l < 3; l++) {
+                for (int i = 0; i < GRID * GRID; i++) {
+                    Batch b = tiles[l][i];
+                    if (b != null && b.used < oldest) {
+                        oldest = b.used;
+                        bl = l;
+                        bi = i;
+                    }
                 }
             }
-            if (worst == null) return;
-            Batch b = tiles.remove(worst);
-            bytes -= b.bytes;
-            free(b);
+            if (bl < 0) return;
+            bytes -= tiles[bl][bi].bytes;
+            free(tiles[bl][bi]);
+            tiles[bl][bi] = null;
         }
     }
 
-    private void setPointers(int offset) {
-        GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 24, offset);
-        GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 24, offset + 12);
+    private boolean request(int kind, int a, int b, int lod) {
+        if (pending >= MAX_PENDING) return false;
+        pending++;
+        jobs.offer(new Job(kind, a, b, lod));
+        return true;
+    }
+
+    private static float sm(float a, float b, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static final String VS =
+            "uniform mat4 uVp;\n"
+            + "uniform vec3 uEye;\n"
+            + "uniform float uFogNear;\n"
+            + "uniform float uFogFar;\n"
+            + "attribute vec3 aPos;\n"
+            + "attribute vec3 aCol;\n"
+            + "varying vec3 vCol;\n"
+            + "varying float vFog;\n"
+            + "void main() {\n"
+            + "  vCol = aCol;\n"
+            + "  float d = length(aPos - uEye);\n"
+            + "  float f = clamp((d - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);\n"
+            + "  vFog = f * f;\n"
+            + "  gl_Position = uVp * vec4(aPos, 1.0);\n"
+            + "}\n";
+
+    private static final String FS =
+            "precision mediump float;\n"
+            + "uniform vec3 uFogColor;\n"
+            + "uniform vec3 uTint;\n"
+            + "#ifdef DITHER\n"
+            + "uniform vec2 uBand;\n"
+            + "#endif\n"
+            + "varying vec3 vCol;\n"
+            + "varying float vFog;\n"
+            + "void main() {\n"
+            + "#ifdef DITHER\n"
+            + "  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));\n"
+            + "  if (n < uBand.x || n >= uBand.y) discard;\n"
+            + "#endif\n"
+            + "  gl_FragColor = vec4(mix(vCol * uTint, uFogColor, vFog), 1.0);\n"
+            + "}\n";
+
+    private boolean init() {
+        progO = GlUtil.program(VS, FS, "aPos", "aCol");
+        progD = GlUtil.program(VS, "#define DITHER\n" + FS, "aPos", "aCol");
+        if (progO == 0 || progD == 0) return false;
+        String[] names = {"uVp", "uEye", "uFogNear", "uFogFar", "uFogColor", "uTint"};
+        for (int i = 0; i < names.length; i++) {
+            uO[i] = GlUtil.loc(progO, names[i]);
+            uD[i] = GlUtil.loc(progD, names[i]);
+        }
+        uD[6] = GlUtil.loc(progD, "uBand");
+        return true;
+    }
+
+    private void setUniforms(int[] u, float[] vp, float ex, float ey, float ez, SkyLook look, float[] tint) {
+        GLES20.glUniformMatrix4fv(u[0], 1, false, vp, 0);
+        GLES20.glUniform3f(u[1], ex, ey, ez);
+        GLES20.glUniform1f(u[2], look.fogNear);
+        GLES20.glUniform1f(u[3], look.fogFar);
+        GLES20.glUniform3fv(u[4], 1, look.horizon, 0);
+        GLES20.glUniform3f(u[5], tint[0], tint[1], tint[2]);
     }
 
     private void drawBatch(Batch b) {
         if (b.vbo == 0 || b.n == 0) return;
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, b.vbo);
-        setPointers(0);
+        GLES20.glVertexAttribPointer(0, 3, GLES20.GL_FLOAT, false, 24, 0);
+        GLES20.glVertexAttribPointer(1, 3, GLES20.GL_FLOAT, false, 24, 12);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, b.n);
         tris += b.n / 3;
     }
 
+    /** Queues a batch for drawing in the interval [lo, hi) of the dither (the opaque list when it covers everything). */
+    private void queue(Batch b, float lo, float hi) {
+        if (b == null || b.n == 0 || hi - lo < 0.003f) return;
+        if (lo <= 0.001f && hi >= 0.995f) {
+            if (on < ob.length) ob[on++] = b;
+        } else if (dn < db.length) {
+            db[dn] = b;
+            dLo[dn] = lo;
+            dHi[dn] = hi;
+            dn++;
+        }
+    }
+
+    private float fade(Batch b) {
+        return Math.max(0f, Math.min(1f, (now - b.born) / FADE_IN_S));
+    }
+
     /**
-     * Draws the dressing. The terrain program must be bound with its uniforms set.
-     * @param f the frame (birds, time)
+     * Draws the dressing with its own shader.
+     * @param f the frame (birds, shadows, time, tint)
      * @param vp view-projection
      * @param ex eye x
      * @param ey eye y
      * @param ez eye z
+     * @param look fog and sky colours
      * @return the number of draw calls
      */
-    int draw(FishFrame f, float[] vp, float ex, float ey, float ez) {
+    int draw(FishFrame f, float[] vp, float ex, float ey, float ez, SkyLook look) {
+        if (progO == 0 && !init()) return 0;
         frameNo++;
+        now = f.time;
         tris = 0;
         drawn = 0;
+        on = 0;
+        dn = 0;
         int calls = 0;
         startWorker();
         if (!staticsRequested) {
             staticsRequested = true;
-            jobs.offer(new Job(0, 0, 0, true));
+            jobs.offer(new Job(2, 0, 0, 0));
         }
-        int up = 0;
+        int upBytes = 0;
         Result r;
-        while (up < UPLOADS_PER_FRAME && (r = done.poll()) != null) {
-            upload(r);
-            up++;
+        while (upBytes < UPLOAD_BYTES && (r = done.poll()) != null) {
+            takeResult(r);
+            upBytes += r.v == null ? 0 : r.v.length * 4;
         }
         frustum.set(vp);
-        GLES20.glEnableVertexAttribArray(0);
-        GLES20.glEnableVertexAttribArray(1);
+
+        // look a little ahead of the camera, so the tiles it is going to need are built first
+        float fx = f.targetX - ex, fz = f.targetZ - ez, fl = (float) Math.sqrt(fx * fx + fz * fz);
+        float px = fl > 1e-3f ? ex + fx / fl * 90f : ex, pz = fl > 1e-3f ? ez + fz / fl * 90f : ez;
+        int ci = (int) Math.floor(px / TileBuilder.SIZE), cj = (int) Math.floor(pz / TileBuilder.SIZE);
+        int[] budget = low ? TRIS_LOW : TRIS_HIGH;
+        int used0 = 0, used01 = 0, used2 = 0, requests = 0;
+
+        for (int q = 0; q < offI.length; q++) {
+            int ti = ci + offI[q], tj = cj + offJ[q];
+            int idx = tileIdx(ti, tj);
+            if (idx < 0) continue;
+            float tcx = (ti + 0.5f) * TileBuilder.SIZE, tcz = (tj + 0.5f) * TileBuilder.SIZE;
+            if (tcx * tcx + tcz * tcz > 1800f * 1800f) continue;
+            float dx = tcx - ex, dz = tcz - ez, d = (float) Math.sqrt(dx * dx + dz * dz);
+            if (d > B23_B + 60f) continue;
+            // the far stands decide for a whole 256 m cell, so the tiles of a cell fade out together
+            int cI = Math.floorDiv(ti, 4), cJ = Math.floorDiv(tj, 4);
+            float ccx = (cI * 4 + 2) * TileBuilder.SIZE, ccz = (cJ * 4 + 2) * TileBuilder.SIZE;
+            float dc = (float) Math.sqrt((ccx - ex) * (ccx - ex) + (ccz - ez) * (ccz - ez));
+            float c23 = sm(B23_A, B23_B, dc);
+            if (c23 >= 0.999f) continue;
+            if (d > 110f && !frustum.sphere(tcx, 45f, tcz, 110f)) continue;
+            float c01 = sm(B01_A, B01_B, d), c12 = sm(B12_A, B12_B, d);
+            float w0 = 1f - c01, w1 = c01 * (1f - c12), w2 = c12 * (1f - c23);
+            Batch b0 = tiles[0][idx], b1 = tiles[1][idx], b2 = tiles[2][idx];
+            if (requests < REQUESTS_PER_FRAME) {
+                if (w0 > 0.01f && b0 == null && !pend[0][idx] && request(0, ti, tj, 0)) {
+                    pend[0][idx] = true;
+                    requests++;
+                } else if (w1 > 0.01f && b1 == null && !pend[1][idx] && request(0, ti, tj, 1)) {
+                    pend[1][idx] = true;
+                    requests++;
+                } else if (w2 > 0.01f && b2 == null && !pend[2][idx] && request(0, ti, tj, 2)) {
+                    pend[2][idx] = true;
+                    requests++;
+                }
+            }
+            if (b0 != null) b0.used = frameNo;
+            if (b1 != null) b1.used = frameNo;
+            if (b2 != null) b2.used = frameNo;
+            // how much of each level can be drawn: it must exist, have faded in and fit the triangle budget; what a level cannot take falls to the next
+            float a0 = b0 == null ? 0f : fade(b0), a1 = b1 == null ? 0f : fade(b1), a2 = b2 == null ? 0f : fade(b2);
+            if (b0 != null && (used0 + b0.tris() > budget[0] || used01 + b0.tris() > budget[1])) a0 = 0f;
+            if (b1 != null && used01 + b1.tris() > budget[1]) a1 = 0f;
+            if (b2 != null && used2 + b2.tris() > budget[2]) a2 = 0f;
+            float e0 = w0 * a0;
+            float e1 = (w1 + (w0 - e0)) * a1;
+            float e2 = (w2 + (w1 + w0 - e0 - e1)) * a2;
+            e2 = Math.min(e2, 1f - c23);
+            float lo = 0f;
+            if (e0 > 0.003f && b0 != null) {
+                queue(b0, lo, lo + e0);
+                lo += e0;
+                used0 += b0.tris();
+                used01 += b0.tris();
+            }
+            if (e1 > 0.003f && b1 != null) {
+                queue(b1, lo, lo + e1);
+                lo += e1;
+                used01 += b1.tris();
+            }
+            if (e2 > 0.003f && b2 != null) {
+                queue(b2, lo, lo + e2);
+                used2 += b2.tris();
+            }
+            drawn++;
+        }
+
+        // the far stands, in 256 m cells
+        for (int cI = -CELL_HALF; cI < CELL_HALF; cI++) {
+            for (int cJ = -CELL_HALF; cJ < CELL_HALF; cJ++) {
+                float ccx = (cI * 4 + 2) * TileBuilder.SIZE, ccz = (cJ * 4 + 2) * TileBuilder.SIZE;
+                if (ccx * ccx + ccz * ccz > 1900f * 1900f) continue;
+                float dc = (float) Math.sqrt((ccx - ex) * (ccx - ex) + (ccz - ez) * (ccz - ez));
+                if (dc < 600f || dc > FAR_OUT_B + 200f) continue;
+                int ci2 = cellIdx(cI, cJ);
+                if (ci2 < 0) continue;
+                Batch b = cells[ci2];
+                if (b == null && !cellPend[ci2] && requests < REQUESTS_PER_FRAME + 1 && request(1, cI, cJ, 3)) {
+                    cellPend[ci2] = true;
+                    requests++;
+                }
+                float wt = sm(B23_A, B23_B, dc) * (1f - sm(FAR_OUT_A, FAR_OUT_B, dc));
+                if (b == null || wt < 0.003f) continue;
+                if (!frustum.sphere(b.cx, b.cy, b.cz, b.r)) continue;
+                queue(b, 0f, wt * fade(b));
+            }
+        }
 
         // buildings, piers, hotel
         for (int i = 0; i < statics.size(); i++) {
             Batch b = statics.get(i);
-            float dx = b.cx - ex, dz = b.cz - ez;
-            if (dx * dx + dz * dz > (STATIC_RANGE + b.r) * (STATIC_RANGE + b.r)) continue;
+            float dx = b.cx - ex, dz = b.cz - ez, d = (float) Math.sqrt(dx * dx + dz * dz);
+            float range = b.kind == KIND_HOTEL ? 3000f : (b.kind == KIND_PIER ? PIER_RANGE : BLD_B);
+            if (d - b.r > range) continue;
             if (!frustum.sphere(b.cx, b.cy, b.cz, b.r)) continue;
-            drawBatch(b);
-            calls++;
+            if (b.kind == KIND_BUILDINGS) queue(b, 0f, 1f - sm(BLD_A, BLD_B, d - b.r * 0.5f));
+            else queue(b, 0f, 1f);
         }
 
-        // trees and shore props, nearest tile first
-        int[] caps = low ? CAP_LOW : CAP_HIGH;
-        used[0] = used[1] = used[2] = 0;
-        int ci = (int) Math.floor(ex / TileBuilder.SIZE), cj = (int) Math.floor(ez / TileBuilder.SIZE);
-        int rad = (int) Math.ceil(LOD2 / TileBuilder.SIZE) + 1;
-        int n = 0;
-        for (int a = -rad; a <= rad; a++) {
-            for (int c = -rad; c <= rad; c++) {
-                int ti = ci + a, tj = cj + c;
-                float cx = (ti + 0.5f) * TileBuilder.SIZE, cz = (tj + 0.5f) * TileBuilder.SIZE;
-                float dx = cx - ex, dz = cz - ez, d = (float) Math.sqrt(dx * dx + dz * dz);
-                if (d > LOD2 + 20f || n >= cand.length) continue;
-                if (cx * cx + cz * cz > 1700f * 1700f) continue;   // the far ring has no trees beyond the play circle
-                if (d > 90f && !frustum.sphere(cx, 40f, cz, 130f)) continue;
-                cand[n] = ((ti + 2048) << 12) | (tj + 2048);
-                dist[n] = d;
-                n++;
-            }
-        }
-        for (int i = 0; i < n; i++) order[i] = i;
-        for (int gap = n / 2; gap > 0; gap /= 2) {      // shell sort by distance, no allocation
-            for (int i = gap; i < n; i++) {
-                int t = order[i];
-                float dv = dist[t];
-                int j = i;
-                while (j >= gap && dist[order[j - gap]] > dv) {
-                    order[j] = order[j - gap];
-                    j -= gap;
-                }
-                order[j] = t;
-            }
-        }
-        int requests = 0;
-        for (int q = 0; q < n; q++) {
-            int idx = order[q];
-            int ti = (cand[idx] >> 12) - 2048, tj = (cand[idx] & 4095) - 2048;
-            float d = dist[idx];
-            int want = d < LOD0 ? 0 : (d < LOD1 ? 1 : 2);
-            Batch b = tiles.get(key(ti, tj, want));
-            if (b == null) {
-                long k = key(ti, tj, want);
-                if (requests < 2 && pending.size() < MAX_PENDING && !pending.contains(k)) {
-                    pending.add(k);
-                    jobs.offer(new Job(ti, tj, want, false));
-                    requests++;
-                }
-                for (int alt = 1; alt < 3 && b == null; alt++) {
-                    b = tiles.get(key(ti, tj, (want + alt) % 3));
-                    if (b != null && Math.abs(b.lod - want) > 1) b = null;
-                }
-                if (b == null) continue;
-            }
-            b.used = frameNo;
-            if (b.n == 0) continue;
-            if (used[b.lod] + b.instances > caps[b.lod]) continue;
-            if (d > 90f && !frustum.sphere(b.cx, b.cy, b.cz, b.r)) continue;
-            used[b.lod] += b.instances;
-            drawBatch(b);
-            drawn++;
+        // opaque pass
+        GLES20.glUseProgram(progO);
+        setUniforms(uO, vp, ex, ey, ez, look, f.tint);
+        GLES20.glEnableVertexAttribArray(0);
+        GLES20.glEnableVertexAttribArray(1);
+        for (int i = 0; i < on; i++) {
+            drawBatch(ob[i]);
             calls++;
         }
-        evict();
 
         // birds
         if (f.birdN > 0) {
@@ -483,9 +693,23 @@ final class DressGl {
             drawClient(fallBuf, fv);
             calls++;
         }
+
+        // dithered pass: levels trading places, meshes fading in, the far forest and the buildings fading out
+        if (dn > 0) {
+            GLES20.glUseProgram(progD);
+            setUniforms(uD, vp, ex, ey, ez, look, f.tint);
+            GLES20.glEnableVertexAttribArray(0);
+            GLES20.glEnableVertexAttribArray(1);
+            for (int i = 0; i < dn; i++) {
+                GLES20.glUniform2f(uD[6], dLo[i], dHi[i]);
+                drawBatch(db[i]);
+                calls++;
+            }
+        }
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         GLES20.glDisableVertexAttribArray(1);
         GLES20.glDisableVertexAttribArray(0);
+        evict();
         return calls;
     }
 

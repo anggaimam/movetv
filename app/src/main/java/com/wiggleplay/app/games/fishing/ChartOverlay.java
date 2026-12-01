@@ -7,7 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 
 import com.wiggleplay.app.core.Stage;
-import com.wiggleplay.app.games.fishing.world.LakeMap;
+import com.wiggleplay.app.games.fishing.world.WorldData;
 import com.wiggleplay.app.ui.Theme;
 
 import java.util.List;
@@ -20,25 +20,52 @@ final class ChartOverlay {
     /** Radius on the screen and the metres it covers. */
     static final float R = 92f, METRES = 480f;
 
-    private final LakeMap map;
+    /** The chart bitmap: 512 x 512 samples of the real ground, 6 m each, so it stays smooth when it is scaled to the screen. */
+    static final int N = 512;
+    static final float STEP = 6f;
+
+    private final WorldData world;
     private Bitmap bmp;
     private final Matrix m = new Matrix();
     private final Paint paint = new Paint(), line = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clip = new Path(), arrow = new Path();
 
-    ChartOverlay(LakeMap map) {
-        this.map = map;
-        paint.setFilterBitmap(false);
+    ChartOverlay(WorldData world) {
+        this.world = world;
+        paint.setFilterBitmap(true);
+        paint.setDither(true);
         line.setStyle(Paint.Style.STROKE);
         text.setTypeface(Theme.FONT);
         text.setTextAlign(Paint.Align.CENTER);
     }
 
     private void build() {
-        int n = map.size();
-        int[] px = new int[n * n];
-        for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) px[j * n + i] = map.waterCell(i, j) ? 0xFF4C9FBF : 0xFFC8D4A8;
-        bmp = Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888);
+        int[] px = new int[N * N];
+        float o = -N * STEP / 2f;
+        for (int j = 0; j < N; j++) {
+            for (int i = 0; i < N; i++) {
+                float x = o + (i + 0.5f) * STEP, z = o + (j + 0.5f) * STEP;
+                float sd = world.shoreDist(x, z);
+                int col;
+                if (sd < 0f) {
+                    float d = Math.min(1f, -sd / 140f);   // lighter near the shore, darker out in the deep
+                    col = mix(0xFF7CC6D4, 0xFF2E7DA6, d);
+                } else {
+                    float h = Math.max(0f, Math.min(1f, world.heightAt(x, z) / 160f));
+                    col = mix(0xFFD9DFB5, 0xFF8FA66E, h);
+                    if (sd < 6f) col = mix(0xFFEFE6C4, col, sd / 6f);   // a pale beach line
+                }
+                px[j * N + i] = col;
+            }
+        }
+        bmp = Bitmap.createBitmap(px, N, N, Bitmap.Config.ARGB_8888);
+    }
+
+    private static int mix(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * (1f - t) + ((b >> 16) & 255) * t);
+        int g = (int) (((a >> 8) & 255) * (1f - t) + ((b >> 8) & 255) * t);
+        int bl = (int) ((a & 255) * (1f - t) + (b & 255) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
 
     /**
@@ -63,8 +90,8 @@ final class ChartOverlay {
         fill.setColor(0xFF2F3A45);
         c.drawCircle(cx, cy, R, fill);
         m.reset();
-        m.postScale(LakeMap.CELL * s, LakeMap.CELL * s);
-        m.postTranslate(cx + (map.cellX(0) - LakeMap.CELL / 2f - boatX) * s, cy + (map.cellZ(0) - LakeMap.CELL / 2f - boatZ) * s);
+        m.postScale(STEP * s, STEP * s);
+        m.postTranslate(cx + (-N * STEP / 2f - boatX) * s, cy + (-N * STEP / 2f - boatZ) * s);
         c.drawBitmap(bmp, m, paint);
         // start flag
         float fx = cx + (startX - boatX) * s, fy = cy + (startZ - boatZ) * s;

@@ -29,6 +29,7 @@ public final class RealWorld {
             in[i] = new FileInputStream(f);
         }
         wd = new WorldData(in[1], in[2], in[3], in[4], in[5], in[0], in[6], in[7], in[8], in[9]);
+        wd.snapHotelToSummit(150f);
         for (InputStream s : in) s.close();
         buildingsJson = wd.buildingsJson;
         piersJson = wd.piersJson;

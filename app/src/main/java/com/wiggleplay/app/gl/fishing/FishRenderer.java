@@ -251,8 +251,13 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         if (frame.dress && frame.terrain) {
             GLES20.glUniform1f(tNearOn, 0f);
             GLES20.glUniform1f(tTexOn, 0f);
-            calls += dress.draw(frame, vp, eye[0], eye[1], eye[2]);
+            long d0 = System.nanoTime();
+            int dc = dress.draw(frame, vp, eye[0], eye[1], eye[2], look);
+            calls += dc;
             tris += dress.triangles();
+            stats.dressTris = dress.triangles();
+            stats.dressCalls = dc;
+            stats.dressMs = (System.nanoTime() - d0) / 1e6f;
         }
         if (fin) {
             GLES20.glFinish();
