@@ -107,40 +107,44 @@ public final class BoatView {
         float go = Math.max(0f, Math.min(1f, (speed - 1.0f) / 7f));
         float wy = b.heave() + 0.18f;
         stepClock += dt;
+        float lx = cy, lz = -sy;   // the ship's left in the world
+        // the three ribbons start inside the hull (arms at the mid-ship sides, the churn near the stern) so they come out of the boat
+        float[] ax = {b.x() + sy * 1.2f + lx * 1.75f, b.x() + sy * 1.2f - lx * 1.75f, b.x() + sy * -3.2f};
+        float[] az = {b.z() + cy * 1.2f + lz * 1.75f, b.z() + cy * 1.2f - lz * 1.75f, b.z() + cy * -3.2f};
         if (stepClock >= STEP_S) {
             stepClock -= STEP_S;
-            float lx = cy, lz = -sy;   // the ship's left in the world
-            // arms start at the bow quarters and spread outwards; the churn starts behind the stern
-            push(0, b.x() + sy * 2.6f + lx * 1.7f, wy, b.z() + cy * 2.6f + lz * 1.7f, lx, lz, go);
-            push(1, b.x() + sy * 2.6f - lx * 1.7f, wy, b.z() + cy * 2.6f - lz * 1.7f, -lx, -lz, go);
-            push(2, b.x() + sy * (STERN_Z - 0.3f), wy, b.z() + cy * (STERN_Z - 0.3f), 0f, 0f, go);
+            push(0, ax[0], wy, az[0], lx, lz, go);
+            push(1, ax[1], wy, az[1], -lx, -lz, go);
+            push(2, ax[2], wy, az[2], 0f, 0f, go);
         }
-        float dist = 0f;
         for (int r = 0; r < 3; r++) {
             int n = hn[r], out = 0;
             float along = 0f;
-            for (int i = 0; i < n; i++) {
-                float a = ha[r][i] + stepClock;
-                float u = a / LIFE[r];
+            for (int i = -1; i < n; i++) {
+                float a0 = i < 0 ? 0f : ha[r][i] + stepClock;
+                float u = a0 / LIFE[r];
                 if (u >= 1f) break;
-                if (i > 0) {
-                    float ddx = hx[r][i] - hx[r][i - 1], ddz = hz[r][i] - hz[r][i - 1];
+                float px = i < 0 ? ax[r] : hx[r][i], pz = i < 0 ? az[r] : hz[r][i], py = i < 0 ? wy : hy[r][i];
+                float ux = i < 0 ? (r == 0 ? lx : r == 1 ? -lx : 0f) : ox[r][i], uz = i < 0 ? (r == 0 ? lz : r == 1 ? -lz : 0f) : oz[r][i];
+                float st = i < 0 ? go : hs[r][i];
+                if (out > 0) {
+                    float ddx = px - f.rib[(r * P + out - 1) * FishFrame.RIB_F], ddz = pz - f.rib[(r * P + out - 1) * FishFrame.RIB_F + 2];
                     along += (float) Math.sqrt(ddx * ddx + ddz * ddz);
                 }
-                float drift = r < 2 ? a * 0.9f : 0f;
-                float width = r < 2 ? 0.35f + a * 0.55f : 0.9f + a * 0.45f;
+                float drift = r < 2 ? a0 * 0.9f : 0f;
+                float width = r < 2 ? 0.5f + a0 * 0.6f : 1.6f + a0 * 0.8f;
                 float fade = (1f - u) * (1f - u);
                 int o = (r * P + out) * FishFrame.RIB_F;
-                f.rib[o] = hx[r][i] + ox[r][i] * drift;
-                f.rib[o + 1] = hy[r][i];
-                f.rib[o + 2] = hz[r][i] + oz[r][i] * drift;
+                f.rib[o] = px + ux * drift;
+                f.rib[o + 1] = py;
+                f.rib[o + 2] = pz + uz * drift;
                 f.rib[o + 3] = width;
-                f.rib[o + 4] = Math.min(1f, hs[r][i] * fade * (i == 0 ? 0.3f : 1f) * 1.2f);
+                f.rib[o + 4] = Math.min(1f, st * fade * 1.2f);
                 f.rib[o + 5] = along;
                 out++;
+                if (out >= P) break;
             }
             f.ribN[r] = out >= 2 ? out : 0;
-            dist += along;
         }
 
         // droplets thrown from the bow: many small ones, thrown out to the sides and up

@@ -73,25 +73,12 @@ public final class BoatModel {
         return anchored;
     }
 
-    /** The drawn ship is 8.5 m long and 4.2 m wide: bow and stern tips and both sides must be in the water too (F-07: no hull inside the shore). */
-    private static final float BOW = 3.9f, SIDE = 1.9f;
-
-    /** @return how far inside the water the shallowest of the five hull points is (negative: some of the hull is on land or too shallow) */
-    private float margin(float px, float pz) {
-        float sy = (float) Math.sin(yaw), cy = (float) Math.cos(yaw);
-        float m = hullPoint(px, pz);
-        m = Math.min(m, hullPoint(px + sy * BOW, pz + cy * BOW));
-        m = Math.min(m, hullPoint(px - sy * BOW, pz - cy * BOW));
-        m = Math.min(m, hullPoint(px + cy * SIDE, pz - sy * SIDE));
-        return Math.min(m, hullPoint(px - cy * SIDE, pz + sy * SIDE));
-    }
-
-    private float hullPoint(float px, float pz) {
-        return wd.depthAt(px, pz) >= 0.4f ? -wd.shoreDist(px, pz) : -1f;
-    }
+    /** The drawn ship is 8.5 m long: the boat's middle keeps this far from the land so that the bow and stern never reach the shore (F-07). */
+    private static final float STANDOFF = 3.5f;
+    private float blockedT;
 
     private boolean ok(float px, float pz) {
-        return wd.shoreDist(px, pz) < 0f && wd.depthAt(px, pz) >= MIN_DEPTH && margin(px, pz) >= 0f;
+        return wd.shoreDist(px, pz) < -STANDOFF && wd.depthAt(px, pz) >= MIN_DEPTH;
     }
 
     private float shoreAhead(float yawRad, float dist) {
@@ -139,7 +126,25 @@ public final class BoatModel {
         float want = steer * MAX_TURN_DEG * Math.min(1f, speed / cruise);
         turnRate += (want - turnRate) * (1f - (float) Math.exp(-dt / YAW_TAU));
         float totalDeg = turnRate + pushDeg;
-        yaw += (float) Math.toRadians(totalDeg) * dt;
+        if (blockedT > 0.25f && !anchored) {
+            // jammed against the shore or a shoal: turn towards the most open water until the bow is free (F-07: never trapped)
+            float best = yaw, bestScore = -1e9f;
+            for (int k = 0; k < 12; k++) {
+                float ang = k * (float) (Math.PI / 6.0);
+                float px = x + (float) Math.sin(ang) * 10f, pz = z + (float) Math.cos(ang) * 10f;
+                float sc = Math.min(-wd.shoreDist(px, pz) - STANDOFF, wd.depthAt(px, pz) - MIN_DEPTH);
+                if (sc > bestScore) {
+                    bestScore = sc;
+                    best = ang;
+                }
+            }
+            float dy = best - yaw;
+            dy = (float) (dy - 2.0 * Math.PI * Math.floor((dy + Math.PI) / (2.0 * Math.PI)));
+            float lim = (float) Math.toRadians(70.0) * dt;
+            yaw += Math.max(-lim, Math.min(lim, dy));
+        } else {
+            yaw += (float) Math.toRadians(totalDeg) * dt;
+        }
 
         float sy = (float) Math.sin(yaw), cy = (float) Math.cos(yaw);
         float nx = x + sy * speed * dt, nz = z + cy * speed * dt;
@@ -162,12 +167,13 @@ public final class BoatModel {
             }
             nx = x + dx;
             nz = z + dz;
-            // when turning has put a corner of the hull on the shore, any move that gets it out again is allowed
-            if (!ok(nx, nz) && !(margin(nx, nz) > margin(x, z) && wd.depthAt(nx, nz) >= MIN_DEPTH)) {
+            if (!ok(nx, nz)) {
                 nx = x;
                 nz = z;
             }
         }
+        float moved = (nx - x) * (nx - x) + (nz - z) * (nz - z);
+        blockedT = (!anchored && speed > 0.5f && moved < 1e-6f) ? blockedT + dt : 0f;
         x = nx;
         z = nz;
 

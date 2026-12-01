@@ -62,6 +62,7 @@ public final class FishLabScene implements Scene {
     // detectors share one ActiveWrist
     private final ActiveWrist aw = new ActiveWrist();
     private float lockUntil;
+    private boolean released;
     private final CastDetect cast = new CastDetect(aw);
     private final WiggleDetect wig = new WiggleDetect(aw);
     private final PullDetect pull = new PullDetect(aw);
@@ -169,6 +170,8 @@ public final class FishLabScene implements Scene {
     }
 
     private void resetMode() {
+        aw.forceSide(-1);
+        released = false;
         aw.reset();
         cast.reset();
         wig.reset();
@@ -233,7 +236,10 @@ public final class FishLabScene implements Scene {
             // choose the winding hand: Left / Right = that side of the screen, Up = automatic (the hand that winds)
             if (f.input.pressed(KeyEvent.KEYCODE_DPAD_LEFT)) aw.forceSide(ActiveWrist.LEFT);
             else if (f.input.pressed(KeyEvent.KEYCODE_DPAD_RIGHT)) aw.forceSide(ActiveWrist.RIGHT);
-            else if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) aw.forceSide(-1);
+            else if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) {
+                aw.forceSide(-1);
+                released = true;
+            }
         }
         if (f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
                 || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PAUSE)) {
@@ -279,6 +285,9 @@ public final class FishLabScene implements Scene {
         // while the hand is winding, keep it as the active wrist: the other hand cannot steal the ring in the follow modes
         if (cyc.rate() > 0.15f) lockUntil = time + 6f;
         if (mode == FOLLOW || mode == FOLLOW2) aw.lock(time < lockUntil);
+        // one-hand follow: the hand that starts winding is pinned (the other wrist cannot take over); Up releases it
+        if (mode == FOLLOW && cyc.rate() > 0.15f && aw.forcedSide() < 0 && !released) aw.forceSide(aw.side());
+        if (mode != FOLLOW) released = false;
         follow1.update(p, tMs, dt);
         follow2.update(p, tMs, dt);
         int early = pull.earlyPulls();
@@ -290,7 +299,7 @@ public final class FishLabScene implements Scene {
         // follow scoring
         if (mode == FOLLOW || mode == FOLLOW2) {
             float aim = (mode == FOLLOW ? follow1 : follow2).aim();
-            float zone = hardPhase ? 0.15f : 0.22f;
+            float zone = hardPhase ? 0.22f : 0.30f;
             boolean on = Math.abs(aim - tx) < zone;
             if (hardPhase) {
                 hardAll += dt;
@@ -754,7 +763,7 @@ public final class FishLabScene implements Scene {
 
     private void drawFollow(Canvas c) {
         float mid = (TRACK_X0 + TRACK_X1) / 2f, half = (TRACK_X1 - TRACK_X0) / 2f;
-        float zone = hardPhase ? 0.15f : 0.22f;
+        float zone = hardPhase ? 0.22f : 0.30f;
         fill.setColor(0xAA000000);
         r.set(TRACK_X0 - 20f, TRACK_Y - 60f, TRACK_X1 + 20f, TRACK_Y + 60f);
         c.drawRoundRect(r, 30f, 30f, fill);

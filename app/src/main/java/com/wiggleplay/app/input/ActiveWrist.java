@@ -150,7 +150,7 @@ public final class ActiveWrist {
             switches++;
         } else if (!present[active]) {
             if (lostSince < 0) lostSince = time;
-            if (time - lostSince >= LOST_GRACE_S || !present[other]) {
+            if (time - lostSince >= (forceSide >= 0 ? 3f : LOST_GRACE_S) || (!present[other] && forceSide < 0)) {
                 active = other;
                 switches++;
                 fx.reset();
