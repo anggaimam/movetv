@@ -185,6 +185,7 @@ public class MainActivity extends Activity {
         fishGl = new com.wiggleplay.app.gl.fishing.FishGlView(this);
         com.wiggleplay.app.games.fishing.WorldTestScene.scripted = getIntent() != null ? getIntent().getStringExtra("fishworld_cam") : null;
         scenes.register("fishworld", settings.host(new com.wiggleplay.app.games.fishing.WorldTestScene(env, fishGl, this)));
+        scenes.register("fishsail", settings.host(new com.wiggleplay.app.games.fishing.SailScene(env, fishGl, this)));
         root = new FrameLayout(this);
         root.setBackgroundColor(android.graphics.Color.BLACK);
         root.addView(raceGl, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

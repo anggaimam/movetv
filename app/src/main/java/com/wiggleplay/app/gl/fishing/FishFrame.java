@@ -10,6 +10,15 @@ public final class FishFrame {
     public float time;
     /** Boat position and speed for the wake. */
     public float boatX, boatZ, boatSpeed;
+    /** Camera bank, radians (positive tilts the up vector towards the camera's left, like the boat roll). */
+    public float camRoll;
+    /** The ship: draw it, where (hull origin at the water line), heading, pitch (bow up), roll, lamp 0..1. */
+    public boolean boat;
+    public float shipX, shipY, shipZ, shipYaw, shipPitch, shipRoll, lamp;
+    /** Boat particles (spray, foam): x, y, z, size, alpha per particle. */
+    public static final int PARTICLES = 40;
+    public final float[] part = new float[PARTICLES * 5];
+    public int partN;
     /** Draw the terrain, the far ring and the water. */
     public boolean terrain = true, far = true, water = true;
     /** Draw 10 markers at the CPU wave height ahead of the camera (the CPU/GPU agreement check). */
@@ -35,6 +44,17 @@ public final class FishFrame {
         boatX = o.boatX;
         boatZ = o.boatZ;
         boatSpeed = o.boatSpeed;
+        camRoll = o.camRoll;
+        boat = o.boat;
+        shipX = o.shipX;
+        shipY = o.shipY;
+        shipZ = o.shipZ;
+        shipYaw = o.shipYaw;
+        shipPitch = o.shipPitch;
+        shipRoll = o.shipRoll;
+        lamp = o.lamp;
+        partN = o.partN;
+        System.arraycopy(o.part, 0, part, 0, partN * 5);
         terrain = o.terrain;
         far = o.far;
         water = o.water;

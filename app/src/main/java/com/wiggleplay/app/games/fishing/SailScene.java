@@ -1,0 +1,308 @@
+package com.wiggleplay.app.games.fishing;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.util.Log;
+import android.view.KeyEvent;
+
+import com.wiggleplay.app.core.GameView;
+import com.wiggleplay.app.core.Scene;
+import com.wiggleplay.app.core.Stage;
+import com.wiggleplay.app.games.common.Hud;
+import com.wiggleplay.app.games.fishing.world.BoatModel;
+import com.wiggleplay.app.games.fishing.world.WaveField;
+import com.wiggleplay.app.games.fishing.world.WorldData;
+import com.wiggleplay.app.gl.fishing.FishFrame;
+import com.wiggleplay.app.gl.fishing.FishGlView;
+import com.wiggleplay.app.input.BodyLean;
+import com.wiggleplay.app.ui.HowToFigure;
+import com.wiggleplay.app.ui.HowToPose;
+import com.wiggleplay.app.ui.Theme;
+import com.wiggleplay.app.ui.TileMenu;
+
+import java.io.IOException;
+
+/**
+ * F-07: the boat and sailing scene. The child leans to steer the cartoon fishing ship across Waterton Lake; a chase camera follows
+ * ({@link BoatCamera}); the ship is drawn by {@link BoatView}. {@link FishingScene} (F-14) will hold one of these as its state; until then it also runs
+ * alone as the debug tile {@code fishsail} (keys: Left/Right steer when no body is seen, Up lamp, Down anchor / sail on, OK High / Low).
+ * When the world is ready it runs a scripted shore test once (20 headings at the shore, no camera pictures needed) and shows and logs the result
+ * ("FISHSAIL" in logcat).
+ */
+public final class SailScene implements Scene {
+    private static final String TAG = "WigglePlayGL";
+    private static final float ROUND_S = 180f;
+    private static final int SHORE_RUNS = 20;
+
+    private final TileMenu.Env env;
+    private final FishGlView gl;
+    private final Context ctx;
+    private final Hud hud;
+    private final BodyLean lean = new BodyLean();
+    private final BoatCamera cam = new BoatCamera();
+    private final BoatView view = new BoatView();
+    private final FishFrame frame = new FishFrame();
+    private final WaveField waves = new WaveField(40f, 1f);
+    private final HowToFigure figure = new HowToFigure();
+    private final HowToPose pose = new HowToPose();
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), text = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF rect = new RectF();
+    private final StringBuilder sb = new StringBuilder(160);
+
+    private WorldData world;
+    private volatile WorldData loaded;
+    private volatile String error;
+    private BoatModel boat;
+    private boolean attached, started, low, anchored, leaned, shoreDone;
+    private float clock, lamp, nearShore, lastBump = -9f, introT;
+    private float steerShown, fps;
+    private String shoreResult = "shore test: waiting";
+    private final BoatCamera.Floor floor = new BoatCamera.Floor() {
+        @Override
+        public float top(float x, float z) {
+            float d = world.depthAt(x, z);
+            float h = world.heightAt(x, z);
+            float w = d > 0f ? waves.height(x, z, clock, d) : 0f;
+            return Math.max(h, w);
+        }
+    };
+
+    /**
+     * Creates the scene.
+     * @param env what the menus share
+     * @param gl the fishing GL view
+     * @param ctx a context, for the assets
+     */
+    public SailScene(TileMenu.Env env, FishGlView gl, Context ctx) {
+        this.env = env;
+        this.gl = gl;
+        this.ctx = ctx.getApplicationContext();
+        this.hud = new Hud(env, ROUND_S, "sky");
+        text.setTypeface(Theme.FONT);
+        text.setTextSize(26f);
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    @Override
+    public boolean world3d() {
+        return true;
+    }
+
+    @Override
+    public void enter(SceneArgs args) {
+        env.leaveMenus();
+        low = GameView.quality == GameView.LOW;
+        started = false;
+        attached = false;
+        if (loaded == null) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        loaded = WorldData.load(ctx.getAssets());
+                    } catch (IOException e) {
+                        error = String.valueOf(e.getMessage());
+                    }
+                }
+            }, "fish-sail-load").start();
+        }
+    }
+
+    @Override
+    public void exit() {
+        gl.hide();
+        attached = false;
+        if (env.sfx != null) {
+            env.sfx.stopLoop("fish_engine");
+            env.sfx.stopLoop("fish_wash");
+        }
+    }
+
+    private void newRound() {
+        boat = new BoatModel(world, waves, world.startX, world.startZ, world.startYawDeg);
+        anchored = false;
+        leaned = false;
+        introT = 0f;
+        view.reset();
+        lean.reset();
+        cam.reset(boat.x(), boat.heave(), boat.z(), boat.yaw(), floor);
+        hud.start(1, false);
+    }
+
+    @Override
+    public void update(float dt, Frame f) {
+        if (world == null && loaded != null) world = loaded;
+        if (world != null && !attached) {
+            gl.setWorld(world);
+            gl.setLow(low);
+            gl.show();
+            gl.resetWaterLadder();
+            attached = true;
+            newRound();
+            if (!shoreDone) runShoreTest();
+        }
+        if (!attached) return;
+        String act = hud.update(dt, f);
+        if ("back".equals(act) || "home".equals(act)) {
+            env.go("gameselect", SceneArgs.EMPTY);
+            return;
+        }
+        if ("again".equals(act)) newRound();
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER)) {
+            low = !low;
+            gl.setLow(low);
+            gl.resetWaterLadder();
+        }
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) lamp = lamp > 0.5f ? 0f : 1f;
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN)) {
+            anchored = !anchored;
+            if (anchored) boat.anchor();
+            else boat.resume();
+            cam.setSideView(anchored, 1f);
+        }
+
+        // steering: the lean of the shoulders; the keys do the same when nobody is seen
+        boolean test = "test".equals(f.pose.source);
+        lean.update(test ? null : f.pose.players[0], f.pose.timeMs, dt);
+        float s = lean.steer();
+        if (f.input.held(KeyEvent.KEYCODE_DPAD_LEFT)) s = -1f;
+        if (f.input.held(KeyEvent.KEYCODE_DPAD_RIGHT)) s = 1f;
+        steerShown = s;
+        if (Math.abs(s) > 0.5f) leaned = true;
+
+        boolean ready = gl.terrainReady();
+        if (ready && !started) {
+            started = true;
+            newRound();
+        }
+        boolean sail = started && hud.running();
+        clock += dt;
+        if (sail) {
+            boat.update(dt, -s, clock);
+            if (hud.phase() == Hud.PLAYING) introT += dt;
+        } else if (boat != null) {
+            boat.update(dt, 0f, clock);   // keeps the waves moving the hull while the countdown runs
+        }
+        float sd = world.shoreDist(boat.x(), boat.z());
+        nearShore = Math.max(0f, Math.min(1f, (8f + sd) / 8f));
+        float ahead = world.shoreDist(boat.x() + (float) Math.sin(boat.yaw()) * 12f, boat.z() + (float) Math.cos(boat.yaw()) * 12f);
+        if (sail && ahead > -3f && clock - lastBump > 2.5f && boat.speed() > 2f) {
+            lastBump = clock;
+            env.sfx("bonk", 0.6f);
+        }
+        cam.update(dt, boat.x(), boat.heave(), boat.z(), boat.yaw(), boat.roll(), floor);
+
+        frame.terrain = frame.far = frame.water = true;
+        frame.waterMode = 0;
+        frame.eyeX = cam.eyeX;
+        frame.eyeY = cam.eyeY;
+        frame.eyeZ = cam.eyeZ;
+        frame.targetX = cam.targetX;
+        frame.targetY = cam.targetY;
+        frame.targetZ = cam.targetZ;
+        frame.fovY = cam.fov;
+        frame.camRoll = cam.roll;
+        frame.time = clock;
+        view.update(dt, boat, clock, lamp, nearShore, frame);
+        gl.submit(frame);
+        fps = gl.stats().fps();
+
+        if (env.sfx != null) {
+            float v = Math.max(0f, boat.speed() / BoatModel.CRUISE);
+            if (sail && v > 0.05f) {
+                env.sfx.loop("fish_engine", 0.8f + 0.5f * v, 0.22f);
+                env.sfx.loop("fish_wash", 0.9f + 0.2f * v, 0.25f * Math.min(1f, v));
+            } else {
+                env.sfx.stopLoop("fish_engine");
+                env.sfx.stopLoop("fish_wash");
+            }
+        }
+    }
+
+    /** 20 headings at the shore: boat, camera and rules only (no drawing). Logs one line per run. */
+    private void runShoreTest() {
+        shoreDone = true;
+        int ok = 0;
+        float worstClear = 1e9f;
+        float t0 = clock;
+        StringBuilder res = new StringBuilder();
+        for (int k = 0; k < SHORE_RUNS; k++) {
+            float hdg = (float) Math.toRadians(k * 18f + 7f);
+            float sx = (float) Math.sin(hdg), cz = (float) Math.cos(hdg);
+            float d = 0f;
+            while (d < 1400f && world.shoreDist(world.startX + sx * d, world.startZ + cz * d) < -3f && world.depthAt(world.startX + sx * d, world.startZ + cz * d) > 1.5f) d += 5f;
+            float back = Math.max(0f, d - 60f);
+            float px = world.startX + sx * back, pz = world.startZ + cz * back;
+            BoatModel b = new BoatModel(world, waves, px, pz, (float) Math.toDegrees(hdg));
+            BoatCamera c = new BoatCamera();
+            float time = 100f + k * 20f;
+            clock = time;
+            c.reset(b.x(), b.heave(), b.z(), b.yaw(), floor);
+            float clear = 1e9f, mx = 0f, mz = 0f;
+            boolean inside = true;
+            for (int i = 0; i < 600; i++) {
+                float st = (k % 3 == 0) ? 0f : (k % 3 == 1 ? (i < 240 ? 1f : 0f) : (i < 240 ? -1f : 0f));
+                time += 1f / 60f;
+                clock = time;
+                b.update(1f / 60f, st, time);
+                c.update(1f / 60f, b.x(), b.heave(), b.z(), b.yaw(), b.roll(), floor);
+                clear = Math.min(clear, c.eyeY - floor.top(c.eyeX, c.eyeZ));
+                if (world.shoreDist(b.x(), b.z()) >= 0f || world.depthAt(b.x(), b.z()) < 0.8f) inside = false;
+                if (i == 420) {
+                    mx = b.x();
+                    mz = b.z();
+                }
+            }
+            float moved = (float) Math.sqrt((b.x() - mx) * (b.x() - mx) + (b.z() - mz) * (b.z() - mz));
+            boolean good = inside && moved > 3f && clear >= BoatCamera.CLEARANCE - 0.01f;
+            if (good) ok++;
+            worstClear = Math.min(worstClear, clear);
+            Log.i(TAG, "FISHSAIL shore " + k + " heading " + Math.round(Math.toDegrees(hdg)) + " start " + Math.round(back) + " m: inWater " + inside
+                    + " movedLast3s " + Math.round(moved * 10f) / 10f + " minEyeClear " + Math.round(clear * 100f) / 100f + (good ? " OK" : " FAIL"));
+        }
+        clock = t0;
+        shoreResult = "shore test: " + ok + "/" + SHORE_RUNS + " ok, least eye clearance " + Math.round(worstClear * 100f) / 100f + " m";
+        Log.i(TAG, "FISHSAIL " + shoreResult);
+    }
+
+    @Override
+    public void draw(Canvas c) {
+        if (!attached) {
+            Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading the lake...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
+            return;
+        }
+        hud.draw(c, 0, 0);
+        if (hud.phase() == Hud.PLAYING || hud.phase() == Hud.ENDING) {
+            // sun arc: a small half circle with the sun at the share of the round used up
+            float cx = Stage.W - 150f, cy = 235f, r = 70f;
+            line.setStrokeWidth(8f);
+            line.setColor(0x66FFFFFF);
+            rect.set(cx - r, cy - r, cx + r, cy + r);
+            c.drawArc(rect, 180f, 180f, false, line);
+            float u = Math.min(1f, hud.elapsed() / ROUND_S);
+            float ang = (float) Math.PI * (1f - u);
+            fill.setColor(0xFFFFD54F);
+            c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);
+            if (introT > 2f && introT < 9f && !leaned) {
+                Theme.drawBanner(c, "Lean to steer", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
+                float k = 0.5f + 0.5f * (float) Math.sin(introT * 2.4f);
+                pose.lerp(HowToPose.LEAN_LEFT, HowToPose.LEAN_RIGHT, k);
+                figure.draw(c, pose, Stage.W / 2f - 420f, 1040f, 250f, HowToFigure.BLUE);
+            }
+        }
+        // debug overlay
+        sb.setLength(0);
+        float d = boat == null ? 0f : world.depthAt(boat.x(), boat.z());
+        sb.append("speed ").append(Math.round(boat.speed() * 10f) / 10f).append(" m/s   yaw ").append(Math.round(Math.toDegrees(boat.yaw())))
+                .append("   depth ").append(Math.round(d * 10f) / 10f).append(" m   steer ").append(Math.round(steerShown * 100f) / 100f)
+                .append("   fps ").append(Math.round(fps)).append(low ? "  LOW" : "  HIGH").append(anchored ? "  ANCHORED" : "");
+        fill.setColor(0x99000000);
+        c.drawRect(20f, Stage.H - 110f, 1460f, Stage.H - 20f, fill);
+        text.setColor(0xFFFFFFFF);
+        c.drawText(sb.toString(), 36f, Stage.H - 70f, text);
+        c.drawText(shoreResult, 36f, Stage.H - 36f, text);
+    }
+}

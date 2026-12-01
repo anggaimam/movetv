@@ -1,0 +1,77 @@
+package com.wiggleplay.app.gl.fishing;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
+import com.wiggleplay.app.games.fishing.world.MiniJson;
+import com.wiggleplay.app.gl.MeshData;
+import com.wiggleplay.app.gl.PaletteSwatches;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+
+/** F-07: the ship meshes and the 512x512 palette pixels (the colour ramps of {@code index.json} painted on the colormap), read once on the main thread. */
+final class BoatAssets {
+    final MeshData ship, lod1;
+    final int[] pixels;
+
+    private BoatAssets(MeshData ship, MeshData lod1, int[] pixels) {
+        this.ship = ship;
+        this.lod1 = lod1;
+        this.pixels = pixels;
+    }
+
+    /**
+     * Reads everything.
+     * @param ctx any context
+     * @return the assets, or null if something is missing
+     */
+    static BoatAssets load(Context ctx) {
+        try {
+            MeshData a, b;
+            try (InputStream in = ctx.getAssets().open("fishing/meshes/ship.mesh")) {
+                a = MeshData.read(in);
+            }
+            try (InputStream in = ctx.getAssets().open("fishing/meshes/ship_lod1.mesh")) {
+                b = MeshData.read(in);
+            }
+            PaletteSwatches pal = new PaletteSwatches();
+            StringBuilder sb = new StringBuilder();
+            try (InputStream in = ctx.getAssets().open("fishing/meshes/index.json")) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8"));
+            }
+            Object root = MiniJson.parse(sb.toString());
+            Object ramps = MiniJson.get(root, "ramps");
+            if (ramps instanceof List) {
+                for (Object r : (List<?>) ramps) {
+                    int sw = (int) MiniJson.num(r, "swatch", -1);
+                    if (sw < 0 || sw >= PaletteSwatches.MAX) continue;
+                    pal.setRamp(sw, hex(MiniJson.str(r, "dark", "#000000")), hex(MiniJson.str(r, "light", "#FFFFFF")));
+                }
+            }
+            int n = PaletteSwatches.SIZE;
+            int[] px = new int[n * n];
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inScaled = false;
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            try (InputStream in = ctx.getAssets().open("art/race/colormap.png")) {
+                Bitmap bm = BitmapFactory.decodeStream(in, null, o);
+                if (bm != null && bm.getWidth() == n && bm.getHeight() == n) bm.getPixels(px, 0, n, 0, 0, n, n);
+                if (bm != null) bm.recycle();
+            }
+            pal.paintInto(px);
+            return new BoatAssets(a, b, px);
+        } catch (IOException | RuntimeException e) {
+            android.util.Log.e("WigglePlayGL", "boat assets: " + e);
+            return null;
+        }
+    }
+
+    private static int hex(String s) {
+        return (int) Long.parseLong(s.startsWith("#") ? s.substring(1) : s, 16);
+    }
+}

@@ -236,7 +236,7 @@ public final class Synth {
     /** Names of all sound effects. */
     public static final String[] EFFECTS = {
             "hover", "tick", "select", "back", "pop", "splat", "coin", "whoosh",
-            "boing", "star", "cheer", "count", "go", "jump", "duck", "bonk", "roll", "pins", "strike", "knock", "wahwah"};
+            "boing", "star", "cheer", "count", "go", "jump", "duck", "bonk", "roll", "pins", "strike", "knock", "wahwah", "fish_engine", "fish_wash"};
 
     private static float[] sine(float f0, float f1, float len, Env e) {
         return osc(Wave.SINE, f0, f1, len, e, 0f);
@@ -341,6 +341,16 @@ public final class Synth {
             case "roll": // a low rumble (the ball on the wooden lane), short so it can be repeated
                 m = noise(0.6f, Env.of(0.08f, 0.1f, 0.7f, 0.2f), 80, 420, false, 6);
                 scale(m, 0.6f);
+                break;
+            case "fish_engine": // a low chugging motor, one second, made to repeat (it dips a little at the seam, which sounds like a chug)
+                m = tri(55, 55, 1.0f, Env.of(0.04f, 0.1f, 0.85f, 0.06f));
+                add(m, 0, sine(110, 110, 1.0f, Env.of(0.05f, 0.1f, 0.5f, 0.06f)), 0.5f);
+                add(m, 0, noise(1.0f, Env.of(0.05f, 0.1f, 0.5f, 0.06f), 200, 200, false, 21), 0.12f);
+                scale(m, 0.5f);
+                break;
+            case "fish_wash": // water rushing past the hull, repeatable
+                m = noise(1.2f, Env.of(0.12f, 0.2f, 0.8f, 0.12f), 900, 2200, false, 22);
+                scale(m, 0.5f);
                 break;
             case "pins": { // wooden clatter: a burst of knocks at uneven times
                 m = new float[samples(0.9f)];

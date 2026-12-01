@@ -45,6 +45,7 @@ public final class FishGlView extends GLSurfaceView {
         world = wd;
         TerrainTexture.setCacheDir(getContext().getFilesDir());
         renderer = new FishRenderer(wd, stats, effects, fxLock);
+        renderer.setBoatAssets(BoatAssets.load(getContext()));
         setRenderer(renderer);
         setRenderMode(RENDERMODE_CONTINUOUSLY);
         if (activityPaused) super.onPause();

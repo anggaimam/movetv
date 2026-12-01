@@ -31,6 +31,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     private final Object lock = new Object();
     private final FishFrame wanted = new FishFrame(), frame = new FishFrame();
     private final Object fxLock;
+    private volatile BoatGl boatGl;
 
     private int terrainProg, skyProg;
     private int tVp, tEye, tFogNear, tFogFar, tFogColor, tTex, tTexOn, tGround, tNear, tNearOn, tNearG, sTop, sHorizon, sHorizonY;
@@ -63,6 +64,10 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             wanted.set(f);
             haveFrame = true;
         }
+    }
+
+    void setBoatAssets(BoatAssets a) {
+        if (a != null && boatGl == null) boatGl = new BoatGl(a);
     }
 
     void setLow(boolean low) {
@@ -99,6 +104,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         terrain.onContextLost();
         far.onContextLost();
         water.onContextLost();
+        if (boatGl != null) boatGl.onContextLost();
         stats.reset();
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         GLES20.glDepthFunc(GLES20.GL_LEQUAL);
@@ -167,6 +173,27 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         target[1] = frame.targetY;
         target[2] = frame.targetZ;
         Mat4.perspective(proj, frame.fovY, (float) surfaceW / surfaceH, NEAR, FAR);
+        up[0] = 0f;
+        up[1] = 1f;
+        up[2] = 0f;
+        if (frame.camRoll != 0f) {
+            // bank: tilt the up vector towards the camera's left (up x forward) by camRoll
+            float fx = target[0] - eye[0], fy = target[1] - eye[1], fz = target[2] - eye[2];
+            float fl = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
+            if (fl > 1e-3f) {
+                fx /= fl;
+                fy /= fl;
+                fz /= fl;
+                float lx = fz, ly = 0f, lz = -fx;   // left = up x forward, with up = (0,1,0)
+                float ll = (float) Math.sqrt(lx * lx + ly * ly + lz * lz);
+                if (ll > 1e-3f) {
+                    float c = (float) Math.cos(frame.camRoll), sn = (float) Math.sin(frame.camRoll);
+                    up[0] = lx / ll * sn;
+                    up[1] = c;
+                    up[2] = lz / ll * sn;
+                }
+            }
+        }
         Mat4.lookAt(view, eye, target, up);
         Mat4.multiply(vp, proj, view);
 
@@ -213,6 +240,12 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             GLES20.glFinish();
         }
         long s3 = System.nanoTime();
+        BoatGl bg = boatGl;
+        if (frame.boat && bg != null) {
+            bg.drawShip(frame, vp, eye, look);
+            tris += bg.tris();
+            calls += 8;
+        }
         if (frame.water) {
             water.draw(vp, eye[0], eye[1], eye[2], frame.time, look, frame.waterMode, frame.waterDebug);
             calls += 5;
@@ -231,6 +264,10 @@ final class FishRenderer implements GLSurfaceView.Renderer {
                     calls++;
                 }
             }
+        }
+        if (frame.boat && bg != null && frame.partN > 0) {
+            bg.drawParticles(frame, vp, view);
+            calls++;
         }
         if (fin) GLES20.glFinish();
         long s4 = System.nanoTime();
