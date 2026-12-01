@@ -97,8 +97,8 @@ public final class AimFollow {
         if (!PoseFrame.ok(a, MIN_CONF) || !PoseFrame.ok(b, MIN_CONF)) return;
         float hipY = (p.kps[Kp.L_HIP].y + p.kps[Kp.R_HIP].y) * 0.5f;
         if (a.y > hipY || b.y > hipY) return;
-        Keypoint l = a.x <= b.x ? a : b, r = a.x <= b.x ? b : a;
-        Keypoint o = aw.side() == ActiveWrist.LEFT ? r : l;     // the wrist that is not cranking
+        // the wrist that is not cranking: the one further from the cranking wrist, so it stays right when the hands come close or cross
+        Keypoint o = Math.hypot(a.x - aw.rawX(), a.y - aw.rawY()) > Math.hypot(b.x - aw.rawX(), b.y - aw.rawY()) ? a : b;
         float v = (o.x - aw.shoulderMidX()) / aw.sw() / AIM_DIV;
         other = Math.max(-1f, Math.min(1f, v));
         haveOther = true;

@@ -48,6 +48,10 @@ public final class ActiveWrist {
     private int active = RIGHT, switches;
     private double leadSince = -1;
     private boolean locked;
+    private int forceSide = -1;
+    private double lostSince = -1;
+    /** A wrist that drops out of sight for less than this long (blur while winding) is not handed over. */
+    private static final float LOST_GRACE_S = 0.7f;
     private float rawX, rawY, outX, outY;
 
     /** Starts with no hand chosen. */
@@ -133,12 +137,21 @@ public final class ActiveWrist {
             hasValue = true;
             switches++;
         } else if (!present[active]) {
-            active = other;
-            switches++;
-            fx.reset();
-            fy.reset();
-            leadSince = -1;
+            if (lostSince < 0) lostSince = time;
+            if (time - lostSince >= LOST_GRACE_S || !present[other]) {
+                active = other;
+                switches++;
+                fx.reset();
+                fy.reset();
+                leadSince = -1;
+                lostSince = -1;
+            }
+            // else: hold the last place of the active wrist for a moment
+        } else if (forceSide >= 0 && present[forceSide]) {
+            lostSince = -1;
+            if (active != forceSide) switchTo(forceSide);
         } else if (present[other] && !locked) {
+            lostSince = -1;
             float ma = movement(active), mo = movement(other);
             if (mo > ma + LEAD_MARGIN) {
                 if (ma < IDLE_MOVE && mo > BUSY_MOVE) {
@@ -198,6 +211,17 @@ public final class ActiveWrist {
     public void lock(boolean on) {
         locked = on;
     }
+
+    /**
+     * Fixes the rod hand to one screen side, or back to automatic.
+     * @param side {@link #LEFT}, {@link #RIGHT}, or -1 for automatic
+     */
+    public void forceSide(int side) {
+        forceSide = side;
+    }
+
+    /** @return the forced side, or -1 */
+    public int forcedSide() { return forceSide; }
 
     /** @return true during the {@link #update} call in which a new picture with a usable wrist arrived */
     public boolean newPicture() { return newPic; }

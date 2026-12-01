@@ -61,6 +61,7 @@ public final class FishLabScene implements Scene {
 
     // detectors share one ActiveWrist
     private final ActiveWrist aw = new ActiveWrist();
+    private float lockUntil;
     private final CastDetect cast = new CastDetect(aw);
     private final WiggleDetect wig = new WiggleDetect(aw);
     private final PullDetect pull = new PullDetect(aw);
@@ -228,6 +229,12 @@ public final class FishLabScene implements Scene {
             resetMode();
             env.sfx("select");
         }
+        if (mode == FOLLOW || mode == FOLLOW2) {
+            // choose the winding hand: Left / Right = that side of the screen, Up = automatic (the hand that winds)
+            if (f.input.pressed(KeyEvent.KEYCODE_DPAD_LEFT)) aw.forceSide(ActiveWrist.LEFT);
+            else if (f.input.pressed(KeyEvent.KEYCODE_DPAD_RIGHT)) aw.forceSide(ActiveWrist.RIGHT);
+            else if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) aw.forceSide(-1);
+        }
         if (f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
                 || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PAUSE)) {
             showLag = !showLag;
@@ -270,7 +277,8 @@ public final class FishLabScene implements Scene {
         pull.update(p, tMs, dt);
         cyc.update(p, tMs, dt);
         // while the hand is winding, keep it as the active wrist: the other hand cannot steal the ring in the follow modes
-        if (mode == FOLLOW || mode == FOLLOW2) aw.lock(cyc.rate() > 0.15f);
+        if (cyc.rate() > 0.15f) lockUntil = time + 1.5f;
+        if (mode == FOLLOW || mode == FOLLOW2) aw.lock(time < lockUntil);
         follow1.update(p, tMs, dt);
         follow2.update(p, tMs, dt);
         int early = pull.earlyPulls();
@@ -487,7 +495,9 @@ public final class FishLabScene implements Scene {
         panel[7] = sb.toString();
         sb.setLength(0);
         sb.append("lag ").append((int) lagMs).append(" ms   pictures ").append(picsPerSec).append("/s   wrist ")
-                .append(aw.side() == ActiveWrist.LEFT ? "left" : "right").append(" (switches ").append(aw.switchCount()).append(")");
+                .append(aw.side() == ActiveWrist.LEFT ? "left" : "right")
+                .append(mode == FOLLOW || mode == FOLLOW2 ? (aw.forcedSide() < 0 ? " [auto: Left/Right picks]" : " [fixed: Up = auto]") : "")
+                .append(" (switches ").append(aw.switchCount()).append(")");
         lagLine = sb.toString();
         sb.setLength(0);
         switch (mode) {
