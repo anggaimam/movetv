@@ -33,7 +33,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     private final Object fxLock;
 
     private int terrainProg, skyProg;
-    private int tVp, tEye, tFogNear, tFogFar, tFogColor, tTex, tTexOn, tGround, sTop, sHorizon, sHorizonY;
+    private int tVp, tEye, tFogNear, tFogFar, tFogColor, tTex, tTexOn, tGround, tNear, tNearOn, tNearG, sTop, sHorizon, sHorizonY;
     private FloatBuffer quad;
     private int surfaceW, surfaceH;
     private boolean lowQuality;
@@ -126,6 +126,9 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         tTex = GlUtil.loc(terrainProg, "uTex");
         tTexOn = GlUtil.loc(terrainProg, "uTexOn");
         tGround = GlUtil.loc(terrainProg, "uGround");
+        tNear = GlUtil.loc(terrainProg, "uNear");
+        tNearOn = GlUtil.loc(terrainProg, "uNearOn");
+        tNearG = GlUtil.loc(terrainProg, "uNearG");
         sTop = GlUtil.loc(skyProg, "uTop");
         sHorizon = GlUtil.loc(skyProg, "uHorizon");
         sHorizonY = GlUtil.loc(skyProg, "uHorizonY");
@@ -184,7 +187,12 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform1f(tFogFar, look.fogFar);
         GLES20.glUniform3fv(tFogColor, 1, look.horizon, 0);
         TerrainTexture gt = terrain.texture();
+        gt.update(eye[0], eye[2]);
         boolean texOn = gt.bind();
+        boolean nearOn = texOn && gt.bindNear();
+        GLES20.glUniform1i(tNearG, 1);
+        GLES20.glUniform3f(tNear, gt.nearOriginX(), gt.nearOriginZ(), gt.nearInvSize());
+        GLES20.glUniform1f(tNearOn, nearOn ? 1f : 0f);
         GLES20.glUniform1i(tGround, 0);
         GLES20.glUniform3f(tTex, gt.originX(), gt.originX(), gt.invSize());
         GLES20.glUniform1f(tTexOn, texOn ? 1f : 0f);
@@ -196,6 +204,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         }
         long s2 = System.nanoTime();
         if (frame.far && !(lowQuality && quality.step() >= 2)) {
+            GLES20.glUniform1f(tNearOn, 0f);
             GLES20.glUniform1f(tTexOn, 0f);   // the far ring keeps its own vertex colours
             tris += far.draw(0, 1);
             calls++;

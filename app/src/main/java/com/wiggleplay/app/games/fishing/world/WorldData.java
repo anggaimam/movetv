@@ -229,6 +229,25 @@ public final class WorldData {
     }
 
     /**
+     * How much of a mask bit is around the point, smooth between the 2 m cells (bilinear over the cell centres), so edges drawn from
+     * it are not stair steps.
+     * @param bit one {@code M_*} bit
+     * @return 0 (none) .. 1 (all)
+     */
+    public float maskCover(float x, float z, int bit) {
+        float u = gm.u(x), v = gm.v(z);
+        int i0 = (int) Math.floor(u), j0 = (int) Math.floor(v);
+        float fu = u - i0, fv = v - j0;
+        float a = bitAt(i0, j0, bit), b = bitAt(i0 + 1, j0, bit), c = bitAt(i0, j0 + 1, bit), d = bitAt(i0 + 1, j0 + 1, bit);
+        return (a + (b - a) * fu) * (1f - fv) + (c + (d - c) * fu) * fv;
+    }
+
+    private float bitAt(int i, int j, int bit) {
+        if (i < 0 || j < 0 || i >= gm.w || j >= gm.h) return 0f;
+        return (mq[j * gm.w + i] & bit) != 0 ? 1f : 0f;
+    }
+
+    /**
      * Signed distance to the shore.
      * @return metres, water negative, land positive; the nearest edge value outside the grid
      */

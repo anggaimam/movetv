@@ -39,6 +39,10 @@ public final class TerrainPalette {
                 ((light >> 16) & 255) / 255f, ((light >> 8) & 255) / 255f, (light & 255) / 255f};
     }
 
+    private static float edge(WorldData wd, float x, float z, int bit) {
+        return smooth(wd.maskCover(x, z, bit), 0.4f, 0.6f);
+    }
+
     private static float smooth(float v, float e0, float e1) {
         float t = Math.max(0f, Math.min(1f, (v - e0) / (e1 - e0)));
         return t * t * (3f - 2f * t);
@@ -118,7 +122,6 @@ public final class TerrainPalette {
      */
     public float albedo(WorldData wd, float x, float z, float h, float ny, float[] out) {
         float shore = wd.shoreDist(x, z);
-        int mask = wd.maskAt(x, z);
         float slope = ny > 0.05f ? (float) Math.sqrt(Math.max(0f, 1f - ny * ny)) / ny : 20f;
         float t = 0.25f + 0.5f * noise(x * 0.06f, z * 0.06f) + 0.25f * noise(x * 0.31f + 17f, z * 0.31f - 9f);
         float bake = 1f;
@@ -134,13 +137,14 @@ public final class TerrainPalette {
             mix(a, ROCK, smooth(h, ROCK_H - 20f, ROCK_H + 20f));
             mix(a, SNOW, smooth(h, SNOW_H - 10f, SNOW_H + 10f) * (1f - smooth(slope, 0.8f, 1.2f)));
             mix(a, ROCK, smooth(slope, 0.75f, 1.15f) * (1f - smooth(h, SNOW_H + 40f, SNOW_H + 80f) * 0.0f));
-            if ((mask & WorldData.M_SAND) != 0) mix(a, SAND, 1f);
-            else if (shore < 3f) mix(a, SAND, 0.65f * (1f - smooth(shore, 0.5f, 3f)));
-            if ((mask & WorldData.M_TRAIL) != 0) mix(a, SOIL, 0.9f);
-            if ((mask & WorldData.M_ROAD) != 0) mix(a, ROAD, 1f);
-            if ((mask & WorldData.M_BUILDING) != 0) mix(a, BUILD, 1f);
-            if ((mask & WorldData.M_PIER) != 0) mix(a, WOOD, 1f);
-            if ((mask & WorldData.M_FALL) != 0) mix(a, FALL, 1f);
+            // the mask is 2 m cells; its bilinear cover with a soft threshold gives smooth edges instead of stair steps
+            float shoreSand = shore < 3f ? 0.65f * (1f - smooth(shore, 0.5f, 3f)) : 0f;
+            mix(a, SAND, Math.max(edge(wd, x, z, WorldData.M_SAND), shoreSand));
+            mix(a, SOIL, 0.9f * edge(wd, x, z, WorldData.M_TRAIL));
+            mix(a, ROAD, edge(wd, x, z, WorldData.M_ROAD));
+            mix(a, BUILD, edge(wd, x, z, WorldData.M_BUILDING));
+            mix(a, WOOD, edge(wd, x, z, WorldData.M_PIER));
+            mix(a, FALL, edge(wd, x, z, WorldData.M_FALL));
         }
         for (int i = 0; i < 3; i++) out[i] = a[i] + (a[i + 3] - a[i]) * t;
         return bake;
