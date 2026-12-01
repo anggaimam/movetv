@@ -33,7 +33,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     private final Object fxLock;
 
     private int terrainProg, skyProg;
-    private int tVp, tEye, tFogNear, tFogFar, tFogColor, sTop, sHorizon, sHorizonY;
+    private int tVp, tEye, tFogNear, tFogFar, tFogColor, tTex, tTexOn, tGround, sTop, sHorizon, sHorizonY;
     private FloatBuffer quad;
     private int surfaceW, surfaceH;
     private boolean lowQuality;
@@ -123,6 +123,9 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         tFogNear = GlUtil.loc(terrainProg, "uFogNear");
         tFogFar = GlUtil.loc(terrainProg, "uFogFar");
         tFogColor = GlUtil.loc(terrainProg, "uFogColor");
+        tTex = GlUtil.loc(terrainProg, "uTex");
+        tTexOn = GlUtil.loc(terrainProg, "uTexOn");
+        tGround = GlUtil.loc(terrainProg, "uGround");
         sTop = GlUtil.loc(skyProg, "uTop");
         sHorizon = GlUtil.loc(skyProg, "uHorizon");
         sHorizonY = GlUtil.loc(skyProg, "uHorizonY");
@@ -180,6 +183,11 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         GLES20.glUniform1f(tFogNear, look.fogNear);
         GLES20.glUniform1f(tFogFar, look.fogFar);
         GLES20.glUniform3fv(tFogColor, 1, look.horizon, 0);
+        TerrainTexture gt = terrain.texture();
+        boolean texOn = gt.bind();
+        GLES20.glUniform1i(tGround, 0);
+        GLES20.glUniform3f(tTex, gt.originX(), gt.originX(), gt.invSize());
+        GLES20.glUniform1f(tTexOn, texOn ? 1f : 0f);
         if (frame.terrain) {
             terrain.draw(vp, eye[0], eye[2], 0, 1);
             tris += terrain.terrainTris();
@@ -188,6 +196,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         }
         long s2 = System.nanoTime();
         if (frame.far && !(lowQuality && quality.step() >= 2)) {
+            GLES20.glUniform1f(tTexOn, 0f);   // the far ring keeps its own vertex colours
             tris += far.draw(0, 1);
             calls++;
         }

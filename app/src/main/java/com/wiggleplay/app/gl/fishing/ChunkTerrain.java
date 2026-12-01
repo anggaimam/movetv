@@ -62,6 +62,12 @@ public final class ChunkTerrain {
     private int builds, visibleTris, draws, pendingNear;
     private int budget = 24000;
     private volatile boolean stopped;
+    private final TerrainTexture texture;
+
+    /** @return the baked colour texture of the ground */
+    public TerrainTexture texture() {
+        return texture;
+    }
 
     /**
      * Creates the terrain (no GL calls yet).
@@ -72,6 +78,8 @@ public final class ChunkTerrain {
         this.wd = wd;
         this.stats = stats;
         lod = new ChunkLod(wd);
+        texture = new TerrainTexture(wd);
+        texture.start();
         slots = lod.n * lod.n * ChunkLod.LEVELS;
         nb = lod.n / B;
         blockGpu = new Gpu[nb * nb];
@@ -112,6 +120,7 @@ public final class ChunkTerrain {
 
     /** Frees the GPU objects of a lost context (the CPU side stays). */
     public void onContextLost() {
+        texture.onContextLost();
         for (int i = 0; i < slots; i++) {
             gpu[i] = null;
             requested[i] = false;
@@ -229,7 +238,7 @@ public final class ChunkTerrain {
             public void run() {
                 try {
                     if (stopped) return;
-                    ChunkBuilder builder = new ChunkBuilder(wd);
+                    ChunkBuilder builder = new ChunkBuilder(wd).setShadeOnly(true);
                     ChunkMesh[] parts = new ChunkMesh[B * B];
                     int tv = 0, ti = 0;
                     float minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
@@ -291,7 +300,7 @@ public final class ChunkTerrain {
             public void run() {
                 try {
                     if (stopped) return;
-                    if (builder == null) builder = new ChunkBuilder(wd);
+                    if (builder == null) builder = new ChunkBuilder(wd).setShadeOnly(true);
                     long t = System.nanoTime();
                     ChunkMesh m = builder.build(lod, fi, fj, fl);
                     stats.setLastBuildMs((System.nanoTime() - t) / 1e6f);
@@ -475,7 +484,7 @@ public final class ChunkTerrain {
 
     /** @return true when everything within 250 m has some mesh (the first image can be shown) */
     public boolean isReady() {
-        return frameNo > 0 && pendingNear == 0 && (blocksLoaded >= blocksWanted || frameNo > 300);
+        return frameNo > 0 && texture.isDone() && pendingNear == 0 && (blocksLoaded >= blocksWanted || frameNo > 300);
     }
 
     /** @return the reach scale of the budget feedback */

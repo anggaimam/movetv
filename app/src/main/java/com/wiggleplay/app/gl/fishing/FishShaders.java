@@ -10,12 +10,18 @@ final class FishShaders {
             + "uniform vec3 uEye;\n"
             + "uniform float uFogNear;\n"
             + "uniform float uFogFar;\n"
+            + "uniform vec3 uTex;\n"      // texture origin x, origin z, 1 / covered width; the w switch is uTexOn
+            + "uniform float uTexOn;\n"
             + "attribute vec3 aPos;\n"
             + "attribute vec3 aCol;\n"
             + "varying vec3 vCol;\n"
             + "varying float vFog;\n"
+            + "varying float vOn;\n"
+            + "varying highp vec2 vUv;\n"
             + "void main() {\n"
             + "  vCol = aCol;\n"
+            + "  vOn = uTexOn;\n"
+            + "  vUv = (aPos.xz - uTex.xy) * uTex.z;\n"
             + "  float d = length(aPos - uEye);\n"
             + "  float f = clamp((d - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);\n"
             + "  vFog = f * f;\n"
@@ -25,10 +31,14 @@ final class FishShaders {
     static final String TERRAIN_FS =
             "precision mediump float;\n"
             + "uniform vec3 uFogColor;\n"
+            + "uniform sampler2D uGround;\n"
             + "varying vec3 vCol;\n"
             + "varying float vFog;\n"
+            + "varying float vOn;\n"
+            + "varying highp vec2 vUv;\n"
             + "void main() {\n"
-            + "  gl_FragColor = vec4(mix(vCol, uFogColor, vFog), 1.0);\n"
+            + "  vec3 c = vCol * mix(vec3(1.0), texture2D(uGround, vUv).rgb, vOn);\n"
+            + "  gl_FragColor = vec4(mix(c, uFogColor, vFog), 1.0);\n"
             + "}\n";
 
     /** Sky: a full-screen gradient from the horizon colour up to the top colour; no depth. */

@@ -78,6 +78,45 @@ public final class TerrainPalette {
      * @param out receives r, g, b in 0..1 (length at least 3)
      */
     public void colour(WorldData wd, float x, float z, float h, float nx, float ny, float nz, float ao, float[] out) {
+        float bake = albedo(wd, x, z, h, ny, out);
+        float shade = shadeOf(bake, nx, ny, nz, ao);
+        for (int i = 0; i < 3; i++) {
+            float c = out[i] * shade;
+            out[i] = c > 1f ? 1f : (c < 0f ? 0f : c);
+        }
+    }
+
+    /**
+     * The light and occlusion factor of a point (the part of {@link #colour} that is smooth over the mesh).
+     * @param wd the world
+     * @param x east
+     * @param z south
+     * @param nx surface normal x
+     * @param ny surface normal y
+     * @param nz surface normal z
+     * @param ao occlusion factor
+     * @return the factor, 0 .. about 1.3 (not clamped)
+     */
+    public float shade(WorldData wd, float x, float z, float nx, float ny, float nz, float ao) {
+        return shadeOf(wd.shoreDist(x, z) < 0f ? 0.75f : 1f, nx, ny, nz, ao);
+    }
+
+    private static float shadeOf(float bake, float nx, float ny, float nz, float ao) {
+        float ndl = Math.max(0f, -(nx * SX + ny * SY + nz * SZ) / SL);
+        return bake * (0.55f + 0.55f * ndl) * ao;
+    }
+
+    /**
+     * The colour of a terrain point without light (what the colour texture holds).
+     * @param wd the world
+     * @param x east
+     * @param z south
+     * @param h height above the lake
+     * @param ny surface normal y
+     * @param out receives r, g, b in 0..1
+     * @return the bake factor the shade uses (0.75 on the lake bed, else 1)
+     */
+    public float albedo(WorldData wd, float x, float z, float h, float ny, float[] out) {
         float shore = wd.shoreDist(x, z);
         int mask = wd.maskAt(x, z);
         float slope = ny > 0.05f ? (float) Math.sqrt(Math.max(0f, 1f - ny * ny)) / ny : 20f;
@@ -103,12 +142,7 @@ public final class TerrainPalette {
             if ((mask & WorldData.M_PIER) != 0) mix(a, WOOD, 1f);
             if ((mask & WorldData.M_FALL) != 0) mix(a, FALL, 1f);
         }
-        float ndl = Math.max(0f, -(nx * SX + ny * SY + nz * SZ) / SL);
-        float shade = bake * (0.55f + 0.55f * ndl) * ao;
-        for (int i = 0; i < 3; i++) {
-            float c = a[i] + (a[i + 3] - a[i]) * t;
-            c *= shade;
-            out[i] = c > 1f ? 1f : (c < 0f ? 0f : c);
-        }
+        for (int i = 0; i < 3; i++) out[i] = a[i] + (a[i + 3] - a[i]) * t;
+        return bake;
     }
 }

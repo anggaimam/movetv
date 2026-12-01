@@ -15,6 +15,17 @@ public final class ChunkBuilder {
     private final WorldData wd;
     private final TerrainPalette palette = new TerrainPalette();
     private final float[] n = new float[3], c = new float[3];
+    private boolean shadeOnly;
+
+    /**
+     * Makes the vertex colour only the light (grey, may exceed 1); the colour then comes from the {@link TerrainTexture}.
+     * @param on true to store the shade only
+     * @return this
+     */
+    public ChunkBuilder setShadeOnly(boolean on) {
+        shadeOnly = on;
+        return this;
+    }
 
     /**
      * Creates a builder (not thread safe: one per thread).
@@ -64,7 +75,14 @@ public final class ChunkBuilder {
                         + wd.heightAt(x + AO_STEP, z - AO_STEP) + wd.heightAt(x - AO_STEP, z + AO_STEP);
                 avg /= 8f;
                 float ao = Math.max(0.65f, Math.min(1.08f, 1f + 0.06f * (h - avg)));
-                palette.colour(wd, x, z, h, n[0], n[1], n[2], ao, c);
+                if (shadeOnly) {
+                    float sh = palette.shade(wd, x, z, n[0], n[1], n[2], ao);
+                    c[0] = sh;
+                    c[1] = sh;
+                    c[2] = sh;
+                } else {
+                    palette.colour(wd, x, z, h, n[0], n[1], n[2], ao, c);
+                }
                 v[o++] = x;
                 v[o++] = h;
                 v[o++] = z;
