@@ -16,6 +16,10 @@ public final class FishFrame {
     public static final int RIBBONS = 3, RIB_PTS = 30, RIB_F = 6;
     public final float[] rib = new float[RIBBONS * RIB_PTS * RIB_F];
     public final int[] ribN = new int[RIBBONS];
+    /** Foam grains on the water (the wake): x, y, z, size (half width, m), alpha, seed per grain. */
+    public static final int FOAM = 1100;
+    public final float[] foam = new float[FOAM * 6];
+    public int foamN;
     /** The ship: draw it, where (hull origin at the water line), heading, pitch (bow up), roll, lamp 0..1. */
     public boolean boat;
     public float shipX, shipY, shipZ, shipYaw, shipPitch, shipRoll, lamp;
@@ -51,6 +55,8 @@ public final class FishFrame {
         camRoll = o.camRoll;
         System.arraycopy(o.rib, 0, rib, 0, rib.length);
         System.arraycopy(o.ribN, 0, ribN, 0, RIBBONS);
+        foamN = o.foamN;
+        System.arraycopy(o.foam, 0, foam, 0, foamN * 6);
         boat = o.boat;
         shipX = o.shipX;
         shipY = o.shipY;
