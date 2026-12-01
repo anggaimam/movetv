@@ -232,7 +232,7 @@ final class DressGl {
         emitStatic(p);
         if (world.hotelGroundY > 1f) {
             MeshBuilder h = new MeshBuilder();
-            HotelMesh.build(world.hotelX, world.hotelZ, world.hotelGroundY, h);
+            HotelMesh.build(world.hotelX, world.hotelZ, world.hotelPadY(), h);
             emitStatic(h);
         }
     }

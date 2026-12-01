@@ -46,8 +46,11 @@ public final class WorldData {
 
     /** Start of the boat (metres) and its yaw in degrees (0 = heading +z, 90 = heading +x). */
     public float startX, startZ, startYawDeg;
-    /** The terrain around the hotel is levelled to its ground height inside {@link #PATCH_FLAT} metres and blended out to {@link #PATCH_OUTER}. */
-    public static final float PATCH_FLAT = 20f, PATCH_OUTER = 34f;
+    /**
+     * The hotel stands on a knoll: the ground is levelled {@link #PATCH_RAISE} m above the exported height (the export smooths the bluff
+     * away) inside {@link #PATCH_FLAT} metres and blended out to the terrain at {@link #PATCH_OUTER}.
+     */
+    public static final float PATCH_FLAT = 24f, PATCH_OUTER = 75f, PATCH_RAISE = 8f;
     private boolean patchOn;
     /** The hotel marker. */
     public float hotelX, hotelZ, hotelGroundY;
@@ -195,6 +198,11 @@ public final class WorldData {
      * @param z south, metres
      * @return metres; the far ring outside the play grid; 0 outside both
      */
+    /** @return the height of the hotel's levelled pad (the top of the knoll), or 0 when there is no hotel */
+    public float hotelPadY() {
+        return patchOn ? hotelGroundY + PATCH_RAISE : 0f;
+    }
+
     public float heightAt(float x, float z) {
         float h;
         if (gh.inside(x, z)) h = bilinearH(gh, hq, hMin, hMax, x, z);
@@ -205,10 +213,11 @@ public final class WorldData {
             float d2 = dx * dx + dz * dz;
             if (d2 < PATCH_OUTER * PATCH_OUTER) {
                 float d = (float) Math.sqrt(d2);
-                if (d <= PATCH_FLAT) return hotelGroundY;
+                float pad = hotelGroundY + PATCH_RAISE;
+                if (d <= PATCH_FLAT) return pad;
                 float t = (d - PATCH_FLAT) / (PATCH_OUTER - PATCH_FLAT);
                 t = t * t * (3f - 2f * t);
-                h = hotelGroundY + (h - hotelGroundY) * t;
+                h = pad + (h - pad) * t;
             }
         }
         return h;

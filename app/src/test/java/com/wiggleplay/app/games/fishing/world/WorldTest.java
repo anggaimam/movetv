@@ -38,7 +38,7 @@ public class WorldTest {
         Random r = new Random(1);
         for (int i = 0; i < 500; i++) {
             float x = -240f + r.nextFloat() * 480f, z = -240f + r.nextFloat() * 480f;
-            if (Math.hypot(x - 150f, z) < 40f) continue;   // the hotel height patch lives here
+            if (Math.hypot(x - 150f, z) < 80f) continue;   // the hotel height patch lives here
             assertEquals(plane.at(x, z), w.heightAt(x, z), 0.01f);
         }
         float[] n = new float[3];
@@ -53,14 +53,14 @@ public class WorldTest {
         WorldData w = TestWorld.build(TestWorld.heightFile("FHM1", 128, 4f, -256f, plane));
         for (int i = 0; i < 36; i++) {
             double a = i * Math.PI / 18.0;
-            assertEquals(30f, w.heightAt(150f + (float) (19.9 * Math.cos(a)), (float) (19.9 * Math.sin(a))), 1e-3f);
-            assertEquals(plane.at(150f + (float) (34.5 * Math.cos(a)), (float) (34.5 * Math.sin(a))),
-                    w.heightAt(150f + (float) (34.5 * Math.cos(a)), (float) (34.5 * Math.sin(a))), 0.01f);
+            assertEquals(w.hotelPadY(), w.heightAt(150f + (float) (23.9 * Math.cos(a)), (float) (23.9 * Math.sin(a))), 1e-3f);
+            assertEquals(plane.at(150f + (float) (75.5 * Math.cos(a)), (float) (75.5 * Math.sin(a))),
+                    w.heightAt(150f + (float) (75.5 * Math.cos(a)), (float) (75.5 * Math.sin(a))), 0.01f);
         }
         float prev = w.heightAt(170f, 0f);
-        for (float d = 20f; d <= 34f; d += 0.5f) {                       // no step anywhere in the blend ring
+        for (float d = 24f; d <= 75f; d += 0.5f) {                       // no step anywhere in the blend ring
             float h = w.heightAt(150f + d, 0f);
-            assertTrue(Math.abs(h - prev) < 2.5f);
+            assertTrue(Math.abs(h - prev) < 1.5f);
             prev = h;
         }
     }
@@ -70,7 +70,7 @@ public class WorldTest {
         WorldData w = TestWorld.lake();
         // the test play grid is +/-256 m, the far grid +/-400 m
         assertTrue(Math.abs(w.heightAt(380f, 0f) - TestWorld.height(380f, 0f)) < 3f);
-        assertTrue(Math.abs(w.heightAt(200f, 0f) - TestWorld.height(200f, 0f)) < 0.5f);
+        assertTrue(Math.abs(w.heightAt(-200f, 0f) - TestWorld.height(-200f, 0f)) < 0.5f);
         assertEquals(0f, w.heightAt(5000f, 0f), 0f);
     }
 
