@@ -44,7 +44,7 @@ public final class FishLabScene implements Scene {
             "Shake one hand up and down, small and quick.",
             "When the ! shows, pull the hand up fast (2 seconds).",
             "Turn a hand in circles like winding a reel: about 1 turn a second.",
-            "Wind the reel and keep the green zone on the fish by moving the winding hand left and right.",
+            "Keep the green zone on the fish by moving one hand left and right. Winding circles also work.",
             "Wind with one hand, point at the fish with the other hand.",
             "Just stand, jump and cheer. Nothing should fire."};
 
@@ -63,6 +63,7 @@ public final class FishLabScene implements Scene {
     private final ActiveWrist aw = new ActiveWrist();
     private float lockUntil;
     private boolean released;
+    private float followX0;
     private final CastDetect cast = new CastDetect(aw);
     private final WiggleDetect wig = new WiggleDetect(aw);
     private final PullDetect pull = new PullDetect(aw);
@@ -172,6 +173,7 @@ public final class FishLabScene implements Scene {
     private void resetMode() {
         aw.forceSide(-1);
         released = false;
+        followX0 = aw.relX();
         aw.reset();
         cast.reset();
         wig.reset();
@@ -286,7 +288,8 @@ public final class FishLabScene implements Scene {
         if (cyc.rate() > 0.15f) lockUntil = time + 6f;
         if (mode == FOLLOW || mode == FOLLOW2) aw.lock(time < lockUntil);
         // one-hand follow: the hand that starts winding is pinned (the other wrist cannot take over); Up releases it
-        if (mode == FOLLOW && cyc.rate() > 0.15f && aw.forcedSide() < 0 && !released) aw.forceSide(aw.side());
+        if (mode == FOLLOW && aw.forcedSide() < 0 && !released && aw.valid()
+                && (cyc.rate() > 0.15f || Math.abs(aw.relX() - followX0) > 0.4f)) aw.forceSide(aw.side());
         if (mode != FOLLOW) released = false;
         follow1.update(p, tMs, dt);
         follow2.update(p, tMs, dt);

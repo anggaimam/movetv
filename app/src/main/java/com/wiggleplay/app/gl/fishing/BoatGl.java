@@ -56,13 +56,16 @@ final class BoatGl {
             + "  return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }\n"
             + "void main() {\n"
             + "  float u = abs(vQ.x);\n"
-            + "  vec2 p = vec2(vQ.x * 0.9 + vQ.z, vQ.y * 0.55);\n"
-            + "  float n = vn(p) * 0.6 + vn(p * 2.3 + 5.0) * 0.4;\n"
-            + "  float core = 1.0 - smoothstep(0.55, 1.0, u);\n"
-            + "  float thr = mix(0.28, 0.58, 1.0 - vA);\n"
+            + "  vec2 p = vec2(vQ.x * 2.2 + vQ.z, vQ.y * 1.7);\n"
+            + "  float n = vn(p) * 0.6 + vn(p * 2.7 + 5.0) * 0.4;\n"
+            + "  float core = 1.0 - smoothstep(0.35, 1.0, u);\n"
+            + "  float thr = mix(0.30, 0.62, 1.0 - vA);\n"
             + "  float body = smoothstep(thr, thr + 0.12, n * 0.75 + core * 0.55);\n"
-            + "  float a = body * core * clamp(vA * 1.6, 0.0, 1.0);\n"
-            + "  vec3 col = mix(vec3(0.66, 0.86, 0.96), vec3(1.0), clamp(n * 1.2 + 0.2, 0.0, 1.0));\n"
+            + "  float bub = smoothstep(0.70, 0.84, vn(p * 4.5 + 13.0));\n"
+            + "  float a = max(body, 0.4 * core) * core * clamp(vA * 1.6, 0.0, 1.0);\n"
+            + "  a = max(a, bub * core * vA * 0.9);\n"
+            + "  vec3 col = mix(vec3(0.62, 0.82, 0.95), vec3(1.0), clamp(n * 1.3 + 0.1, 0.0, 1.0));\n"
+            + "  col = mix(col * mix(0.82, 1.0, core), vec3(1.0), bub);\n"
             + "  gl_FragColor = vec4(col, a);\n}\n";
 
     private final BoatAssets assets;

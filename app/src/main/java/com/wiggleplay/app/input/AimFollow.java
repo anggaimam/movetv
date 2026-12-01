@@ -77,6 +77,7 @@ public final class AimFollow {
         if (twoHand && aw.newPicture() && p != null && p.present) pickOther(p);
         float raw = cycle.centreX();
         if (twoHand && haveOther) raw = other;
+        else if (!twoHand && cycle.rate() < 0.15f && aw.valid()) raw = Math.max(-1f, Math.min(1f, aw.relX() / AIM_DIV));   // not winding: the wrist itself points
         if (!init) {
             init = true;
             smooth = raw;
