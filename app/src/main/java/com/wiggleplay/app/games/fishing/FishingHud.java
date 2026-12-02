@@ -56,9 +56,10 @@ final class FishingHud {
      * @param s the session
      * @param hints whether the "what to do" pictures stay up for the lure
      * @param brief whether they show for the first two seconds of the lure
+     * @param showTarget whether the ring on the water shows where the fish are
      * @param dt seconds since the last frame
      */
-    void draw(Canvas c, FishingSession s, boolean hints, boolean brief, float dt) {
+    void draw(Canvas c, FishingSession s, boolean hints, boolean brief, boolean showTarget, float dt) {
         FishingLogic lg = s.logic();
         FishingState st = lg.state();
         if (st != lastState) {
@@ -130,6 +131,22 @@ final class FishingHud {
             }
         }
 
+        // where the fish are: a pulsing ring on the water (Easy and Medium, until the lure is in)
+        if (showTarget && (st == FishingState.READY || st == FishingState.CHARGING || st == FishingState.CAST)) {
+            s.project(s.schoolX(), 0f, s.schoolZ(), p);
+            if (p[2] > 0f) {
+                float rr = Math.max(50f, Math.min(520f, 7f * 935f / p[2]));
+                float pulse = 0.5f + 0.5f * (float) Math.sin(s.time() * 4f);
+                line.setStrokeWidth(8f);
+                line.setColor(((int) (110 + 100 * pulse) << 24) | 0xFFFFFF);
+                rect.set(p[0] - rr, p[1] - rr * 0.32f, p[0] + rr, p[1] + rr * 0.32f);
+                c.drawOval(rect, line);
+                line.setStrokeWidth(4f);
+                rect.set(p[0] - rr * 0.6f, p[1] - rr * 0.19f, p[0] + rr * 0.6f, p[1] + rr * 0.19f);
+                c.drawOval(rect, line);
+                Theme.drawCentered(c, "Fish are here! Cast to the ring", p[0], p[1] - rr * 0.32f - 24f, 40f, 0xFFFFFFFF);
+            }
+        }
         // cast ring
         if ((st == FishingState.READY || st == FishingState.CHARGING)) {
             float cx = Stage.W / 2f, cy = 830f, r = 110f;

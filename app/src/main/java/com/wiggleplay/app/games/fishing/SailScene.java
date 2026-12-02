@@ -96,7 +96,8 @@ public final class SailScene implements Scene {
     private Difficulty difficulty = Difficulty.MEDIUM;
     private int level = 2;
     private boolean inTackle, rulesPending, visitOn;
-    private float visitEndT, lastDt;
+    private float visitEndT, lastDt, rippleT;
+    private final float[] bProj = new float[16], bView = new float[16], bVp = new float[16], bEye = new float[3], bTgt = new float[3], bUp = {0f, 1f, 0f};
     private final int[] caught = new int[Species.values().length];
     private int newMask;
     private final FishCard cardArt = new FishCard();
@@ -313,8 +314,28 @@ public final class SailScene implements Scene {
         inTackle = false;
         flow.tackleDone();
         SpotPlanner.Spot here = plan.spots.get(approach.active());
+        placeSchool(here, rod);
         session.begin(difficulty, here, pov, rod, lure);
         visitOn = true;
+    }
+
+    /** Moves the school to open water straight ahead of the child, inside the cast reach of the rod, so it is always in the picture. */
+    private void placeSchool(SpotPlanner.Spot sp, Rod rod) {
+        float dx = pov.targetX - pov.eyeX, dz = pov.targetZ - pov.eyeZ;
+        float len = (float) Math.sqrt(dx * dx + dz * dz);
+        if (len < 0.01f) return;
+        dx /= len;
+        dz /= len;
+        float want = rod.range * 0.65f;
+        float[] tries = {want, want * 0.8f, want * 0.6f, 11f, 8f};
+        for (float k : tries) {
+            float x = pov.eyeX + dx * k, z = pov.eyeZ + dz * k;
+            if (world.shoreDist(x, z) < -6f && world.depthAt(x, z) > 1.2f) {
+                sp.x = x;
+                sp.z = z;
+                return;
+            }
+        }
     }
 
     private void endVisit() {
@@ -430,7 +451,12 @@ public final class SailScene implements Scene {
             if (!shoreDone) runShoreTest();
         }
         if (!attached) return;
-        String act = hud.update(approach == null || approach.timerRunning() ? dt : 0f, f);
+        boolean ready = gl.terrainReady();
+        if (ready && !started) {
+            started = true;
+            newRound();   // the countdown only starts once the lake is drawn
+        }
+        String act = !started ? null : hud.update(approach == null || (approach.timerRunning() && !inTackle) ? dt : 0f, f);
         if ("back".equals(act) || "home".equals(act)) {
             env.go("gameselect", SceneArgs.EMPTY);
             return;
@@ -488,11 +514,6 @@ public final class SailScene implements Scene {
         steerShown = s;
         if (Math.abs(s) > 0.5f) leaned = true;
 
-        boolean ready = gl.terrainReady();
-        if (ready && !started) {
-            started = true;
-            newRound();
-        }
         boolean sail = started && hud.running();
         clock += dt;
         if (sail) updateSpots(dt);
@@ -536,7 +557,16 @@ public final class SailScene implements Scene {
             frame.targetZ = pov.targetZ;
             frame.fovY = 60f;
             frame.camRoll = 0f;
-            if (game && visitOn && sail) session.update(dt, f, pov);
+            if (game && visitOn && sail) {
+                session.update(dt, f, pov);
+                rippleT -= dt;
+                if (rippleT <= 0f) {
+                    rippleT = 0.7f + rnd.nextFloat() * 0.9f;
+                    SpotPlanner.Spot sp = plan.spots.get(approach.active());
+                    gl.ripple(sp.x + (rnd.nextFloat() - 0.5f) * 8f, sp.z + (rnd.nextFloat() - 0.5f) * 8f);
+                    if (rnd.nextInt(3) == 0) gl.splash(sp.x + (rnd.nextFloat() - 0.5f) * 6f, sp.z + (rnd.nextFloat() - 0.5f) * 6f, 0.35f);
+                }
+            }
         }
         if (plan != null) {
             spotView.setCamera(frame);
@@ -556,6 +586,7 @@ public final class SailScene implements Scene {
         System.arraycopy(birds.data, 0, frame.bird, 0, frame.birdN * FishFrame.BIRD_F);
         view.update(dt, boat, clock, Math.max(lamp, day.lamp), nearShore, frame);
         frame.dressMask = 7;
+        if (game && approach.firstPerson()) frame.boat = false;   // the mast would stand in the picture
         if (benchOn) {
             int ph = Math.min(BENCH.length - 1, (int) (benchT / BENCH_PHASE_S));
             float into = benchT - ph * BENCH_PHASE_S;
@@ -748,7 +779,7 @@ public final class SailScene implements Scene {
             return;
         }
         if (approach.firstPerson() && visitOn) {
-            fhud.draw(c, session, difficulty == Difficulty.EASY, difficulty == Difficulty.MEDIUM || (difficulty == Difficulty.HARD && env.profile != null && env.profile.fishBook() != 0), lastDt);
+            fhud.draw(c, session, difficulty == Difficulty.EASY, difficulty == Difficulty.MEDIUM || (difficulty == Difficulty.HARD && env.profile != null && env.profile.fishBook() != 0), difficulty != Difficulty.HARD, lastDt);
             spotView.drawWipe(c, approach.wipe());
             drawSun(c);
             return;
@@ -758,6 +789,7 @@ public final class SailScene implements Scene {
             return;
         }
         spotView.drawLabels(c, plan.spots, clues, !hardLabels);
+        if (approach.phase() == ApproachController.Phase.SAIL) drawBeacons(c);
         if (approach.phase() == ApproachController.Phase.SAIL && approach.ringSpot() >= 0) {
             spotView.drawRing(c, plan.spots.get(approach.ringSpot()), approach.ringProgress(), clock);
         }
@@ -766,17 +798,86 @@ public final class SailScene implements Scene {
         drawSun(c);
         if (anchored && hud.phase() == Hud.PLAYING && approach.phase() == ApproachController.Phase.SAIL) {
             Theme.drawBanner(c, "Hands up to sail on", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
-            figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+            figure.draw(c, HowToPose.ARMS_UP, 230f, 1040f, 250f, HowToFigure.BLUE);
         } else if (leaned && brakeHint < 50f && introT > 8f && introT < 40f && approach.phase() == ApproachController.Phase.SAIL) {
-            Theme.drawBanner(c, "Hands up to slow down. Keep them up to stop!", Stage.W / 2f, 880f, 56f, 0xE6F3EBDD, Theme.INK);
-            figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+            Theme.drawBanner(c, "Hands up to slow down. Keep them up to stop!", Stage.W / 2f + 100f, 880f, 56f, 0xE6F3EBDD, Theme.INK);
+            figure.draw(c, HowToPose.ARMS_UP, 230f, 1040f, 250f, HowToFigure.BLUE);
         } else if (introT > 2f && introT < 9f && !leaned) {
             Theme.drawBanner(c, "Lean to steer", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
             float k = 0.5f + 0.5f * (float) Math.sin(introT * 2.4f);
             pose.lerp(HowToPose.LEAN_LEFT, HowToPose.LEAN_RIGHT, k);
-            figure.draw(c, pose, Stage.W / 2f - 420f, 1040f, 250f, HowToFigure.BLUE);
+            figure.draw(c, pose, 230f, 1040f, 250f, HowToFigure.BLUE);
         }
     }
+
+    /** A pin over every spot not fished yet (an arrow at the screen edge when it is off to the side), with its distance. Easy always, Medium within 450 m, Hard within 220 m. */
+    private void drawBeacons(Canvas c) {
+        float range = difficulty == Difficulty.EASY ? 1e9f : (difficulty == Difficulty.MEDIUM ? 450f : 220f);
+        bEye[0] = frame.eyeX;
+        bEye[1] = frame.eyeY;
+        bEye[2] = frame.eyeZ;
+        bTgt[0] = frame.targetX;
+        bTgt[1] = frame.targetY;
+        bTgt[2] = frame.targetZ;
+        com.wiggleplay.app.gl.Mat4.perspective(bProj, frame.fovY, Stage.W / Stage.H, 0.5f, 3000f);
+        com.wiggleplay.app.gl.Mat4.lookAt(bView, bEye, bTgt, bUp);
+        com.wiggleplay.app.gl.Mat4.multiply(bVp, bProj, bView);
+        int nearest = -1;
+        float nd = 1e9f;
+        for (int i = 0; i < plan.spots.size(); i++) {
+            SpotPlanner.Spot sp = plan.spots.get(i);
+            if (sp.visited) continue;
+            float d = (float) Math.hypot(sp.x - boat.x(), sp.z - boat.z());
+            if (d < nd) {
+                nd = d;
+                nearest = i;
+            }
+        }
+        for (int i = 0; i < plan.spots.size(); i++) {
+            SpotPlanner.Spot sp = plan.spots.get(i);
+            if (sp.visited) continue;
+            float d = (float) Math.hypot(sp.x - boat.x(), sp.z - boat.z());
+            if (d > range || d < 40f || (difficulty == Difficulty.EASY && i != nearest && d > 450f)) continue;
+            float wx = sp.x, wy = 6f, wz = sp.z;
+            float cx = bVp[0] * wx + bVp[4] * wy + bVp[8] * wz + bVp[12];
+            float cy = bVp[1] * wx + bVp[5] * wy + bVp[9] * wz + bVp[13];
+            float cw = bVp[3] * wx + bVp[7] * wy + bVp[11] * wz + bVp[15];
+            boolean behind = cw < 0.05f;
+            float nx = behind ? -cx : cx / cw, ny = behind ? -cy : cy / cw;
+            float m = Math.max(Math.abs(nx), Math.abs(ny));
+            boolean edge = behind || m > 0.86f;
+            if (edge) {
+                float k = m < 0.001f ? 0f : 0.86f / m;
+                nx *= k;
+                ny *= k;
+            }
+            float sx = Stage.W / 2f + nx * (Stage.W / 2f - 110f), sy = Stage.H / 2f - ny * (Stage.H / 2f - 190f);
+            sy = Math.max(190f, Math.min(Stage.H - 200f, sy));
+            float bob = 6f * (float) Math.sin(clock * 3f + i);
+            float big = i == nearest ? 1f : 0.75f;
+            fill.setColor(0xE6FFFFFF);
+            c.drawCircle(sx, sy + bob, 54f * big, fill);
+            fill.setColor(i == nearest ? 0xFFFFB02E : 0xFF4F9DDE);
+            c.drawCircle(sx, sy + bob, 46f * big, fill);
+            android.graphics.Bitmap icon = com.wiggleplay.app.games.fishing.fish.FishIcons.get(sp.species[0]);
+            if (icon != null) {
+                rect.set(sx - 40f * big, sy + bob - 20f * big, sx + 40f * big, sy + bob + 20f * big);
+                c.drawBitmap(icon, null, rect, null);
+            }
+            if (!edge) {
+                path.reset();
+                path.moveTo(sx - 20f * big, sy + bob + 50f * big);
+                path.lineTo(sx + 20f * big, sy + bob + 50f * big);
+                path.lineTo(sx, sy + bob + 80f * big);
+                path.close();
+                fill.setColor(0xE6FFFFFF);
+                c.drawPath(path, fill);
+            }
+            Theme.drawCentered(c, Math.round(d) + " m", sx, sy + bob + (edge ? 100f : 125f) * big, 34f, 0xFFFFFFFF);
+        }
+    }
+
+    private final android.graphics.Path path = new android.graphics.Path();
 
     private void drawSun(Canvas c) {
         float cx = Stage.W - 150f, cy = 235f, r = 70f;
@@ -826,6 +927,10 @@ public final class SailScene implements Scene {
             Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading the lake...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
             return;
         }
+        if (!started) {
+            Theme.drawCentered(c, "Loading the lake...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
+            return;
+        }
         hud.draw(c, game && session != null ? session.logic().scoring().score() : 0, 0);
         if (game) {
             drawGame(c);
@@ -858,10 +963,10 @@ public final class SailScene implements Scene {
             c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);
             if (anchored && hud.phase() == Hud.PLAYING && approach.phase() == ApproachController.Phase.SAIL) {
                 Theme.drawBanner(c, "Hands up to sail on", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
-                figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+                figure.draw(c, HowToPose.ARMS_UP, 230f, 1040f, 250f, HowToFigure.BLUE);
             } else if (leaned && brakeHint < 50f && introT > 8f && introT < 40f && approach.phase() == ApproachController.Phase.SAIL) {
                 Theme.drawBanner(c, "Hands up to slow down. Keep them up to stop!", Stage.W / 2f, 880f, 56f, 0xE6F3EBDD, Theme.INK);
-                figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+                figure.draw(c, HowToPose.ARMS_UP, 230f, 1040f, 250f, HowToFigure.BLUE);
             } else if (introT > 2f && introT < 9f && !leaned) {
                 Theme.drawBanner(c, "Lean to steer", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
                 float k = 0.5f + 0.5f * (float) Math.sin(introT * 2.4f);

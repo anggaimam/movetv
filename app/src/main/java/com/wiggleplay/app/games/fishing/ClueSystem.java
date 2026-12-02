@@ -8,7 +8,7 @@ import java.util.Random;
  * the spot label from 45 m. Each clue fades in and out over 1.5 s, so nothing pops. A visited spot shows nothing.
  */
 public final class ClueSystem {
-    public static final float GULL_R = 260f, RIPPLE_R = 130f, SHADOW_R = 70f, LABEL_R = 45f;
+    public static final float GULL_R = 420f, RIPPLE_R = 240f, SHADOW_R = 110f, LABEL_R = 70f;
     public static final float FADE_S = 1.5f, VISITED_FADE_S = 0.5f;
     public static final float RIPPLE_MIN_S = 1.2f, RIPPLE_MAX_S = 2.5f;
 

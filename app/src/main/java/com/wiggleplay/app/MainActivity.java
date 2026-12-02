@@ -131,11 +131,47 @@ public class MainActivity extends Activity {
         }
     };
 
+    /** Writes the last uncaught error to a file and shows it as a note the next time the app opens (so a crash on the TV can be read without a computer). */
+    private void installCrashNote() {
+        final java.io.File f = new java.io.File(getFilesDir(), "last_crash.txt");
+        try {
+            if (f.exists()) {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+                StringBuilder b = new StringBuilder("Last time the app stopped:\n");
+                String line;
+                int n = 0;
+                while ((line = r.readLine()) != null && n++ < 6) b.append(line).append('\n');
+                r.close();
+                f.delete();
+                android.widget.Toast.makeText(this, b.toString(), android.widget.Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception ignored) {
+            // the note is only a help
+        }
+        final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override
+            public void uncaughtException(Thread t, Throwable e) {
+                try {
+                    java.io.PrintWriter w = new java.io.PrintWriter(new java.io.FileWriter(f));
+                    w.println(e + " in " + t.getName());
+                    StackTraceElement[] st = e.getStackTrace();
+                    for (int i = 0; i < st.length && i < 5; i++) w.println(st[i].toString().replace("com.wiggleplay.app.", ""));
+                    w.close();
+                } catch (Exception ignored) {
+                    // nothing more to do
+                }
+                if (old != null) old.uncaughtException(t, e);
+            }
+        });
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        installCrashNote();
         com.wiggleplay.app.ui.Theme.init(this);
         com.wiggleplay.app.games.fruit.FruitScene.initArt(this);
         com.wiggleplay.app.games.jungle.JungleScene.initArt(this);

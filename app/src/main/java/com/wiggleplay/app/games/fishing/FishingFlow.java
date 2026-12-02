@@ -2,8 +2,8 @@ package com.wiggleplay.app.games.fishing;
 
 /**
  * F-14: the round of Gone Fishing as a plain state machine (no Android, so it is tested on the desk). The scene tells it what happens (arrived at a
- * spot, tackle chosen, fish hooked, caught, missed) and asks it what comes next (leave the spot, end the round). The round clock keeps running
- * while the child chooses tackle and fishes; only a pause stops it.
+ * spot, tackle chosen, fish hooked, caught, missed) and asks it what comes next (leave the spot, end the round). The round clock waits while the child chooses tackle
+ * (the 12 s run on their own) and runs while sailing and fishing; a pause stops everything.
  * <p>
  * A visit ends after a catch, after {@link #MISS_LIMIT} misses in a row, when the school is emptied, or after {@link #SPOT_MAX_S} at the spot;
  * never in the middle of a fight. The round ends when the clock runs out; a fight that is going on may finish for up to {@link #OVERTIME_S} more.
@@ -46,9 +46,12 @@ public final class FishingFlow {
     /** @param dt seconds; moves the clock and the timers of the current part unless paused or finished */
     public void tick(float dt) {
         if (paused || phase == Phase.RESULTS) return;
+        if (phase == Phase.TACKLE) {
+            tackleT += dt;   // choosing tackle does not use up the round
+            return;
+        }
         clock += dt;
-        if (phase == Phase.TACKLE) tackleT += dt;
-        else if (phase == Phase.FISHING) visitT += dt;
+        if (phase == Phase.FISHING) visitT += dt;
     }
 
     /** The boat is anchored at a spot and the first-person view is up: the tackle screen opens. */

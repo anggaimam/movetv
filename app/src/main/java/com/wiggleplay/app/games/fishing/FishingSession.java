@@ -32,7 +32,7 @@ import java.util.Random;
  * matrices (so the line, the lure and the fish can be pinned to the picture) and the small facts the HUD needs (flashes, the last catch). The
  * scene tells it where the boat is and calls {@link #update}; {@link FishingHud} draws.
  * <p>
- * Without a body (the remote only): OK casts, Up pulls, Left held wiggles, Down held cranks, and the aim follows the fish by itself.
+ * The remote always works: OK casts, Up pulls, Right held wiggles, Down held cranks; with no body seen the aim follows the fish by itself.
  */
 final class FishingSession implements FishingEvents {
     /** What the scene hears about. */
@@ -62,7 +62,7 @@ final class FishingSession implements FishingEvents {
     private long nowMs;
     private float fishX, fishY, fishZ, fishYaw, leap;
     private Species school0, school1;
-    private float castFrom0x, castFrom0z;
+    private float schoolX, schoolZ;
 
     FishingSession(WorldProbe probe) {
         logic = new FishingLogic(new Random(17), probe);
@@ -104,8 +104,8 @@ final class FishingSession implements FishingEvents {
         biteFlash = hookFlash = catchShown = snapT = lostT = 0f;
         snagged = false;
         lastCatch = null;
-        castFrom0x = pov.eyeX;
-        castFrom0z = pov.eyeZ;
+        schoolX = spot.x;
+        schoolZ = spot.z;
     }
 
     void update(float dt, Scene.Frame f, Pov pov) {
@@ -121,27 +121,11 @@ final class FishingSession implements FishingEvents {
         target[1] = pov.targetY;
         target[2] = pov.targetZ;
         boolean test = "test".equals(f.pose.source);
-        float wiggle, rate;
-        float aim;
+        PlayerPose p = test ? null : f.pose.players[0];
+        boolean noBody = test || p == null || !p.present;
+        float wiggle, rate, aim;
         FightModel fm = logic.fight();
-        if (test) {
-            if (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER)) logic.onCast(0.8f, 0f, false);
-            if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) logic.onPull();
-            wiggle = f.input.held(KeyEvent.KEYCODE_DPAD_LEFT) ? 1f : 0f;
-            if (f.input.held(KeyEvent.KEYCODE_DPAD_DOWN)) {
-                rate = 1.6f;
-                keyCrankT += dt;
-                if (keyCrankT >= 0.45f) {
-                    keyCrankT = 0f;
-                    logic.onCycle();
-                }
-            } else {
-                rate = 0f;
-                keyCrankT = 0f;
-            }
-            aim = fm.fishPos();
-        } else {
-            PlayerPose p = f.pose.players[0];
+        if (!test) {
             long tMs = f.pose.timeMs;
             aw.update(p, tMs, dt);
             cast.update(p, tMs, dt);
@@ -156,7 +140,26 @@ final class FishingSession implements FishingEvents {
             wiggle = wig.wiggle();
             rate = cyc.rate();
             aim = follow.aim();
+        } else {
+            wiggle = 0f;
+            rate = 0f;
+            aim = 0f;
         }
+        // the remote always works too: OK casts, Up pulls, Right (held) wiggles, Down (held) cranks (Left is the app's fps view, so it is not used)
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER)) logic.onCast(0.7f, 0f, false);
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) logic.onPull();
+        if (f.input.held(KeyEvent.KEYCODE_DPAD_RIGHT)) wiggle = 1f;
+        if (f.input.held(KeyEvent.KEYCODE_DPAD_DOWN)) {
+            rate = 1.6f;
+            keyCrankT += dt;
+            if (keyCrankT >= 0.45f) {
+                keyCrankT = 0f;
+                logic.onCycle();
+            }
+        } else {
+            keyCrankT = 0f;
+        }
+        if (noBody) aim = fm.fishPos();
         logic.update(dt, wiggle, rate, aim);
         castT = logic.state() == FishingState.CAST ? logic.stateTime() : 0f;
         biteFlash = Math.max(0f, biteFlash - dt);
@@ -342,4 +345,6 @@ final class FishingSession implements FishingEvents {
     float eyeX() { return eyeX; }
     float eyeZ() { return eyeZ; }
     float eyeY() { return eyeY; }
+    float schoolX() { return schoolX; }
+    float schoolZ() { return schoolZ; }
 }

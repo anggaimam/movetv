@@ -28,7 +28,7 @@ public class FishingFlowTest {
         assertTrue(f.tackleTimeUp());
         f.tackleDone();
         assertEquals(FishingFlow.Phase.FISHING, f.phase());
-        assertEquals(12.1f, f.clock(), 0.01f);   // the round clock kept running
+        assertEquals(0f, f.clock(), 0.01f);   // the round clock waited
     }
 
     @Test
@@ -122,15 +122,20 @@ public class FishingFlowTest {
     public void pauseFreezesTheClockAndTheTimers() {
         FishingFlow f = new FishingFlow(180f);
         f.start();
-        f.arrive();
         f.tick(3f);
         f.setPaused(true);
         f.tick(100f);
         assertEquals(3f, f.clock(), 0.001f);
-        assertEquals(9f, f.tackleLeft(), 0.001f);
         f.setPaused(false);
         f.tick(1f);
         assertEquals(4f, f.clock(), 0.001f);
+        f.arrive();
+        f.tick(3f);
+        assertEquals(4f, f.clock(), 0.001f);
+        assertEquals(9f, f.tackleLeft(), 0.001f);
+        f.setPaused(true);
+        f.tick(100f);
+        assertEquals(9f, f.tackleLeft(), 0.001f);
     }
 
     @Test
