@@ -95,11 +95,11 @@ final class BoatAssets {
                     }
                 }
             }
-            for (String n : new String[] {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper", "lure_bobber"}) {
-                try (InputStream in = ctx.getAssets().open("fishing/meshes/" + n + ".mesh")) {
-                    out.props.put(n, MeshData.read(in));
+            for (String pn : new String[] {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper", "lure_bobber"}) {
+                try (InputStream in = ctx.getAssets().open("fishing/meshes/" + pn + ".mesh")) {
+                    out.props.put(pn, MeshData.read(in));
                 } catch (IOException e) {
-                    android.util.Log.w("WigglePlayGL", "prop mesh " + n + ": " + e);
+                    android.util.Log.w("WigglePlayGL", "prop mesh " + pn + ": " + e);
                 }
             }
             return out;
