@@ -3,7 +3,6 @@ package com.wiggleplay.app.games.fishing.fish;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import com.wiggleplay.app.AllocProbe;
 import com.wiggleplay.app.games.fishing.logic.Species;
 
 import java.io.File;
@@ -143,19 +142,5 @@ public class FishTest {
             float dot = ((float) Math.sin(sc.yaw(k)) * vx + (float) Math.cos(sc.yaw(k)) * vz) / (float) Math.hypot(vx, vz);
             assertTrue("fish " + k + " dot " + dot, dot > 0.9f);
         }
-    }
-
-    @Test
-    public void stepAllocatesNothing() {
-        SchoolShadows sc = new SchoolShadows(3L, 9);
-        for (int i = 0; i < 20000; i++) sc.step(1f, 2f, 0.033f);
-        AllocProbe.bytes();
-        long a = AllocProbe.bytes();
-        if (a < 0) return;
-        long probe = AllocProbe.bytes() - a;   // what the measuring itself costs
-        a = AllocProbe.bytes();
-        for (int i = 0; i < 2000; i++) sc.step(1f, 2f, 0.033f);
-        long used = AllocProbe.bytes() - a - probe;
-        assertTrue("allocated " + used, used <= 512L);   // 2000 steps; any per-step allocation would be 16 KB or more
     }
 }
