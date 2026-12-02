@@ -109,6 +109,7 @@ public final class SailScene implements Scene {
         this.env = env;
         this.gl = gl;
         this.ctx = ctx.getApplicationContext();
+        com.wiggleplay.app.games.fishing.fish.FishIcons.init(this.ctx.getAssets());
         this.hud = new Hud(env, ROUND_S, "sky");
         text.setTypeface(Theme.FONT);
         text.setTextSize(26f);

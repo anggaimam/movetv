@@ -141,7 +141,20 @@ final class SpotView {
     }
 
     /** A small side-view fish: body, tail and an eye. */
-    void drawFish(Canvas c, float cx, float cy, float size, int colour, int alpha) {
+    void drawFish(Canvas c, Species sp, float cx, float cy, float size, int colour, boolean names, int alpha) {
+        android.graphics.Bitmap sprite = com.wiggleplay.app.games.fishing.fish.FishIcons.get(sp);
+        if (sprite != null) {
+            float w = size * 1.7f, h = w * sprite.getHeight() / sprite.getWidth();
+            rect.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
+            fill.setColor(0xFFFFFFFF);
+            fill.setAlpha(alpha);
+            fill.setFilterBitmap(true);
+            // Hard: the silhouette only, in one dark colour
+            fill.setColorFilter(names ? null : new android.graphics.PorterDuffColorFilter(0xFF2F3A45, android.graphics.PorterDuff.Mode.SRC_IN));
+            c.drawBitmap(sprite, null, rect, fill);
+            fill.setColorFilter(null);
+            return;
+        }
         fill.setColor(colour);
         fill.setAlpha(alpha);
         rect.set(cx - size * 0.5f, cy - size * 0.28f, cx + size * 0.38f, cy + size * 0.28f);
@@ -171,7 +184,7 @@ final class SpotView {
         for (int i = 0; i < 2; i++) {
             float cy = top + 13f * scale + rowH * (i + 0.5f);
             Species sp = s.species[i];
-            drawFish(c, cx - w / 2f + 56f * scale, cy, 58f * scale, names ? colour(sp) : 0xFF2F3A45, alpha);
+            drawFish(c, sp, cx - w / 2f + 58f * scale, cy, 58f * scale, names ? colour(sp) : 0xFF2F3A45, names, alpha);
             if (names) {
                 text.setColor(Theme.INK);
                 text.setAlpha(alpha);

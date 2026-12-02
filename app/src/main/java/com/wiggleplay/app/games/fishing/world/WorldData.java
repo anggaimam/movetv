@@ -415,6 +415,21 @@ public final class WorldData {
         return ((a + (b - a) * fu) * (1f - fv) + (c + (d - c) * fu) * fv) * 0.5f;
     }
 
+    private java.util.List<com.wiggleplay.app.games.fishing.dress.Pier> pierList;
+
+    /**
+     * Whether a boat would be inside a pier deck (the boat keeps its half width and a margin from the deck's centre line).
+     * @return true when the point is too close to a pier
+     */
+    public boolean pierBlocked(float x, float z) {
+        if (pierList == null) pierList = com.wiggleplay.app.games.fishing.dress.Pier.parse(piersJson);
+        for (int i = 0; i < pierList.size(); i++) {
+            com.wiggleplay.app.games.fishing.dress.Pier p = pierList.get(i);
+            if (p.distance(x, z) < p.width / 2f + 3.2f) return true;
+        }
+        return false;
+    }
+
     /**
      * Whether the point is water (negative shore distance).
      * @return true on the lake

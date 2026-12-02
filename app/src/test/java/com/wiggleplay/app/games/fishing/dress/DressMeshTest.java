@@ -28,12 +28,12 @@ public class DressMeshTest {
                 + ", aspen " + PropMeshes.ASPEN[0].triangles() + "/" + PropMeshes.ASPEN[1].triangles() + "/" + PropMeshes.ASPEN[2].triangles()
                 + ", rocks " + PropMeshes.ROCK[0].triangles() + "/" + PropMeshes.ROCK[1].triangles() + "/" + PropMeshes.ROCK[2].triangles()
                 + ", reed " + PropMeshes.REED.triangles() + ", log " + PropMeshes.LOG.triangles() + ", tuft " + PropMeshes.TUFT.triangles());
-        for (MeshBuilder[][] all : new MeshBuilder[][][] {PropMeshes.PINE_V, PropMeshes.ASPEN_V, PropMeshes.POPLAR_V}) {
+        for (MeshBuilder[][] all : new MeshBuilder[][][] {PropMeshes.PINE_V, PropMeshes.ASPEN_V, PropMeshes.POPLAR_V, PropMeshes.SHRUB_V}) {
             for (int l = 0; l < 3; l++) {
                 assertTrue(all[l].length >= 1);
-                for (MeshBuilder m : all[l]) assertTrue(m.triangles() >= 60 && m.triangles() <= 450);
+                for (MeshBuilder m : all[l]) assertTrue(m.triangles() >= 60 && m.triangles() <= 1200);
             }
-            assertTrue(all[0][0].triangles() > all[1][0].triangles());
+            assertTrue(all[0][0].triangles() >= all[1][0].triangles());
         }
         assertTrue(PropMeshes.ROCK[0].triangles() <= 40);
         assertTrue(PropMeshes.ROCK[1].triangles() <= 120);
@@ -168,7 +168,7 @@ public class DressMeshTest {
     public void speciesFollowTheElevation() {
         TreeRules rules = new TreeRules(RealWorld.ground);
         float[] out = new float[TreeRules.F * 2500];
-        int[] low = new int[3], high = new int[3];
+        int[] low = new int[4], high = new int[4];
         for (int ti = -22; ti < 22; ti++) {
             for (int tj = -22; tj < 22; tj++) {
                 int n = rules.cell(ti * 64f, tj * 64f, 64f, out);

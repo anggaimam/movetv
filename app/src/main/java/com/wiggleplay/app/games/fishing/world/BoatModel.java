@@ -88,7 +88,7 @@ public final class BoatModel {
     private float blockedT;
 
     private boolean ok(float px, float pz) {
-        return wd.shoreDist(px, pz) < -STANDOFF && wd.depthAt(px, pz) >= MIN_DEPTH;
+        return wd.shoreDist(px, pz) < -STANDOFF && wd.depthAt(px, pz) >= MIN_DEPTH && !wd.pierBlocked(px, pz);
     }
 
     private float shoreAhead(float yawRad, float dist) {
@@ -143,6 +143,7 @@ public final class BoatModel {
                 float ang = k * (float) (Math.PI / 6.0);
                 float px = x + (float) Math.sin(ang) * 10f, pz = z + (float) Math.cos(ang) * 10f;
                 float sc = Math.min(-wd.shoreDist(px, pz) - STANDOFF, wd.depthAt(px, pz) - MIN_DEPTH);
+                if (wd.pierBlocked(px, pz)) sc = -50f;
                 if (sc > bestScore) {
                     bestScore = sc;
                     best = ang;

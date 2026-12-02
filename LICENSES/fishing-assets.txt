@@ -17,3 +17,10 @@ fish/truchaarcoiris.blend | unknown | TO BE FILLED BY ANGGA | not used (no Blend
 trees/LowPoly_Tree_Collection_01 (obj, fbx) | CGTrader, royalty free (as supplied by Angga; confirm the item page) | TO BE FILLED BY ANGGA (author, item URL) | 15 of the 200 trees, recoloured by vertex colour: dress/TreeData.java
 trees/Tree.fbx (detailed oak, Archicad export) | CGTrader free model "Oak tree", royalty free | TO BE FILLED BY ANGGA | not used (about 10,500 triangles, textures missing)
 trees/shapespark-low-poly-plants-kit.fbx | CGTrader, royalty free | TO BE FILLED BY ANGGA | not used yet
+
+# Fish models (CC BY 4.0, attribution required; supplied by Angga from Sketchfab). Used for the fish in the game: geometry decimated, texture re-baked side-on (tools/fish/*).
+fish/brown_trout.glb | "brown trout" (https://skfb.ly/pQIpo) by Fayer Wildlife 3D | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | brook trout meshes and texture, icon; geometry also reshaped into the lake trout
+fish/rainbow_trout.glb | "Rainbow trout" (https://skfb.ly/pQDxC) by Fayer Wildlife 3D | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | rainbow trout meshes and texture, icon; geometry also reshaped into the smallmouth bass and carp
+fish/northern_pike_esox_lucius.glb | "Northern Pike (Esox lucius)" (https://skfb.ly/pFnLL) by Nullified | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | pike meshes and texture, icon
+# Yellow perch and walleye are inflated cut-outs of the reference photos supplied by Angga (not redistributed in the repository).
+# The older carp_with_armature.obj and Tailorsculpted_LODS.obj fish bodies above are no longer used.

@@ -12,9 +12,9 @@ public final class PropMeshes {
     public static final float PINE_H = 11f, ASPEN_H = 9f, POPLAR_H = 14f;
 
     /** Conifer (Douglas fir and pine of the slopes), aspen and cottonwood (the valley and the lower slopes): levels 0..2. */
-    public static final MeshBuilder[] PINE = new MeshBuilder[3], ASPEN = new MeshBuilder[3], POPLAR = new MeshBuilder[3];
+    public static final MeshBuilder[] PINE = new MeshBuilder[3], ASPEN = new MeshBuilder[3], POPLAR = new MeshBuilder[3], SHRUB = new MeshBuilder[3];
     /** The same trees with every variant: {@code [level][variant]}; the variant is picked from a tree's tint. */
-    public static final MeshBuilder[][] PINE_V = new MeshBuilder[3][], ASPEN_V = new MeshBuilder[3][], POPLAR_V = new MeshBuilder[3][];
+    public static final MeshBuilder[][] PINE_V = new MeshBuilder[3][], ASPEN_V = new MeshBuilder[3][], POPLAR_V = new MeshBuilder[3][], SHRUB_V = new MeshBuilder[3][];
     /** Rocks small, medium, large. */
     public static final MeshBuilder[] ROCK = new MeshBuilder[3];
     /** Reeds, driftwood log, grass tuft. */
@@ -24,6 +24,7 @@ public final class PropMeshes {
         loadTrees("con", PINE_V, PINE);
         loadTrees("asp", ASPEN_V, ASPEN);
         loadTrees("cot", POPLAR_V, POPLAR);
+        loadTrees("shr", SHRUB_V, SHRUB);
         ROCK[0] = rock(6, 4, 1);
         ROCK[1] = rock(10, 7, 2);
         ROCK[2] = rock(14, 10, 3);

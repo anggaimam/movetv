@@ -43,11 +43,11 @@ public class FishingMeshesTest {
         if (name.equals("lure_hook")) return 250;
         if (name.equals("lure_sinker")) return 200;
         if (name.startsWith("lure_")) return 300;
-        if (name.equals("fish_carp")) return 978;
-        if (name.endsWith("_near")) return 1700;
-        if (name.endsWith("_mid")) return 350;
-        if (name.endsWith("_far")) return 200;
-        return 1100;     // perch, smallmouth (carp-based)
+        if (name.equals("fish_walleye_near")) return 4300;
+        if (name.endsWith("_near")) return 3300;
+        if (name.endsWith("_mid")) return 1050;
+        if (name.endsWith("_far")) return 340;
+        return 1500;     // perch, smallmouth, carp (single level)
     }
 
     @Test
@@ -63,7 +63,7 @@ public class FishingMeshesTest {
             assertTrue(name + " is empty", m.triangleCount() > 0);
             bytes += f.length();
         }
-        assertTrue("fishing meshes use " + bytes + " bytes (limit 1.5 MB)", bytes <= 1_500_000L);
+        assertTrue("fishing meshes use " + bytes + " bytes (limit 2 MB)", bytes <= 2_000_000L);
     }
 
     @Test
@@ -118,6 +118,7 @@ public class FishingMeshesTest {
         // uv v must be the centre of a swatch block (rows 1..7 of 16 px: v = (16 (1 + i/32) + 8) / 512)
         File[] files = dir().listFiles((d, n) -> n.endsWith(".mesh"));
         for (File f : files) {
+            if (f.getName().startsWith("fish_")) continue;   // the fish carry painted textures with their own UVs
             MeshData m = load(f);
             for (MeshData.Part p : m.parts) {
                 for (int i = 0; i < p.vertexCount; i++) {

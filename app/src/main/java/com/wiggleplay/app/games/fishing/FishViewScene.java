@@ -54,6 +54,7 @@ public final class FishViewScene implements Scene {
         this.env = env;
         this.gl = gl;
         this.ctx = ctx.getApplicationContext();
+        com.wiggleplay.app.games.fishing.fish.FishIcons.init(this.ctx.getAssets());
         text.setTypeface(Theme.FONT);
         text.setTextAlign(Paint.Align.CENTER);
     }

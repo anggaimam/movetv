@@ -45,7 +45,7 @@ public final class FishCard {
     }
 
     /**
-     * Draws the portrait into a rectangle (the fish faces left).
+     * Draws the portrait into a rectangle (the fish faces right with the sprite, left with the drawn fallback).
      * @param c canvas
      * @param s species
      * @param x left
@@ -54,6 +54,16 @@ public final class FishCard {
      * @param h height
      */
     public void draw(Canvas c, Species s, float x, float y, float w, float h) {
+        Bitmap sprite = FishIcons.get(s);
+        if (sprite != null) {
+            float k = Math.min(w / sprite.getWidth(), h / sprite.getHeight());
+            float dw = sprite.getWidth() * k, dh = sprite.getHeight() * k;
+            r.set(x + (w - dw) / 2f, y + (h - dh) / 2f, x + (w + dw) / 2f, y + (h + dh) / 2f);
+            fill.setAlpha(255);
+            fill.setFilterBitmap(true);
+            c.drawBitmap(sprite, null, r, fill);
+            return;
+        }
         int i = s.ordinal();
         float len = w * LEN[i], dep = len * DEPTH[i];
         float cx = x + w * 0.5f - len * 0.04f, cy = y + h * 0.5f;

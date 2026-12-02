@@ -15,24 +15,24 @@
  ],
  "spots": [
   {
-   "depth": 2.3,
+   "depth": 3.3,
    "distFromStart": 66.0,
    "id": 0,
    "radius": 14,
    "score": 1.939,
    "type": "PIER",
-   "x": -423.0,
-   "z": -910.3
+   "x": -410.6,
+   "z": -917.5
   },
   {
-   "depth": 0.0,
+   "depth": 2.4,
    "distFromStart": 81.0,
    "id": 1,
    "radius": 14,
    "score": 2.366,
    "type": "PIER",
-   "x": -303.5,
-   "z": -827.2
+   "x": -318.0,
+   "z": -833.0
   },
   {
    "depth": 2.4,

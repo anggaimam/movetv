@@ -42,7 +42,7 @@ final class DressGl {
     static final float FAR_OUT_A = 1000f, FAR_OUT_B = 1200f, BLD_A = 400f, BLD_B = 550f, PIER_RANGE = 700f;
     private static final float FADE_IN_S = 0.6f;
     /** Triangles allowed per frame, nearest first: level 0, levels 0 and 1, level 2 (High / Low). */
-    private static final int[] TRIS_HIGH = {6500, 14000, 5500}, TRIS_LOW = {4000, 8500, 3500};
+    private static final int[] TRIS_HIGH = {14000, 26000, 8000}, TRIS_LOW = {6500, 12000, 4000};
     private static final long BYTES_HIGH = 36L << 20, BYTES_LOW = 20L << 20;
     private static final int MAX_PENDING = 6, REQUESTS_PER_FRAME = 2, UPLOAD_BYTES = 700 * 1024;
     private static final int GRID = 64, HALF = 32, CELLS = 16, CELL_HALF = 8, REACH_TILES = 15;

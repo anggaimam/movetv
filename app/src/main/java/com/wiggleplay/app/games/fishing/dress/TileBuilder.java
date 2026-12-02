@@ -178,8 +178,9 @@ public final class TileBuilder {
                 scale *= 1.35f;
             }
             int kind = (int) (t.trees[o + 4] + 0.5f);
+            if (kind == 3 && lod >= 2) continue;   // shrubs are too small to see from far
             int mi = Math.min(lod, 2);
-            MeshBuilder m = PropMeshes.variant(kind == 1 ? PropMeshes.ASPEN_V : (kind == 2 ? PropMeshes.POPLAR_V : PropMeshes.PINE_V), mi, t.trees[o + 5]);
+            MeshBuilder m = PropMeshes.variant(kind == 3 ? PropMeshes.SHRUB_V : kind == 1 ? PropMeshes.ASPEN_V : (kind == 2 ? PropMeshes.POPLAR_V : PropMeshes.PINE_V), mi, t.trees[o + 5]);
             out.instance(m, t.trees[o], seat(lod, t.trees[o], t.trees[o + 2], t.trees[o + 1]), t.trees[o + 2], scale, scale, t.trees[o + 5]);
         }
         if (props && t.props != null) {

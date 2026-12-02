@@ -8,10 +8,7 @@ import com.wiggleplay.app.games.fishing.logic.Species;
 import com.wiggleplay.app.gl.GlMesh;
 import com.wiggleplay.app.gl.Mat4;
 import com.wiggleplay.app.gl.MeshData;
-import com.wiggleplay.app.gl.PaletteSwatches;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -48,7 +45,8 @@ final class FishGl {
     private final Map<String, GlMesh> meshes = new HashMap<>();
     /** Per mesh: z of the nose and the length along z. */
     private final Map<String, float[]> extent = new HashMap<>();
-    private int prog, tex;
+    private int prog;
+    private final Map<String, Integer> texs = new HashMap<>();
     private int uMvp, uModel, uEye, uFogNear, uFogFar, uTex, uFogColor, uZMax, uInvLen, uAmp, uPhase, uTint, uShadow, uShadowCol;
     private final float[] m1 = new float[16], m2 = new float[16], model = new float[16], mvp = new float[16], tint = new float[3], col = new float[3];
     private int tris;
@@ -70,15 +68,15 @@ final class FishGl {
     void onContextLost() {
         for (GlMesh m : meshes.values()) m.invalidate();
         prog = 0;
-        tex = 0;
+        texs.clear();
     }
 
     /** Frees every fish mesh and the texture (GL thread, context alive). */
     void release() {
         for (GlMesh m : meshes.values()) m.release();
         meshes.clear();
-        if (tex != 0) GLES20.glDeleteTextures(1, new int[] {tex}, 0);
-        tex = 0;
+        for (int t : texs.values()) GLES20.glDeleteTextures(1, new int[] {t}, 0);
+        texs.clear();
         prog = 0;
     }
 
@@ -99,23 +97,36 @@ final class FishGl {
         uTint = GlUtil.loc(prog, "uTint");
         uShadow = GlUtil.loc(prog, "uShadow");
         uShadowCol = GlUtil.loc(prog, "uShadowCol");
-        int[] t = new int[1];
-        GLES20.glGenTextures(1, t, 0);
-        tex = t[0];
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-        int n = PaletteSwatches.SIZE;
-        ByteBuffer bb = ByteBuffer.allocateDirect(n * n * 4).order(ByteOrder.nativeOrder());
-        for (int i = 0; i < n * n; i++) {
-            int c = assets.pixels[i];
-            bb.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
-        }
-        bb.position(0);
-        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, n, n, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, bb);
         return true;
+    }
+
+    /** The painted texture of a mesh (by species base name), decoded and uploaded on first use; mipmapped, repeat off. */
+    private int texture(String meshName) {
+        String base = meshName.replaceAll("_(near|mid|far)$", "");
+        Integer have = texs.get(base);
+        if (have != null) return have;
+        int id = 0;
+        byte[] jpg = assets.fishTex.get(base);
+        if (jpg != null) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inScaled = false;
+            android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(jpg, 0, jpg.length, o);
+            if (bm != null) {
+                int[] t = new int[1];
+                GLES20.glGenTextures(1, t, 0);
+                id = t[0];
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bm, 0);
+                GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+                bm.recycle();
+            }
+        }
+        texs.put(base, id);
+        return id;
     }
 
     private GlMesh mesh(String name) {
@@ -157,7 +168,6 @@ final class FishGl {
         GLES20.glUniform1f(uFogFar, look.fogFar);
         GLES20.glUniform3fv(uFogColor, 1, look.horizon, 0);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
         GLES20.glUniform1i(uTex, 0);
         GLES20.glDisable(GLES20.GL_CULL_FACE);
         GLES20.glEnableVertexAttribArray(0);
@@ -181,6 +191,7 @@ final class FishGl {
             String name = SpeciesVisuals.mesh(sp, lod);
             GlMesh m = mesh(name);
             if (m == null) continue;
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture(name));
             float[] ex = extent.get(name);
             float meshLen = SpeciesVisuals.meshLength(sp);
             float scale = f.fish[o + 7] / meshLen;

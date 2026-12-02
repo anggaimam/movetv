@@ -4,7 +4,7 @@ import com.wiggleplay.app.games.fishing.logic.Species;
 
 /** Which mesh, how long and what colour each species is (plain Java). Mesh forward is +Z, lengths are the mesh lengths in metres. */
 public final class SpeciesVisuals {
-    /** Mesh levels: near 1,630 triangles, mid about 300, far about 155. Perch, smallmouth and carp have a single level. */
+    /** Mesh levels: near about 3,200 triangles, mid about 1,000, far about 320. Perch, smallmouth and carp have a single level. */
     public static final int NEAR = 0, MID = 1, FAR = 2;
 
     private static final String[] BASE = {"fish_perch", "fish_brook_trout", "fish_rainbow_trout", "fish_smallmouth", "fish_walleye", "fish_carp", "fish_lake_trout", "fish_pike"};
@@ -25,6 +25,14 @@ public final class SpeciesVisuals {
         int i = s.ordinal();
         if (!LEVELS[i]) return BASE[i];
         return BASE[i] + (lod <= NEAR ? "_near" : (lod == MID ? "_mid" : "_far"));
+    }
+
+    /**
+     * @param s species
+     * @return the stem of the painted texture of the species (for example {@code fish_pike})
+     */
+    public static String texture(Species s) {
+        return BASE[s.ordinal()];
     }
 
     /**

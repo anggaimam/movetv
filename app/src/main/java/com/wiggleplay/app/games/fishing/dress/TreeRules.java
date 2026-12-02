@@ -10,7 +10,7 @@ public final class TreeRules {
     public static final float GRID = 8f;
     /** Steepest slope with trees (38 degrees). */
     public static final float MAX_SLOPE = (float) Math.tan(Math.toRadians(38.0));
-    /** Floats per tree in {@link #cell} output: x, y, z, scale, kind (0 conifer, 1 aspen, 2 cottonwood), tint. */
+    /** Floats per tree in {@link #cell} output: x, y, z, scale, kind (0 conifer, 1 aspen, 2 cottonwood, 3 shrub), tint. */
     public static final int F = 6;
 
     private final Ground g;
@@ -83,11 +83,13 @@ public final class TreeRules {
                 if ((count + 1) * F > out.length) return count;
                 float y = g.height(x, z);
                 int kind = kind(y, Hash.h(gx, gz, 4));
+                boolean shrub = Hash.h(gx, gz, 7) < 0.24f;
+                if (shrub) kind = 3;
                 int o = count * F;
                 out[o] = x;
                 out[o + 1] = y;
                 out[o + 2] = z;
-                out[o + 3] = (kind == 2 ? 0.85f : 0.75f) + 0.55f * Hash.h(gx, gz, 5);
+                out[o + 3] = (kind == 3 ? 0.7f : (kind == 2 ? 0.85f : 0.75f)) + (kind == 3 ? 0.7f : 0.55f) * Hash.h(gx, gz, 5);
                 out[o + 4] = kind;
                 out[o + 5] = 0.88f + 0.24f * Hash.h(gx, gz, 6);
                 count++;

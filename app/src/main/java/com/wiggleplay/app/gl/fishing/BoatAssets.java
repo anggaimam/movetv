@@ -18,6 +18,8 @@ final class BoatAssets {
     final int[] pixels;
     /** The fish meshes by file stem (for example {@code fish_pike_mid}). */
     final java.util.Map<String, MeshData> fish = new java.util.HashMap<>();
+    /** The JPEG bytes of the painted fish textures by species base name (for example {@code fish_pike}); decoded on the GL thread. */
+    final java.util.Map<String, byte[]> fishTex = new java.util.HashMap<>();
 
     private BoatAssets(MeshData ship, MeshData lod1, int[] pixels) {
         this.ship = ship;
@@ -53,7 +55,6 @@ final class BoatAssets {
                     int sw = (int) MiniJson.num(r, "swatch", -1);
                     if (sw < 0 || sw >= PaletteSwatches.MAX) continue;
                     int dk = hex(MiniJson.str(r, "dark", "#000000")), lt = hex(MiniJson.str(r, "light", "#FFFFFF"));
-                    if (FISH_RAMPS.contains(MiniJson.str(r, "name", ""))) lt = richer(dk, lt);
                     pal.setRamp(sw, dk, lt);
                 }
             }
@@ -70,11 +71,23 @@ final class BoatAssets {
             pal.paintInto(px);
             BoatAssets out = new BoatAssets(a, b, px);
             for (com.wiggleplay.app.games.fishing.logic.Species sp : com.wiggleplay.app.games.fishing.logic.Species.values()) {
+                String tb = com.wiggleplay.app.games.fishing.fish.SpeciesVisuals.texture(sp);
+                if (!out.fishTex.containsKey(tb)) {
+                    try (InputStream in = ctx.getAssets().open("fishing/fishtex/" + tb + ".jpg")) {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[16384];
+                        int k;
+                        while ((k = in.read(buf)) > 0) bo.write(buf, 0, k);
+                        out.fishTex.put(tb, bo.toByteArray());
+                    } catch (IOException e) {
+                        android.util.Log.w("WigglePlayGL", "fish texture " + tb + ": " + e);
+                    }
+                }
                 for (int lod = 0; lod < 3; lod++) {
                     String name = com.wiggleplay.app.games.fishing.fish.SpeciesVisuals.mesh(sp, lod);
                     if (out.fish.containsKey(name)) continue;
                     try (InputStream in = ctx.getAssets().open("fishing/meshes/" + name + ".mesh")) {
-                        out.fish.put(name, FishEyes.add(MeshData.read(in), pal, name.contains("walleye") ? 1.35f : 1f));
+                        out.fish.put(name, MeshData.read(in));
                     } catch (IOException e) {
                         android.util.Log.w("WigglePlayGL", "fish mesh " + name + ": " + e);
                     }
@@ -85,26 +98,6 @@ final class BoatAssets {
             android.util.Log.e("WigglePlayGL", "boat assets: " + e);
             return null;
         }
-    }
-
-    private static final java.util.Set<String> FISH_RAMPS = new java.util.HashSet<>(java.util.Arrays.asList(
-            "brook", "brook_belly", "rainbow", "rainbow_stripe", "lake_trout", "perch", "perch_belly", "pike", "smallmouth", "walleye", "carp"));
-
-    /** The light end of the ramps of the fish is nearly white, so lit fish looked grey and washed out: pull it back towards the dark end and saturate it. */
-    private static int richer(int dark, int light) {
-        float[] c = new float[3];
-        for (int i = 0; i < 3; i++) {
-            int sh = 16 - 8 * i;
-            float dk = ((dark >> sh) & 255) / 255f, lt = ((light >> sh) & 255) / 255f;
-            c[i] = dk + (lt - dk) * 0.62f;
-        }
-        float grey = (c[0] + c[1] + c[2]) / 3f;
-        int out = 0;
-        for (int i = 0; i < 3; i++) {
-            float v = grey + (c[i] - grey) * 1.45f;
-            out = (out << 8) | Math.round(Math.max(0f, Math.min(1f, v)) * 255f);
-        }
-        return out;
     }
 
     private static int hex(String s) {
