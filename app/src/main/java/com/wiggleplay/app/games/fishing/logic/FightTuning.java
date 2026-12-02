@@ -56,6 +56,6 @@ public final class FightTuning {
     /** The ticket text, as written. */
     public static final FightTuning TICKET = new FightTuning(0.22f, 0.15f, 1f, 0f, 0.30f, 0.55f, 0.5f, 0.5f, 2f, 2f, 4f, true);
 
-    /** What the TV lab approved: the Follow step as built in {@code FishLabScene}. */
+    /** What the TV lab approved: the Follow step as built in the TV lab (since removed). */
     public static final FightTuning LAB = new FightTuning(0.30f, 0.26f, 1.4f, 2.2f, 0.30f, 0.32f, 1f, 0.2f, 1.8f, 3.5f, 6f, false);
 }

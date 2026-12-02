@@ -109,10 +109,21 @@ public final class TackleScreen implements Scene {
         listener = l;
     }
 
+    /**
+     * Embeds the screen in the fishing game: it uses the game's world and view, and the game owns Back and the view's show and hide.
+     * @param w the loaded world, or null for the stand-alone screen
+     */
+    public void embed(WorldData w) {
+        embedded = w != null;
+        if (embedded) world = w;
+    }
+
+    private boolean embedded;
+
     @Override
     public void enter(SceneArgs args) {
-        env.leaveMenus();
-        attached = false;
+        if (!embedded) env.leaveMenus();
+        attached = embedded;
         clock = 0f;
         if (env.profile != null) {
             int last = env.profile.fishLastTackle();
@@ -124,7 +135,7 @@ public final class TackleScreen implements Scene {
             if (listener == null) book = b;
         }
         buildTiles();
-        if (loaded == null) {
+        if (!embedded && loaded == null) {
             new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -140,7 +151,7 @@ public final class TackleScreen implements Scene {
 
     @Override
     public void exit() {
-        gl.hide();
+        if (!embedded) gl.hide();
         attached = false;
     }
 
@@ -176,12 +187,12 @@ public final class TackleScreen implements Scene {
 
     @Override
     public void update(float dt, Frame f) {
-        if (f.input.pressed(KeyEvent.KEYCODE_BACK)) {
+        if (!embedded && f.input.pressed(KeyEvent.KEYCODE_BACK)) {
             env.sfx("back");
             env.go("gameselect", SceneArgs.EMPTY);
             return;
         }
-        if (world == null && loaded != null) world = loaded;
+        if (!embedded && world == null && loaded != null) world = loaded;
         if (world != null && !attached) {
             gl.setWorld(world);
             gl.setLow(false);

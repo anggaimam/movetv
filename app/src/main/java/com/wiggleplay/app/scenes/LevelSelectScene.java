@@ -80,7 +80,8 @@ public final class LevelSelectScene implements Scene {
         String sel = menu.update(dt, f);
         if (f.input.pressed(KeyEvent.KEYCODE_BACK) || "back".equals(sel)) {
             env.sfx("back");
-            env.go("players", SceneArgs.of("gameId", gameId));
+            if ("fishing".equals(gameId)) env.go("gameselect", SceneArgs.EMPTY);   // one player: there is no player screen
+            else env.go("players", SceneArgs.of("gameId", gameId));
             return;
         }
         if ("settings".equals(sel)) {

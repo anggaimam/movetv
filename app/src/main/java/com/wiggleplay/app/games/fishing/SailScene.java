@@ -16,7 +16,16 @@ import com.wiggleplay.app.games.fishing.world.WaveField;
 import com.wiggleplay.app.games.fishing.world.WorldData;
 import com.wiggleplay.app.games.fishing.dress.Birds;
 import com.wiggleplay.app.games.fishing.dress.Pier;
+import com.wiggleplay.app.games.fishing.fish.FishCard;
+import com.wiggleplay.app.games.fishing.logic.Catch;
 import com.wiggleplay.app.games.fishing.logic.Difficulty;
+import com.wiggleplay.app.games.fishing.logic.FishingEvents;
+import com.wiggleplay.app.games.fishing.logic.Lure;
+import com.wiggleplay.app.games.fishing.logic.Rod;
+import com.wiggleplay.app.games.fishing.logic.Scoring;
+import com.wiggleplay.app.games.fishing.logic.Species;
+import com.wiggleplay.app.games.fishing.logic.WorldDataProbe;
+import com.wiggleplay.app.games.fishing.ui.TackleScreen;
 import com.wiggleplay.app.games.fishing.world.LakeMap;
 import com.wiggleplay.app.games.fishing.world.SpotCatalog;
 import com.wiggleplay.app.games.fishing.dress.TimeOfDay;
@@ -78,6 +87,19 @@ public final class SailScene implements Scene {
     private volatile WorldData loaded;
     private volatile String error;
     private BoatModel boat;
+    // F-14: the game around the sailing (null tackle = the plain debug tile "fishsail")
+    private final boolean game;
+    private final TackleScreen tackle;
+    private final FishingFlow flow = new FishingFlow(ROUND_S);
+    private FishingSession session;
+    private final FishingHud fhud = new FishingHud();
+    private Difficulty difficulty = Difficulty.MEDIUM;
+    private int level = 2;
+    private boolean inTackle, rulesPending, visitOn;
+    private float visitEndT, lastDt;
+    private final int[] caught = new int[Species.values().length];
+    private int newMask;
+    private final FishCard cardArt = new FishCard();
     private boolean attached, started, low, anchored, leaned, shoreDone;
     private float clock, lamp, nearShore, lastBump = -9f, introT;
     private float steerShown, fps, keyHold;
@@ -109,6 +131,19 @@ public final class SailScene implements Scene {
      * @param ctx a context, for the assets
      */
     public SailScene(TileMenu.Env env, FishGlView gl, Context ctx) {
+        this(env, gl, ctx, null);
+    }
+
+    /**
+     * Creates the scene as the fishing game.
+     * @param env what the menus share
+     * @param gl the fishing GL view
+     * @param ctx a context
+     * @param tackle the tackle screen the game embeds (null = the plain sailing debug tile)
+     */
+    public SailScene(TileMenu.Env env, FishGlView gl, Context ctx, TackleScreen tackle) {
+        this.tackle = tackle;
+        this.game = tackle != null;
         this.env = env;
         this.gl = gl;
         this.ctx = ctx.getApplicationContext();
@@ -123,6 +158,14 @@ public final class SailScene implements Scene {
     @Override
     public void enter(SceneArgs args) {
         env.leaveMenus();
+        if (game) {
+            level = Math.max(1, Math.min(3, args.getInt("level", 2)));
+            difficulty = Difficulty.values()[level - 1];
+            rulesPending = env.profile != null && !env.profile.fishRulesSeen(level);
+            hud.setRules(rules);
+            inTackle = false;
+            visitOn = false;
+        }
         low = GameView.quality == GameView.LOW;
         started = false;
         attached = false;
@@ -142,8 +185,23 @@ public final class SailScene implements Scene {
 
     @Override
     public void exit() {
+        if (inTackle) tackle.exit();
+        inTackle = false;
         gl.hide();
         attached = false;
+        if (game) {
+            // free everything the lake holds: the GL buffers, the world, the plan and the sprites of the menus
+            gl.release();
+            loaded = null;
+            world = null;
+            planner = null;
+            plan = null;
+            piers = null;
+            session = null;
+            com.wiggleplay.app.core.SpriteCache.shared().removePrefix("fish_");
+            com.wiggleplay.app.core.SpriteCache.shared().removePrefix("tile_");
+            com.wiggleplay.app.core.SpriteCache.shared().removePrefix("tileicon_");
+        }
         if (env.sfx != null) {
             env.sfx.stopLoop("fish_engine");
             env.sfx.stopLoop("fish_wash");
@@ -158,9 +216,143 @@ public final class SailScene implements Scene {
         view.reset();
         lean.reset();
         cam.reset(boat.x(), boat.heave(), boat.z(), boat.yaw(), floor);
-        hud.start(1, false);
+        hud.start(1, game && rulesPending);
         planSpots();
         placeBirds();
+        if (game) {
+            flow.start();
+            if (session == null) {
+                session = new FishingSession(new WorldDataProbe(world));
+                session.setListener(sessionListener);
+            }
+            session.logic().scoring().reset();
+            java.util.Arrays.fill(caught, 0);
+            newMask = 0;
+            inTackle = false;
+            visitOn = false;
+        }
+    }
+
+    private final Hud.RulesPainter rules = new Hud.RulesPainter() {
+        private final HowToFigure fig = new HowToFigure();
+        private final HowToPose ps = new HowToPose();
+
+        @Override
+        public void draw(Canvas c) {
+            float t = (System.nanoTime() / 1e9f) % 1000f;
+            String[] cap = {"Lean to sail", "Swing your arm to cast", "Wiggle or crank the lure", "Pull when you see !"};
+            for (int i = 0; i < 4; i++) {
+                float cx = 260f + i * 465f;
+                switch (i) {
+                    case 0: ps.lerp(HowToPose.LEAN_LEFT, HowToPose.LEAN_RIGHT, 0.5f + 0.5f * (float) Math.sin(t * 2.4f)); break;
+                    case 1: ps.lerp(HowToPose.STAND, HowToPose.ARMS_UP, 0.5f + 0.5f * (float) Math.sin(t * 2.4f)); break;
+                    case 2: ps.lerp(HowToPose.STAND, HowToPose.T_POSE, 0.5f + 0.5f * (float) Math.sin(t * 9f)); break;
+                    default: ps.lerp(HowToPose.STAND, HowToPose.ARMS_UP, 0.5f + 0.5f * (float) Math.sin(t * 6f)); break;
+                }
+                fig.draw(c, ps, cx, 880f, 380f, HowToFigure.BLUE);
+                Theme.drawBanner(c, cap[i], cx, 960f, 36f, 0xE6F3EBDD, Theme.INK);
+            }
+        }
+
+        @Override
+        public String speech() {
+            return "Lean to sail. Swing your arm to cast. Wiggle your hand or crank to lure the fish. Pull when you see the exclamation mark!";
+        }
+    };
+
+    private final FishingSession.Listener sessionListener = new FishingSession.Listener() {
+        @Override
+        public void onHooked() {
+            flow.setFighting(true);
+            env.sfx("select");
+        }
+
+        @Override
+        public void onCaught(Catch c) {
+            flow.recordCatch();
+            caught[c.species.ordinal()]++;
+            if (env.profile != null) {
+                if ((env.profile.fishBook() & (1 << c.species.ordinal())) == 0) newMask |= 1 << c.species.ordinal();
+                env.profile.addToFishBook(c.species.ordinal());
+            }
+            env.sfx("star");
+        }
+
+        @Override
+        public void onLost(FishingEvents.Miss why) {
+            flow.recordMiss();
+            env.sfx("boing");
+        }
+    };
+
+    private java.util.Set<Species> bookSet() {
+        java.util.Set<Species> b = java.util.EnumSet.noneOf(Species.class);
+        int mask = env.profile != null ? env.profile.fishBook() : 0;
+        for (Species sp : Species.values()) if ((mask & (1 << sp.ordinal())) != 0) b.add(sp);
+        return b;
+    }
+
+    private void beginVisit() {
+        SpotPlanner.Spot here = plan.spots.get(approach.active());
+        flow.arrive();
+        visitOn = false;
+        visitEndT = 0f;
+        inTackle = true;
+        tackle.embed(world);
+        tackle.setSpot(here.species, difficulty, bookSet(), new TackleScreen.Listener() {
+            @Override
+            public void onGo(Rod rod, Lure lure) {
+                startFishing(rod, lure);
+            }
+        });
+        tackle.enter(SceneArgs.EMPTY);
+    }
+
+    private void startFishing(Rod rod, Lure lure) {
+        if (inTackle) tackle.exit();
+        inTackle = false;
+        flow.tackleDone();
+        SpotPlanner.Spot here = plan.spots.get(approach.active());
+        session.begin(difficulty, here, pov, rod, lure);
+        visitOn = true;
+    }
+
+    private void endVisit() {
+        visitOn = false;
+        flow.leave();
+        approach.finishFishing();
+        cam.setSideView(false, 1f);
+    }
+
+    private void finishRound() {
+        if (inTackle) tackle.exit();
+        inTackle = false;
+        visitOn = false;
+        flow.finish();
+        if (approach.phase() == ApproachController.Phase.FISH) {
+            approach.finishFishing();
+            cam.setSideView(false, 1f);
+        }
+        Scoring sc = session.logic().scoring();
+        int stars = sc.stars(difficulty);
+        if (env.profile != null) env.profile.recordStars("fishing", level, stars);
+        hud.finish(stars, 0, sc.score(), 0);
+        Log.i(TAG, "FISHGAME round over level " + level + " score " + sc.score() + " offered " + sc.offered() + " stars " + stars + " fish " + sc.fishCount());
+    }
+
+    /** The round's rules, run every frame while the clock moves. */
+    private void gameStep(float dt) {
+        if (approach.timerRunning()) flow.tick(dt);
+        if (approach.phase() == ApproachController.Phase.FISH && flow.phase() == FishingFlow.Phase.SAILING) beginVisit();
+        if (inTackle && flow.tackleTimeUp()) {
+            int last = env.profile != null ? env.profile.fishLastTackle() : 10;
+            startFishing(Rod.values()[Math.min(Rod.values().length - 1, last / 10)], Lure.values()[Math.min(Lure.values().length - 1, last % 10)]);
+        }
+        if (flow.phase() == FishingFlow.Phase.FISHING && flow.visitOver()) {
+            visitEndT += dt;
+            if (visitEndT >= 2.4f) endVisit();
+        }
+        if (hud.phase() == Hud.ENDING && flow.roundOver()) finishRound();
     }
 
     /** Plans the four spots of the round from the real candidates and sets up the clues and the arrival. */
@@ -173,7 +365,7 @@ public final class SailScene implements Scene {
         }
         roundNo++;
         long seed = (System.currentTimeMillis() / 86400000L) * 10L + roundNo;
-        plan = planner.plan(seed, Difficulty.MEDIUM, world.startX, world.startZ);
+        plan = planner.plan(seed, difficulty, world.startX, world.startZ);
         clues = new ClueSystem(plan.spots, seed);
         spotView.resetSchools(plan.spots, seed);
         approach = new ApproachController(plan.spots);
@@ -226,6 +418,7 @@ public final class SailScene implements Scene {
 
     @Override
     public void update(float dt, Frame f) {
+        lastDt = dt;
         if (world == null && loaded != null) world = loaded;
         if (world != null && !attached) {
             gl.setWorld(world);
@@ -242,18 +435,27 @@ public final class SailScene implements Scene {
             env.go("gameselect", SceneArgs.EMPTY);
             return;
         }
-        if ("again".equals(act)) newRound();
+        if ("again".equals(act)) {
+            rulesPending = false;
+            newRound();
+        }
+        if ("rules".equals(act)) hud.openRules();
+        if ("go".equals(act)) {
+            if (env.profile != null && game) env.profile.setFishRulesSeen(level);
+            rulesPending = false;
+            hud.start(1, false);
+        }
         updateHands(dt, f);
-        boolean ok = f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER);
+        boolean ok = !game && (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER));
         if (ok && approach.phase() == ApproachController.Phase.FISH && fishT > 0.8f) {
             approach.finishFishing();   // the placeholder for the fishing of F-14
             cam.setSideView(false, 1f);
-        } else if (ok) {
+        } else if (ok && !game) {
             low = !low;
             gl.setLow(low);
             gl.resetWaterLadder();
         }
-        if ((f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)) && boat != null) {
+        if (!game && (f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)) && boat != null) {
             benchOn = !benchOn;
             benchDone = false;
             benchT = 0f;
@@ -262,8 +464,8 @@ public final class SailScene implements Scene {
             if (benchOn) boat.anchor();
             else boat.resume();
         }
-        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) lamp = lamp > 0.5f ? 0f : 1f;
-        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN) && approach.phase() == ApproachController.Phase.SAIL) {
+        if (!game && f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) lamp = lamp > 0.5f ? 0f : 1f;
+        if (!game && f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN) && approach.phase() == ApproachController.Phase.SAIL) {
             anchored = !anchored;
             if (anchored) boat.anchor();
             else boat.resume();
@@ -294,6 +496,7 @@ public final class SailScene implements Scene {
         boolean sail = started && hud.running();
         clock += dt;
         if (sail) updateSpots(dt);
+        if (game && sail) gameStep(dt);
         if (sail) {
             boat.update(dt, -s, clock);
             if (hud.phase() == Hud.PLAYING) introT += dt;
@@ -333,11 +536,13 @@ public final class SailScene implements Scene {
             frame.targetZ = pov.targetZ;
             frame.fovY = 60f;
             frame.camRoll = 0f;
+            if (game && visitOn && sail) session.update(dt, f, pov);
         }
         if (plan != null) {
             spotView.setCamera(frame);
             spotView.setLow(low);
             spotView.fillShadows(frame, plan.spots, clues, clock, dt);
+            if (game && visitOn && approach.firstPerson()) session.fill(frame);
         }
         float progress = hud.phase() == Hud.PLAYING ? Math.min(1f, hud.elapsed() / ROUND_S) : (hud.phase() == Hud.ENDING ? 1f : 0f);
         day.set(progress);
@@ -383,7 +588,11 @@ public final class SailScene implements Scene {
                 }
             }
         }
-        gl.submit(frame);
+        if (game && inTackle) {
+            if (hud.running()) tackle.update(dt, f);
+        } else {
+            gl.submit(frame);
+        }
         fps = gl.stats().fps();
 
         if (env.sfx != null) {
@@ -521,13 +730,107 @@ public final class SailScene implements Scene {
         Log.i(TAG, "FISHSAIL " + shoreResult);
     }
 
+    /** Everything the game draws on top of the lake (the sailing parts are the same as the debug tile's). */
+    private void drawGame(Canvas c) {
+        if (hud.phase() == Hud.RULES) return;
+        if (hud.phase() == Hud.END) {
+            drawResults(c);
+            return;
+        }
+        boolean live = hud.phase() == Hud.PLAYING || hud.phase() == Hud.ENDING;
+        if (plan == null || !live) return;
+        if (inTackle) {
+            tackle.draw(c);
+            int left = (int) Math.ceil(flow.tackleLeft());
+            fill.setColor(left <= 3 ? 0xFFE0452F : Theme.INK);
+            c.drawCircle(Stage.W - 90f, Stage.H - 90f, 56f, fill);
+            Theme.drawCentered(c, Integer.toString(left), Stage.W - 90f, Stage.H - 68f, 64f, 0xFFFFFFFF);
+            return;
+        }
+        if (approach.firstPerson() && visitOn) {
+            fhud.draw(c, session, difficulty == Difficulty.EASY, difficulty == Difficulty.MEDIUM || (difficulty == Difficulty.HARD && env.profile != null && env.profile.fishBook() != 0), lastDt);
+            spotView.drawWipe(c, approach.wipe());
+            drawSun(c);
+            return;
+        }
+        if (approach.firstPerson()) {
+            spotView.drawWipe(c, approach.wipe());
+            return;
+        }
+        spotView.drawLabels(c, plan.spots, clues, !hardLabels);
+        if (approach.phase() == ApproachController.Phase.SAIL && approach.ringSpot() >= 0) {
+            spotView.drawRing(c, plan.spots.get(approach.ringSpot()), approach.ringProgress(), clock);
+        }
+        chart.draw(c, Stage.W - 130f, Stage.H - 270f, boat.x(), boat.z(), boat.yaw(), world.startX, world.startZ, plan.spots);
+        spotView.drawWipe(c, approach.wipe());
+        drawSun(c);
+        if (anchored && hud.phase() == Hud.PLAYING && approach.phase() == ApproachController.Phase.SAIL) {
+            Theme.drawBanner(c, "Hands up to sail on", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
+            figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+        } else if (leaned && brakeHint < 50f && introT > 8f && introT < 40f && approach.phase() == ApproachController.Phase.SAIL) {
+            Theme.drawBanner(c, "Hands up to slow down. Keep them up to stop!", Stage.W / 2f, 880f, 56f, 0xE6F3EBDD, Theme.INK);
+            figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+        } else if (introT > 2f && introT < 9f && !leaned) {
+            Theme.drawBanner(c, "Lean to steer", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
+            float k = 0.5f + 0.5f * (float) Math.sin(introT * 2.4f);
+            pose.lerp(HowToPose.LEAN_LEFT, HowToPose.LEAN_RIGHT, k);
+            figure.draw(c, pose, Stage.W / 2f - 420f, 1040f, 250f, HowToFigure.BLUE);
+        }
+    }
+
+    private void drawSun(Canvas c) {
+        float cx = Stage.W - 150f, cy = 235f, r = 70f;
+        line.setStrokeWidth(8f);
+        line.setColor(0x66FFFFFF);
+        rect.set(cx - r, cy - r, cx + r, cy + r);
+        c.drawArc(rect, 180f, 180f, false, line);
+        float u = Math.min(1f, hud.elapsed() / ROUND_S);
+        float ang = (float) Math.PI * (1f - u);
+        fill.setColor(0xFFFFD54F);
+        c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);
+    }
+
+    /** The catches of the round, in a panel at the right of the stars (the Hud draws the stars and the buttons). */
+    private void drawResults(Canvas c) {
+        float x0 = 1330f, y0 = 270f;
+        fill.setColor(0xCCF3EBDD);
+        rect.set(x0 - 20f, y0 - 20f, Stage.W - 30f, 640f);
+        c.drawRoundRect(rect, 36f, 36f, fill);
+        Theme.drawCentered(c, "Your catch", (x0 + Stage.W - 30f) / 2f - 10f, y0 + 36f, 44f, Theme.INK);
+        int n = 0;
+        for (Species sp : Species.values()) {
+            int cnt = caught[sp.ordinal()];
+            if (cnt <= 0 || n >= 8) continue;
+            float cx = x0 + (n % 2) * 290f, cy = y0 + 60f + (n / 2) * 78f;
+            cardArt.draw(c, sp, cx, cy, 130f, 66f);
+            text.setTextSize(40f);
+            text.setColor(Theme.INK);
+            text.setTextAlign(Paint.Align.LEFT);
+            c.drawText("x" + cnt, cx + 138f, cy + 46f, text);
+            if ((newMask & (1 << sp.ordinal())) != 0) {
+                fill.setColor(0xFFE0452F);
+                rect.set(cx - 4f, cy - 4f, cx + 70f, cy + 26f);
+                c.drawRoundRect(rect, 12f, 12f, fill);
+                text.setTextSize(24f);
+                text.setColor(0xFFFFFFFF);
+                c.drawText("NEW!", cx + 6f, cy + 20f, text);
+            }
+            n++;
+        }
+        if (n == 0) Theme.drawCentered(c, "No fish this time", (x0 + Stage.W - 30f) / 2f - 10f, y0 + 200f, 40f, Theme.INK);
+    }
+
     @Override
     public void draw(Canvas c) {
         if (!attached) {
             Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading the lake...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
             return;
         }
-        hud.draw(c, 0, 0);
+        hud.draw(c, game && session != null ? session.logic().scoring().score() : 0, 0);
+        if (game) {
+            drawGame(c);
+            return;
+        }
         if (plan != null && (hud.phase() == Hud.PLAYING || hud.phase() == Hud.ENDING)) {
             if (approach.firstPerson()) {
                 SpotPlanner.Spot act = plan.spots.get(approach.active());

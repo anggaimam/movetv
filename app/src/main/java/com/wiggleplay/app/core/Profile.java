@@ -249,6 +249,20 @@ public final class Profile {
     }
 
     /**
+     * Whether the rules of a Gone Fishing level were shown once.
+     * @param level 1 to 3
+     * @return true after the first time
+     */
+    public boolean fishRulesSeen(int level) {
+        return readInt("fishRulesSeen_" + level, 0) != 0;
+    }
+
+    /** @param level 1 to 3, whose rules were just shown */
+    public void setFishRulesSeen(int level) {
+        prefs.edit().putInt("fishRulesSeen_" + level, 1).apply();
+    }
+
+    /**
      * The Fish Book: which species have been caught.
      * @return a bit mask by species ordinal
      */
