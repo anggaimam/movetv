@@ -14,3 +14,6 @@ lures/Fishing/Fishing_Sinker.fbx | unknown | TO BE FILLED BY ANGGA | lure, decim
 fish/carp_with_armature.obj | unknown | TO BE FILLED BY ANGGA | carp, perch and smallmouth bodies, recoloured (texture Fish_bake.png not used)
 fish/Tailorsculpted_LODS.obj | unknown | TO BE FILLED BY ANGGA | trout, walleye, pike and lake trout bodies (LOD1/2/3), recoloured
 fish/truchaarcoiris.blend | unknown | TO BE FILLED BY ANGGA | not used (no Blender on the builder)
+trees/LowPoly_Tree_Collection_01 (obj, fbx) | CGTrader, royalty free (as supplied by Angga; confirm the item page) | TO BE FILLED BY ANGGA (author, item URL) | 15 of the 200 trees, recoloured by vertex colour: dress/TreeData.java
+trees/Tree.fbx (detailed oak, Archicad export) | CGTrader free model "Oak tree", royalty free | TO BE FILLED BY ANGGA | not used (about 10,500 triangles, textures missing)
+trees/shapespark-low-poly-plants-kit.fbx | CGTrader, royalty free | TO BE FILLED BY ANGGA | not used yet

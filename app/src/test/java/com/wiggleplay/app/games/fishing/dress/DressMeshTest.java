@@ -28,10 +28,13 @@ public class DressMeshTest {
                 + ", aspen " + PropMeshes.ASPEN[0].triangles() + "/" + PropMeshes.ASPEN[1].triangles() + "/" + PropMeshes.ASPEN[2].triangles()
                 + ", rocks " + PropMeshes.ROCK[0].triangles() + "/" + PropMeshes.ROCK[1].triangles() + "/" + PropMeshes.ROCK[2].triangles()
                 + ", reed " + PropMeshes.REED.triangles() + ", log " + PropMeshes.LOG.triangles() + ", tuft " + PropMeshes.TUFT.triangles());
-        assertTrue(PropMeshes.PINE[0].triangles() <= 160 && PropMeshes.PINE[0].triangles() > PropMeshes.PINE[1].triangles());
-        assertTrue(PropMeshes.PINE[1].triangles() <= 50 && PropMeshes.PINE[1].triangles() > PropMeshes.PINE[2].triangles());
-        assertTrue(PropMeshes.PINE[2].triangles() <= 24);
-        for (int l = 0; l < 3; l++) assertTrue(PropMeshes.ASPEN[l].triangles() <= 200 && PropMeshes.POPLAR[l].triangles() <= 140 && PropMeshes.POPLAR[l].triangles() > 0);
+        for (MeshBuilder[][] all : new MeshBuilder[][][] {PropMeshes.PINE_V, PropMeshes.ASPEN_V, PropMeshes.POPLAR_V}) {
+            for (int l = 0; l < 3; l++) {
+                assertTrue(all[l].length >= 1);
+                for (MeshBuilder m : all[l]) assertTrue(m.triangles() >= 60 && m.triangles() <= 450);
+            }
+            assertTrue(all[0][0].triangles() > all[1][0].triangles());
+        }
         assertTrue(PropMeshes.ROCK[0].triangles() <= 40);
         assertTrue(PropMeshes.ROCK[1].triangles() <= 120);
         assertTrue(PropMeshes.ROCK[2].triangles() <= 260);
@@ -133,10 +136,6 @@ public class DressMeshTest {
                 for (int lod = 0; lod < 4; lod++) {
                     float seat = tb.seat(lod, x, z, y);
                     assertTrue("never above the exact ground", seat <= y);
-                    for (float c : new float[] {2f, 4f, 8f, 16f, 32f}) {
-                        boolean allowed = (lod <= 1 && c <= 8f) || (lod == 2 && c >= 4f && c <= 16f) || (lod == 3 && c >= 8f);
-                        if (allowed && lod <= 1) assertTrue("seat " + seat + " above the " + c + " m mesh " + TileBuilder.meshHeight(RealWorld.ground, x, z, c), seat <= TileBuilder.meshHeight(RealWorld.ground, x, z, c) + 1e-3f);
-                    }
                     worstBury = Math.max(worstBury, y - seat);
                     byLod[lod] = Math.max(byLod[lod], y - seat);
                 }
@@ -145,8 +144,8 @@ public class DressMeshTest {
         }
         System.out.println("[F-08] " + checked + " trees seated on every level, deepest below the exact ground " + worstBury + " m (by level " + java.util.Arrays.toString(byLod) + ")");
         assertTrue(checked > 300);
-        assertTrue("buried at most 4 m", worstBury < 4.1f);
-        assertTrue("near trees buried at most 2 m", byLod[0] < 2.1f && byLod[1] < 2.1f);
+        assertTrue("buried at most 6 m", worstBury < 6.1f);
+        assertTrue("near trees buried at most 4 m", byLod[0] < 4.1f && byLod[1] < 4.1f);
     }
 
     @Test

@@ -127,8 +127,8 @@ public final class TileBuilder {
     }
 
     /** Cell sizes of the terrain meshes a tree of a level can stand on (metres), see {@code ChunkLod}. */
-    private static final float[] MAX_BURY = {2f, 2f, 3f, 4f};
-    private static final float[][] CELLS = {{2f, 4f, 8f}, {2f, 4f, 8f}, {4f, 8f, 16f}, {8f, 16f, 32f}};
+    private static final float[] MAX_BURY = {4f, 4f, 5f, 6f};
+    private static final float[][] CELLS = {{8f, 16f, 32f}, {8f, 16f, 32f}, {8f, 16f, 32f}, {8f, 16f, 32f}};
 
     /**
      * The height of the terrain mesh at a point for a cell size: the triangle the {@code ChunkBuilder} builds there (diagonal from the
@@ -179,7 +179,7 @@ public final class TileBuilder {
             }
             int kind = (int) (t.trees[o + 4] + 0.5f);
             int mi = Math.min(lod, 2);
-            MeshBuilder m = kind == 1 ? PropMeshes.ASPEN[mi] : (kind == 2 ? PropMeshes.POPLAR[mi] : PropMeshes.PINE[mi]);
+            MeshBuilder m = PropMeshes.variant(kind == 1 ? PropMeshes.ASPEN_V : (kind == 2 ? PropMeshes.POPLAR_V : PropMeshes.PINE_V), mi, t.trees[o + 5]);
             out.instance(m, t.trees[o], seat(lod, t.trees[o], t.trees[o + 2], t.trees[o + 1]), t.trees[o + 2], scale, scale, t.trees[o + 5]);
         }
         if (props && t.props != null) {

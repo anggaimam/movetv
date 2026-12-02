@@ -52,7 +52,9 @@ final class BoatAssets {
                 for (Object r : (List<?>) ramps) {
                     int sw = (int) MiniJson.num(r, "swatch", -1);
                     if (sw < 0 || sw >= PaletteSwatches.MAX) continue;
-                    pal.setRamp(sw, hex(MiniJson.str(r, "dark", "#000000")), hex(MiniJson.str(r, "light", "#FFFFFF")));
+                    int dk = hex(MiniJson.str(r, "dark", "#000000")), lt = hex(MiniJson.str(r, "light", "#FFFFFF"));
+                    if (FISH_RAMPS.contains(MiniJson.str(r, "name", ""))) lt = richer(dk, lt);
+                    pal.setRamp(sw, dk, lt);
                 }
             }
             int n = PaletteSwatches.SIZE;
@@ -72,7 +74,7 @@ final class BoatAssets {
                     String name = com.wiggleplay.app.games.fishing.fish.SpeciesVisuals.mesh(sp, lod);
                     if (out.fish.containsKey(name)) continue;
                     try (InputStream in = ctx.getAssets().open("fishing/meshes/" + name + ".mesh")) {
-                        out.fish.put(name, MeshData.read(in));
+                        out.fish.put(name, FishEyes.add(MeshData.read(in), pal, name.contains("walleye") ? 1.35f : 1f));
                     } catch (IOException e) {
                         android.util.Log.w("WigglePlayGL", "fish mesh " + name + ": " + e);
                     }
@@ -83,6 +85,26 @@ final class BoatAssets {
             android.util.Log.e("WigglePlayGL", "boat assets: " + e);
             return null;
         }
+    }
+
+    private static final java.util.Set<String> FISH_RAMPS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "brook", "brook_belly", "rainbow", "rainbow_stripe", "lake_trout", "perch", "perch_belly", "pike", "smallmouth", "walleye", "carp"));
+
+    /** The light end of the ramps of the fish is nearly white, so lit fish looked grey and washed out: pull it back towards the dark end and saturate it. */
+    private static int richer(int dark, int light) {
+        float[] c = new float[3];
+        for (int i = 0; i < 3; i++) {
+            int sh = 16 - 8 * i;
+            float dk = ((dark >> sh) & 255) / 255f, lt = ((light >> sh) & 255) / 255f;
+            c[i] = dk + (lt - dk) * 0.62f;
+        }
+        float grey = (c[0] + c[1] + c[2]) / 3f;
+        int out = 0;
+        for (int i = 0; i < 3; i++) {
+            float v = grey + (c[i] - grey) * 1.45f;
+            out = (out << 8) | Math.round(Math.max(0f, Math.min(1f, v)) * 255f);
+        }
+        return out;
     }
 
     private static int hex(String s) {

@@ -13,21 +13,17 @@ public final class PropMeshes {
 
     /** Conifer (Douglas fir and pine of the slopes), aspen and cottonwood (the valley and the lower slopes): levels 0..2. */
     public static final MeshBuilder[] PINE = new MeshBuilder[3], ASPEN = new MeshBuilder[3], POPLAR = new MeshBuilder[3];
+    /** The same trees with every variant: {@code [level][variant]}; the variant is picked from a tree's tint. */
+    public static final MeshBuilder[][] PINE_V = new MeshBuilder[3][], ASPEN_V = new MeshBuilder[3][], POPLAR_V = new MeshBuilder[3][];
     /** Rocks small, medium, large. */
     public static final MeshBuilder[] ROCK = new MeshBuilder[3];
     /** Reeds, driftwood log, grass tuft. */
     public static final MeshBuilder REED, LOG, TUFT;
 
     static {
-        PINE[0] = conifer(5, 10, true);
-        PINE[1] = conifer(3, 6, false);
-        PINE[2] = conifer(2, 5, false);
-        ASPEN[0] = aspen(9, 6, true);
-        ASPEN[1] = aspen(6, 4, false);
-        ASPEN[2] = aspen(5, 3, false);
-        POPLAR[0] = poplar(9, 7);
-        POPLAR[1] = poplar(6, 4);
-        POPLAR[2] = poplar(5, 3);
+        loadTrees("con", PINE_V, PINE);
+        loadTrees("asp", ASPEN_V, ASPEN);
+        loadTrees("cot", POPLAR_V, POPLAR);
         ROCK[0] = rock(6, 4, 1);
         ROCK[1] = rock(10, 7, 2);
         ROCK[2] = rock(14, 10, 3);
@@ -36,7 +32,60 @@ public final class PropMeshes {
         TUFT = tuft();
     }
 
-    /** A narrow conifer: irregular tiers of cones on a trunk that starts 0.6 m below the ground (so a tree never floats on a coarse terrain mesh). */
+    /** Reads the converted pack models of a species (see {@link TreeData}) for the three levels. */
+    private static void loadTrees(String sp, MeshBuilder[][] all, MeshBuilder[] first) {
+        for (int l = 0; l < 3; l++) {
+            java.util.List<MeshBuilder> v = new java.util.ArrayList<>();
+            for (int k = 0; k < 8; k++) {
+                String d = TreeData.DATA.get(sp + "_L" + l + "_" + k);
+                if (d == null) break;
+                v.add(decode(d));
+            }
+            all[l] = v.toArray(new MeshBuilder[0]);
+            first[l] = all[l][0];
+        }
+    }
+
+    private static MeshBuilder decode(String b64) {
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(base64(b64)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int n = bb.getShort() & 0xFFFF;
+        MeshBuilder m = new MeshBuilder();
+        float[] p = new float[9];
+        for (int t = 0; t < n; t++) {
+            for (int i = 0; i < 9; i++) p[i] = bb.getShort() / 512f;
+            float r = (bb.get() & 255) / 255f, g = (bb.get() & 255) / 255f, b = (bb.get() & 255) / 255f;
+            m.flat(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], r, g, b);
+        }
+        return m;
+    }
+
+    private static byte[] base64(String s) {
+        int pad = s.endsWith("==") ? 2 : (s.endsWith("=") ? 1 : 0);
+        byte[] out = new byte[s.length() / 4 * 3 - pad];
+        int acc = 0, bits = 0, o = 0;
+        for (int i = 0; i < s.length() && o < out.length; i++) {
+            char c = s.charAt(i);
+            int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : -1;
+            if (v < 0) continue;
+            acc = (acc << 6) | v;
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                out[o++] = (byte) (acc >> bits);
+                acc &= (1 << bits) - 1;
+            }
+        }
+        return out;
+    }
+
+    /** Picks the variant of a tree from its tint (0.88 .. 1.12). */
+    static MeshBuilder variant(MeshBuilder[][] all, int lod, float tint) {
+        MeshBuilder[] v = all[lod];
+        int i = (int) ((tint - 0.88f) / 0.24f * 997f) % v.length;
+        return v[Math.max(0, i)];
+    }
+
+    /** (unused now) A narrow conifer: irregular tiers of cones on a trunk that starts 0.6 m below the ground (so a tree never floats on a coarse terrain mesh). */
     private static MeshBuilder conifer(int tiers, int sides, boolean under) {
         MeshBuilder m = new MeshBuilder();
         m.tube(0f, -0.6f, 0f, 0.36f, 0.2f, PINE_H * 0.3f + 0.6f, tiers >= 5 ? 6 : 4, false, 0.30f, 0.20f, 0.12f);

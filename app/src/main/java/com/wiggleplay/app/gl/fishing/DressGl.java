@@ -35,7 +35,9 @@ import java.util.concurrent.LinkedBlockingQueue;
  */
 final class DressGl {
     /** Trees fade between levels in these distance bands (metres, tile centre): 0 to 1, 1 to 2, and 2 to the far stands (cell centre). */
-    static final float B01_A = 55f, B01_B = 85f, B12_A = 200f, B12_B = 260f, B23_A = 700f, B23_B = 800f;
+    /** The far stands (LOD 3 trees to 1200 m) are off: beyond about 850 m the forest is the colour of the terrain, which keeps nothing floating and saves triangles. */
+    static final boolean FAR_STANDS = false;
+    static final float B01_A = 55f, B01_B = 85f, B12_A = 200f, B12_B = 260f, B23_A = 800f, B23_B = 900f;
     /** The far stands fade out between these distances; buildings between theirs. */
     static final float FAR_OUT_A = 1000f, FAR_OUT_B = 1200f, BLD_A = 400f, BLD_B = 550f, PIER_RANGE = 700f;
     private static final float FADE_IN_S = 0.6f;
@@ -597,7 +599,7 @@ final class DressGl {
         }
 
         // the far stands, in 256 m cells
-        for (int cI = -CELL_HALF; cI < CELL_HALF && treesOn; cI++) {
+        for (int cI = -CELL_HALF; cI < CELL_HALF && treesOn && FAR_STANDS; cI++) {
             for (int cJ = -CELL_HALF; cJ < CELL_HALF; cJ++) {
                 float ccx = (cI * 4 + 2) * TileBuilder.SIZE, ccz = (cJ * 4 + 2) * TileBuilder.SIZE;
                 if (ccx * ccx + ccz * ccz > 1900f * 1900f) continue;
