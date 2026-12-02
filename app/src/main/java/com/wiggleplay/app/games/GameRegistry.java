@@ -36,6 +36,7 @@ public final class GameRegistry {
         g.add(dance);
         g.add(new GameInfo("fishworld", "Fishing world test", 0xFF1C5E80, com.wiggleplay.app.games.fishing.FishLabScene::cover, "fishworld", 1, 1, false));
         g.add(new GameInfo("fishsail", "Fishing boat test", 0xFF0F6E8C, com.wiggleplay.app.games.fishing.FishLabScene::cover, "fishsail", 1, 1, false));
+        g.add(new GameInfo("fishview", "Fishing fish view", 0xFF1F7A8C, com.wiggleplay.app.games.fishing.FishLabScene::cover, "fishview", 1, 1, false));
         g.add(new GameInfo("fishlab", "Fishing lab", 0xFF2A7FA6, com.wiggleplay.app.games.fishing.FishLabScene::cover, "fishlab", 1, 1, false));
         g.add(new GameInfo("jungle", "Jungle Dash", Theme.SAGE, GameRegistry::paintJungle, "jungle", 1, 2, false));
         GameInfo bowling = new GameInfo("bowling", "Bowling", 0xFF140B2E, com.wiggleplay.app.games.bowling.BowlingArt::cover, "bowling", 1, 4, true);

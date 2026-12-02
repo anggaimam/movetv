@@ -33,6 +33,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
     private final FishFrame wanted = new FishFrame(), frame = new FishFrame();
     private final Object fxLock;
     private volatile BoatGl boatGl;
+    private volatile FishGl fishGl;
 
     private int terrainProg, skyProg;
     private int tVp, tEye, tFogNear, tFogFar, tFogColor, tTex, tTexOn, tGround, tNear, tNearOn, tNearG, tTint, sTop, sHorizon, sHorizonY;
@@ -70,12 +71,14 @@ final class FishRenderer implements GLSurfaceView.Renderer {
 
     void setBoatAssets(BoatAssets a) {
         if (a != null && boatGl == null) boatGl = new BoatGl(a);
+        if (a != null && fishGl == null) fishGl = new FishGl(a);
     }
 
     void setLow(boolean low) {
         lowQuality = low;
         terrain.setBudget(low ? 14000 : 24000);
         dress.setLow(low);
+        if (fishGl != null) fishGl.setLow(low);
         resetQuality = true;
     }
 
@@ -99,6 +102,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         terrain.unload();
         far.unload();
         dress.unload();
+        if (fishGl != null) fishGl.release();
     }
 
     @Override
@@ -110,6 +114,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
         dress.onContextLost();
         water.onContextLost();
         if (boatGl != null) boatGl.onContextLost();
+        if (fishGl != null) fishGl.onContextLost();
         stats.reset();
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         GLES20.glDepthFunc(GLES20.GL_LEQUAL);
@@ -258,6 +263,12 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             stats.dressTris = dress.triangles();
             stats.dressCalls = dc;
             stats.dressMs = (System.nanoTime() - d0) / 1e6f;
+        }
+        FishGl fg = fishGl;
+        if (fg != null && frame.fishN > 0) {
+            fg.setLow(lowQuality);
+            calls += fg.draw(frame, vp, eye, look);
+            tris += fg.tris();
         }
         if (fin) {
             GLES20.glFinish();

@@ -16,6 +16,8 @@ import java.util.List;
 final class BoatAssets {
     final MeshData ship, lod1;
     final int[] pixels;
+    /** The fish meshes by file stem (for example {@code fish_pike_mid}). */
+    final java.util.Map<String, MeshData> fish = new java.util.HashMap<>();
 
     private BoatAssets(MeshData ship, MeshData lod1, int[] pixels) {
         this.ship = ship;
@@ -64,7 +66,19 @@ final class BoatAssets {
                 if (bm != null) bm.recycle();
             }
             pal.paintInto(px);
-            return new BoatAssets(a, b, px);
+            BoatAssets out = new BoatAssets(a, b, px);
+            for (com.wiggleplay.app.games.fishing.logic.Species sp : com.wiggleplay.app.games.fishing.logic.Species.values()) {
+                for (int lod = 0; lod < 3; lod++) {
+                    String name = com.wiggleplay.app.games.fishing.fish.SpeciesVisuals.mesh(sp, lod);
+                    if (out.fish.containsKey(name)) continue;
+                    try (InputStream in = ctx.getAssets().open("fishing/meshes/" + name + ".mesh")) {
+                        out.fish.put(name, MeshData.read(in));
+                    } catch (IOException e) {
+                        android.util.Log.w("WigglePlayGL", "fish mesh " + name + ": " + e);
+                    }
+                }
+            }
+            return out;
         } catch (IOException | RuntimeException e) {
             android.util.Log.e("WigglePlayGL", "boat assets: " + e);
             return null;

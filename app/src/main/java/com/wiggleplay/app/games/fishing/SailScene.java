@@ -164,6 +164,7 @@ public final class SailScene implements Scene {
         long seed = (System.currentTimeMillis() / 86400000L) * 10L + roundNo;
         plan = planner.plan(seed, Difficulty.MEDIUM, world.startX, world.startZ);
         clues = new ClueSystem(plan.spots, seed);
+        spotView.resetSchools(plan.spots, seed);
         approach = new ApproachController(plan.spots);
         boat.setSpeedScale(1f);
         Log.i(TAG, "FISHSAIL plan seed " + seed + " relaxed " + plan.relaxed + " route " + Math.round(plan.routeMeters) + " m: " + describePlan());
@@ -314,7 +315,8 @@ public final class SailScene implements Scene {
         }
         if (plan != null) {
             spotView.setCamera(frame);
-            spotView.fillShadows(frame, plan.spots, clues, clock);
+            spotView.setLow(low);
+            spotView.fillShadows(frame, plan.spots, clues, clock, dt);
         }
         float progress = hud.phase() == Hud.PLAYING ? Math.min(1f, hud.elapsed() / ROUND_S) : (hud.phase() == Hud.ENDING ? 1f : 0f);
         day.set(progress);

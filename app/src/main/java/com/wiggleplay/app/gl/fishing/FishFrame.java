@@ -35,10 +35,14 @@ public final class FishFrame {
     public static final int BIRDS = 14, BIRD_F = 6;
     public final float[] bird = new float[BIRDS * BIRD_F];
     public int birdN;
-    /** School shadows (dark fish under the surface): x, z, heading (radians), fade 0..1, length (m) per fish. */
-    public static final int SHADOWS = 12, SHADOW_F = 5;
-    public final float[] shadow = new float[SHADOWS * SHADOW_F];
-    public int shadowN;
+    /**
+     * Fish (catches and school shadows), per fish: species (the {@code Species} ordinal), level (0 near, 1 mid, 2 far, -1 by distance), x, y, z,
+     * heading (radians), pitch (nose up), length (m), bend amplitude (degrees, 0 = still), phase of the wobble (radians), shadow strength
+     * (0 = real colours, 1 = a dark silhouette), seed of the colour jitter.
+     */
+    public static final int FISH = 16, FISH_F = 12;
+    public final float[] fish = new float[FISH * FISH_F];
+    public int fishN;
     /** Draw 10 markers at the CPU wave height ahead of the camera (the CPU/GPU agreement check). */
     public boolean markers;
     /** Water fragment shader: 0 full, 1 lite, 2 flat colour (speed test). */
@@ -83,8 +87,8 @@ public final class FishFrame {
         System.arraycopy(o.sunDir, 0, sunDir, 0, 3);
         System.arraycopy(o.tint, 0, tint, 0, 3);
         birdN = o.birdN;
-        shadowN = o.shadowN;
-        System.arraycopy(o.shadow, 0, shadow, 0, shadowN * SHADOW_F);
+        fishN = o.fishN;
+        System.arraycopy(o.fish, 0, fish, 0, fishN * FISH_F);
         System.arraycopy(o.bird, 0, bird, 0, birdN * BIRD_F);
         terrain = o.terrain;
         far = o.far;

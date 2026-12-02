@@ -6,6 +6,9 @@ import android.graphics.Path;
 import android.graphics.RectF;
 
 import com.wiggleplay.app.core.Stage;
+import com.wiggleplay.app.games.fishing.fish.FishAnimator;
+import com.wiggleplay.app.games.fishing.fish.SchoolShadows;
+import com.wiggleplay.app.games.fishing.fish.SpeciesVisuals;
 import com.wiggleplay.app.games.fishing.logic.Species;
 import com.wiggleplay.app.gl.Mat4;
 import com.wiggleplay.app.gl.fishing.FishFrame;
@@ -24,6 +27,8 @@ final class SpotView {
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private final float[] scr = new float[2];
+    private final SchoolShadows[] schools = new SchoolShadows[SpotPlanner.SPOTS];
+    private boolean low;
 
     SpotView() {
         text.setTypeface(Theme.FONT);
@@ -58,30 +63,59 @@ final class SpotView {
     }
 
     /**
-     * Puts the swimmers of every spot whose shadows show into the GL frame.
+     * Makes a school for every planned spot (call when a round is planned).
+     * @param spots the planned spots
+     * @param seed the round seed
+     */
+    void resetSchools(List<SpotPlanner.Spot> spots, long seed) {
+        for (int i = 0; i < schools.length; i++) schools[i] = i < spots.size() ? new SchoolShadows(seed * 31L + spots.get(i).id, spots.get(i).school) : null;
+    }
+
+    /**
+     * Moves the schools and puts the swimmers of every spot whose shadows show into the GL frame (far meshes, dark silhouettes; the mid
+     * mesh with a wobble when the camera is close, on High).
      * @param f the frame
      * @param spots planned spots
      * @param clues the clue state
      * @param time seconds
+     * @param dt seconds since the last frame
      */
-    void fillShadows(FishFrame f, List<SpotPlanner.Spot> spots, ClueSystem clues, float time) {
+    void fillShadows(FishFrame f, List<SpotPlanner.Spot> spots, ClueSystem clues, float time, float dt) {
         int n = 0;
-        for (int i = 0; i < spots.size(); i++) {
+        for (int i = 0; i < spots.size() && i < schools.length; i++) {
+            SchoolShadows sc = schools[i];
+            SpotPlanner.Spot s = spots.get(i);
+            if (sc == null) continue;
+            sc.step(s.x, s.z, dt);
             float a = clues.shadow(i);
             if (a <= 0.01f) continue;
-            SpotPlanner.Spot s = spots.get(i);
-            for (int k = 0; k < s.school && n < FishFrame.SHADOWS; k++) {
-                ClueSystem.swimmer(s, k, time, swim);
-                int o = n * FishFrame.SHADOW_F;
-                f.shadow[o] = swim[0];
-                f.shadow[o + 1] = swim[1];
-                f.shadow[o + 2] = swim[2];
-                f.shadow[o + 3] = a;
-                f.shadow[o + 4] = (s.bigSpecies == k % 2 && k == 0) ? 1.9f : 1.2f;   // the big one is the first swimmer of the leading species
+            for (int k = 0; k < sc.count() && n < FishFrame.FISH; k++) {
+                Species sp = k == 0 ? s.species[s.bigSpecies] : s.species[k % 2];
+                int o = n * FishFrame.FISH_F;
+                float len = SpeciesVisuals.shadowLength(sp, sc.big(k));
+                float dx = sc.x(k) - f.eyeX, dz = sc.z(k) - f.eyeZ;
+                boolean near = !low && dx * dx + dz * dz < 12f * 12f;
+                f.fish[o] = sp.ordinal();
+                f.fish[o + 1] = near ? SpeciesVisuals.MID : SpeciesVisuals.FAR;
+                f.fish[o + 2] = sc.x(k);
+                f.fish[o + 3] = sc.y(k);
+                f.fish[o + 4] = sc.z(k);
+                f.fish[o + 5] = sc.yaw(k);
+                f.fish[o + 6] = 0f;
+                f.fish[o + 7] = len;
+                f.fish[o + 8] = near ? FishAnimator.SWIM_DEG : 0f;
+                f.fish[o + 9] = FishAnimator.phase(time + k * 0.37f, FishAnimator.SWIM_HZ);
+                f.fish[o + 10] = a;
+                f.fish[o + 11] = s.id * 16 + k;
                 n++;
             }
         }
-        f.shadowN = n;
+        f.fishN = n;
+    }
+
+    /** @param l true on Low quality (no wobble for shadows) */
+    void setLow(boolean l) {
+        low = l;
     }
 
     /** The fish colours of the icons. */
