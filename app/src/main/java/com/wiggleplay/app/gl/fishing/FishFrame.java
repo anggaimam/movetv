@@ -31,6 +31,8 @@ public final class FishFrame {
     public boolean terrain = true, far = true, water = true;
     /** Lake dressing: draw it, the sky and light of the moment, the birds (x, y, z, yaw, flap phase, kind per bird). */
     public boolean dress;
+    /** Which parts of the dressing to draw (for the speed test): 1 trees, 2 buildings, piers and hotel, 4 birds and waterfalls. */
+    public int dressMask = 7;
     public final float[] skyTop = {0.30f, 0.55f, 0.88f}, skyHorizon = {0.78f, 0.88f, 0.96f}, sunDir = {0.387f, 0.773f, 0.435f}, tint = {1f, 1f, 1f};
     public static final int BIRDS = 14, BIRD_F = 6;
     public final float[] bird = new float[BIRDS * BIRD_F];
@@ -82,6 +84,7 @@ public final class FishFrame {
         partN = o.partN;
         System.arraycopy(o.part, 0, part, 0, partN * 5);
         dress = o.dress;
+        dressMask = o.dressMask;
         System.arraycopy(o.skyTop, 0, skyTop, 0, 3);
         System.arraycopy(o.skyHorizon, 0, skyHorizon, 0, 3);
         System.arraycopy(o.sunDir, 0, sunDir, 0, 3);

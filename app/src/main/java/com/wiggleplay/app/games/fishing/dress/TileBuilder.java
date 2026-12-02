@@ -2,8 +2,8 @@ package com.wiggleplay.app.games.fishing.dress;
 
 /**
  * Builds one square tile of trees and shore props (plain Java, run on a worker). A {@link Tile} is scanned once (the positions), and a
- * mesh is built per level of detail from it. Level 0 and 1 are the full and the cheap tree; level 2 is a thinned stand of big cones
- * (every fourth tree, 1.6 x bigger) so the far forest keeps its shape with a quarter of the instances.
+ * mesh is built per level of detail from it. Level 0 and 1 are the full and the cheap tree; level 2 is a thinned stand
+ * (every second tree, 1.2 x bigger); level 3 is the far forest (three trees in ten, 1.35 x). Trees keep their real size on every level.
  */
 public final class TileBuilder {
     /** Tile size in metres. */
@@ -61,13 +61,13 @@ public final class TileBuilder {
 
     private static boolean thin(float[] trees, int i) {
         int o = i * TreeRules.F;
-        return Hash.h((int) (trees[o] * 4f), (int) (trees[o + 2] * 4f), 9) < 0.25f;
+        return Hash.h((int) (trees[o] * 4f), (int) (trees[o + 2] * 4f), 9) < 0.5f;
     }
 
-    /** Level 3 keeps about one tree in twelve (a subset of the level 2 trees, so the forest does not shuffle between the levels). */
+    /** Level 3 keeps about three trees in ten (a subset of the level 2 trees, so the forest does not shuffle between the levels). */
     private static boolean thin3(float[] trees, int i) {
         int o = i * TreeRules.F;
-        return Hash.h((int) (trees[o] * 4f), (int) (trees[o + 2] * 4f), 9) < 0.085f;
+        return Hash.h((int) (trees[o] * 4f), (int) (trees[o + 2] * 4f), 9) < 0.3f;
     }
 
     private void scanProps(Tile t, float ox, float oz) {
@@ -116,7 +116,7 @@ public final class TileBuilder {
     /**
      * Builds the mesh of a tile at one level of detail.
      * @param t the scan
-     * @param lod 0 full, 1 cheap, 2 thinned stands (one in four), 3 far stands (one in twelve, bigger)
+     * @param lod 0 full, 1 cheap, 2 thinned stands (one in two), 3 far stands (three in ten)
      * @param props true to add the shore props (levels 0 and 1 near the camera)
      * @param low true for Low quality (no changes yet except cheaper aspen)
      * @param out receives the triangles (cleared first)
@@ -126,6 +126,45 @@ public final class TileBuilder {
         add(t, lod, props, low, out);
     }
 
+    /** Cell sizes of the terrain meshes a tree of a level can stand on (metres), see {@code ChunkLod}. */
+    private static final float[] MAX_BURY = {2f, 2f, 3f, 4f};
+    private static final float[][] CELLS = {{2f, 4f, 8f}, {2f, 4f, 8f}, {4f, 8f, 16f}, {8f, 16f, 32f}};
+
+    /**
+     * The height of the terrain mesh at a point for a cell size: the triangle the {@code ChunkBuilder} builds there (diagonal from the
+     * north-east to the south-west corner), from the same samples of the ground.
+     * @param g the ground
+     * @param x east
+     * @param z south
+     * @param cell grid cell, metres (the grid is aligned to multiples of 32 m)
+     * @return the mesh height
+     */
+    static float meshHeight(Ground g, float x, float z, float cell) {
+        float gx = (float) Math.floor(x / cell), gz = (float) Math.floor(z / cell);
+        float fx = x / cell - gx, fz = z / cell - gz;
+        float x0 = gx * cell, z0 = gz * cell;
+        float a = g.height(x0, z0), b = g.height(x0 + cell, z0), d = g.height(x0, z0 + cell), e = g.height(x0 + cell, z0 + cell);
+        // triangles (a, d, b) and (b, d, e): the diagonal runs b to d
+        return fx + fz <= 1f ? a + (b - a) * fx + (d - a) * fz : e + (d - e) * (1f - fx) + (b - e) * (1f - fz);
+    }
+
+    /**
+     * Where a thing standing at a point of the ground should sit so it never floats: the lowest of the exact ground and the terrain meshes
+     * it can be drawn over at this level of detail.
+     * @param lod 0..3
+     * @param x east
+     * @param z south
+     * @param y the exact ground height
+     * @return the base height
+     */
+    float seat(int lod, float x, float z, float y) {
+        float[] cs = CELLS[Math.max(0, Math.min(3, lod))];
+        float low = y;
+        for (float c : cs) low = Math.min(low, meshHeight(g, x, z, c));
+        // far levels see coarse meshes; do not bury a tree more than a few metres for them
+        return Math.max(low, y - MAX_BURY[Math.max(0, Math.min(3, lod))]) - 0.05f;
+    }
+
     /** Like {@link #build} but appends to {@code out} (several tiles into one mesh). */
     public void add(Tile t, int lod, boolean props, boolean low, MeshBuilder out) {
         for (int i = 0; i < t.treeCount; i++) {
@@ -133,15 +172,15 @@ public final class TileBuilder {
             float scale = t.trees[o + 3];
             if (lod == 2) {
                 if (!thin(t.trees, i)) continue;
-                scale *= 1.6f;
+                scale *= 1.2f;
             } else if (lod == 3) {
                 if (!thin3(t.trees, i)) continue;
-                scale *= 2.6f;
+                scale *= 1.35f;
             }
-            boolean aspen = t.trees[o + 4] > 0.5f;
+            int kind = (int) (t.trees[o + 4] + 0.5f);
             int mi = Math.min(lod, 2);
-            MeshBuilder m = aspen && lod < 3 ? PropMeshes.ASPEN[mi] : PropMeshes.PINE[mi];
-            out.instance(m, t.trees[o], t.trees[o + 1] - 0.15f, t.trees[o + 2], scale, scale, t.trees[o + 5]);
+            MeshBuilder m = kind == 1 ? PropMeshes.ASPEN[mi] : (kind == 2 ? PropMeshes.POPLAR[mi] : PropMeshes.PINE[mi]);
+            out.instance(m, t.trees[o], seat(lod, t.trees[o], t.trees[o + 2], t.trees[o + 1]), t.trees[o + 2], scale, scale, t.trees[o + 5]);
         }
         if (props && t.props != null) {
             for (int i = 0; i < t.propCount; i++) {
@@ -150,7 +189,7 @@ public final class TileBuilder {
                 MeshBuilder m = k <= 2 ? PropMeshes.ROCK[k] : (k == 3 ? PropMeshes.REED : (k == 4 ? PropMeshes.LOG : PropMeshes.TUFT));
                 float s = t.props[o + 4];
                 float sy = k <= 2 ? s : s;
-                out.instance(m, t.props[o], t.props[o + 1] - (k <= 2 ? 0.1f : 0f), t.props[o + 2], s, sy, t.props[o + 5]);
+                out.instance(m, t.props[o], seat(lod, t.props[o], t.props[o + 2], t.props[o + 1]) - (k <= 2 ? 0.05f : 0f), t.props[o + 2], s, sy, t.props[o + 5]);
             }
         }
     }

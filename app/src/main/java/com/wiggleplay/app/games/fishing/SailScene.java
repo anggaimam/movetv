@@ -82,6 +82,13 @@ public final class SailScene implements Scene {
     private float clock, lamp, nearShore, lastBump = -9f, introT;
     private float steerShown, fps, keyHold;
     private String shoreResult = "shore test: waiting";
+    // speed bench (Play/Pause key): the boat stands still and each phase switches one part of the picture off for 5 s
+    private static final String[] BENCH = {"everything", "no trees", "no buildings", "no dressing at all", "no far ring", "no trees, buildings, far", "water lite", "water flat", "terrain only"};
+    private static final float BENCH_PHASE_S = 5f;
+    private final float[] benchFps = new float[BENCH.length];
+    private boolean benchOn, benchDone;
+    private float benchT, benchSum;
+    private int benchN;
     private final BoatCamera.Floor floor = new BoatCamera.Floor() {
         @Override
         public float top(float x, float z) {
@@ -241,6 +248,15 @@ public final class SailScene implements Scene {
             gl.setLow(low);
             gl.resetWaterLadder();
         }
+        if ((f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)) && boat != null) {
+            benchOn = !benchOn;
+            benchDone = false;
+            benchT = 0f;
+            benchSum = 0f;
+            benchN = 0;
+            if (benchOn) boat.anchor();
+            else boat.resume();
+        }
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) lamp = lamp > 0.5f ? 0f : 1f;
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_DOWN) && approach.phase() == ApproachController.Phase.SAIL) {
             anchored = !anchored;
@@ -329,6 +345,39 @@ public final class SailScene implements Scene {
         frame.birdN = Math.min(birds.count(), FishFrame.BIRDS);
         System.arraycopy(birds.data, 0, frame.bird, 0, frame.birdN * FishFrame.BIRD_F);
         view.update(dt, boat, clock, Math.max(lamp, day.lamp), nearShore, frame);
+        frame.dressMask = 7;
+        if (benchOn) {
+            int ph = Math.min(BENCH.length - 1, (int) (benchT / BENCH_PHASE_S));
+            float into = benchT - ph * BENCH_PHASE_S;
+            if (into >= 2f) {
+                benchSum += gl.stats().fps();
+                benchN++;
+            }
+            switch (ph) {
+                case 1: frame.dressMask = 6; break;
+                case 2: frame.dressMask = 5; break;
+                case 3: frame.dress = false; break;
+                case 4: frame.far = false; break;
+                case 5: frame.dressMask = 4; frame.far = false; break;
+                case 6: frame.waterMode = 1; break;
+                case 7: frame.waterMode = 2; break;
+                case 8: frame.dress = false; frame.far = false; frame.water = false; break;
+                default: break;
+            }
+            benchT += dt;
+            int next = Math.min(BENCH.length, (int) (benchT / BENCH_PHASE_S));
+            if (next != ph) {
+                benchFps[ph] = benchN > 0 ? benchSum / benchN : 0f;
+                Log.i(TAG, "FISHBENCH " + BENCH[ph] + " " + Math.round(benchFps[ph] * 10f) / 10f + " fps");
+                benchSum = 0f;
+                benchN = 0;
+                if (next >= BENCH.length) {
+                    benchOn = false;
+                    benchDone = true;
+                    boat.resume();
+                }
+            }
+        }
         gl.submit(frame);
         fps = gl.stats().fps();
 
@@ -472,6 +521,19 @@ public final class SailScene implements Scene {
         text.setColor(0xFFFFFFFF);
         c.drawText(sb.toString(), 36f, Stage.H - 70f, text);
         c.drawText(shoreResult, 36f, Stage.H - 36f, text);
+        if (benchOn || benchDone) {
+            fill.setColor(0xCC000000);
+            c.drawRect(1480f, 40f, 1900f, 100f + BENCH.length * 38f, fill);
+            text.setColor(0xFFFFFFFF);
+            text.setTextSize(26f);
+            int cur = Math.min(BENCH.length - 1, (int) (benchT / BENCH_PHASE_S));
+            for (int i = 0; i < BENCH.length; i++) {
+                boolean shown = benchDone || i < cur;
+                String row = BENCH[i] + (shown ? "  " + Math.round(benchFps[i] * 10f) / 10f : (i == cur ? "  ..." : ""));
+                c.drawText(row, 1496f, 76f + i * 38f, text);
+            }
+            text.setTextSize(26f);
+        }
         c.drawText("dress " + gl.stats().dressTris + " tris  " + gl.stats().dressCalls + " calls  " + Math.round(gl.stats().dressMs * 10f) / 10f + " ms", 36f, Stage.H - 110f, text);
     }
 }

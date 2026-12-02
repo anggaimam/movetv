@@ -2,29 +2,32 @@ package com.wiggleplay.app.games.fishing.dress;
 
 /**
  * The procedural trees and shore props, each built once as a template (1 unit = 1 m, the base at y = 0, the trunk at the origin).
- * Triangle counts: pine {@code ~350 / ~44 / 8} (the ticket asked for 350 / 60 / 8), aspen {@code ~108 / 24 / 8}, rocks 36 / 120 / 252,
- * reed clump 24, log 18, grass tuft 6.
+ * Triangle counts (see the tests): conifer about 130 / 40 / 20, aspen about 170 / 50 / 24, poplar about 100 / 36 / 24, rocks 36 / 120 / 252,
+ * reed clump 24, log 18, grass tuft 6. Every trunk starts 0.6 m below its base.
  */
 public final class PropMeshes {
     private PropMeshes() { }
 
-    /** Pine heights are scaled from this (metres). */
-    public static final float PINE_H = 11f, ASPEN_H = 9f;
+    /** Template heights (metres); a tree is scaled from these. */
+    public static final float PINE_H = 11f, ASPEN_H = 9f, POPLAR_H = 14f;
 
-    /** Pine LOD0, LOD1, LOD2; aspen LOD0..2. */
-    public static final MeshBuilder[] PINE = new MeshBuilder[3], ASPEN = new MeshBuilder[3];
+    /** Conifer (Douglas fir and pine of the slopes), aspen and cottonwood (the valley and the lower slopes): levels 0..2. */
+    public static final MeshBuilder[] PINE = new MeshBuilder[3], ASPEN = new MeshBuilder[3], POPLAR = new MeshBuilder[3];
     /** Rocks small, medium, large. */
     public static final MeshBuilder[] ROCK = new MeshBuilder[3];
     /** Reeds, driftwood log, grass tuft. */
     public static final MeshBuilder REED, LOG, TUFT;
 
     static {
-        PINE[0] = pine(7, 24, true);
-        PINE[1] = pine(6, 6, false);
-        PINE[2] = pine(1, 4, false);
-        ASPEN[0] = aspen(8, 6, 12);
-        ASPEN[1] = aspen(6, 3, 6);
-        ASPEN[2] = aspen(4, 2, 4);
+        PINE[0] = conifer(5, 10, true);
+        PINE[1] = conifer(3, 6, false);
+        PINE[2] = conifer(2, 5, false);
+        ASPEN[0] = aspen(9, 6, true);
+        ASPEN[1] = aspen(6, 4, false);
+        ASPEN[2] = aspen(5, 3, false);
+        POPLAR[0] = poplar(9, 7);
+        POPLAR[1] = poplar(6, 4);
+        POPLAR[2] = poplar(5, 3);
         ROCK[0] = rock(6, 4, 1);
         ROCK[1] = rock(10, 7, 2);
         ROCK[2] = rock(14, 10, 3);
@@ -33,30 +36,35 @@ public final class PropMeshes {
         TUFT = tuft();
     }
 
-    private static MeshBuilder pine(int tiers, int sides, boolean under) {
+    /** A narrow conifer: irregular tiers of cones on a trunk that starts 0.6 m below the ground (so a tree never floats on a coarse terrain mesh). */
+    private static MeshBuilder conifer(int tiers, int sides, boolean under) {
         MeshBuilder m = new MeshBuilder();
-        if (tiers == 1) {
-            // LOD2: a four sided cone on a four sided trunk stub: 8 triangles
-            m.tube(0f, 0f, 0f, 0.35f, 0.25f, 1.6f, 2, false, 0.30f, 0.20f, 0.12f);
-            m.cone(0f, 1.2f, 0f, 2.1f, PINE_H - 1.2f, 4, false, 0.11f, 0.32f, 0.15f);
-            return m;
-        }
-        m.tube(0f, 0f, 0f, 0.38f, 0.22f, PINE_H * 0.35f, tiers >= 6 ? 8 : 4, false, 0.30f, 0.20f, 0.12f);
+        m.tube(0f, -0.6f, 0f, 0.36f, 0.2f, PINE_H * 0.3f + 0.6f, tiers >= 5 ? 6 : 4, false, 0.30f, 0.20f, 0.12f);
         for (int t = 0; t < tiers; t++) {
             float f = t / (float) tiers;
-            float y0 = PINE_H * (0.12f + 0.62f * f);
-            float rad = 2.5f * (1f - f * 0.82f);
-            float h = PINE_H * (0.30f - 0.08f * f);
+            float y0 = PINE_H * (0.10f + 0.60f * f);
+            float rad = 2.1f * (1f - f * 0.78f) * (0.92f + 0.16f * Hash.h(t, tiers, 21));
+            float h = PINE_H * (tiers >= 4 ? 0.30f : 0.42f - 0.08f * f);
             float k = 0.10f + 0.07f * f;
-            m.cone(0f, y0, 0f, rad, h, sides, under, k, 0.30f + 0.12f * f, 0.13f + 0.04f * f);
+            m.cone(0f, y0, 0f, rad, h, sides, under, k, 0.28f + 0.12f * f, 0.13f + 0.04f * f);
         }
         return m;
     }
 
-    private static MeshBuilder aspen(int seg, int rings, int trunkQuads) {
+    /** Aspen: a white trunk and a rounded crown made of a large and a small lump. */
+    private static MeshBuilder aspen(int seg, int rings, boolean two) {
         MeshBuilder m = new MeshBuilder();
-        m.tube(0f, 0f, 0f, 0.22f, 0.15f, ASPEN_H * 0.55f, Math.max(3, Math.min(6, trunkQuads / 2)), false, 0.80f, 0.78f, 0.70f);
-        m.blob(0f, ASPEN_H * 0.68f, 0f, 2.2f, 2.9f, 2.2f, seg, rings, 7, 0.12f, 0.42f, 0.62f, 0.22f);
+        m.tube(0f, -0.6f, 0f, 0.2f, 0.13f, ASPEN_H * 0.55f + 0.6f, 4, false, 0.82f, 0.80f, 0.72f);
+        m.blob(0f, ASPEN_H * 0.66f, 0f, 2.3f, 2.7f, 2.3f, seg, rings, 7, 0.12f, 0.42f, 0.62f, 0.20f);
+        if (two) m.blob(0.7f, ASPEN_H * 0.92f, -0.4f, 1.3f, 1.4f, 1.3f, 7, 4, 8, 0.12f, 0.50f, 0.68f, 0.24f);
+        return m;
+    }
+
+    /** Cottonwood or poplar: tall, a darker oval crown. */
+    private static MeshBuilder poplar(int seg, int rings) {
+        MeshBuilder m = new MeshBuilder();
+        m.tube(0f, -0.6f, 0f, 0.3f, 0.16f, POPLAR_H * 0.5f + 0.6f, 5, false, 0.36f, 0.30f, 0.22f);
+        m.blob(0f, POPLAR_H * 0.68f, 0f, 2.4f, 4.6f, 2.4f, seg, rings, 13, 0.10f, 0.30f, 0.50f, 0.18f);
         return m;
     }
 

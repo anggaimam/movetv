@@ -37,7 +37,7 @@ final class DressGl {
     /** Trees fade between levels in these distance bands (metres, tile centre): 0 to 1, 1 to 2, and 2 to the far stands (cell centre). */
     static final float B01_A = 55f, B01_B = 85f, B12_A = 200f, B12_B = 260f, B23_A = 700f, B23_B = 800f;
     /** The far stands fade out between these distances; buildings between theirs. */
-    static final float FAR_OUT_A = 1500f, FAR_OUT_B = 1700f, BLD_A = 650f, BLD_B = 800f, PIER_RANGE = 1000f;
+    static final float FAR_OUT_A = 1000f, FAR_OUT_B = 1200f, BLD_A = 400f, BLD_B = 550f, PIER_RANGE = 700f;
     private static final float FADE_IN_S = 0.6f;
     /** Triangles allowed per frame, nearest first: level 0, levels 0 and 1, level 2 (High / Low). */
     private static final int[] TRIS_HIGH = {6500, 14000, 5500}, TRIS_LOW = {4000, 8500, 3500};
@@ -534,7 +534,8 @@ final class DressGl {
         int[] budget = low ? TRIS_LOW : TRIS_HIGH;
         int used0 = 0, used01 = 0, used2 = 0, requests = 0;
 
-        for (int q = 0; q < offI.length; q++) {
+        boolean treesOn = (f.dressMask & 1) != 0, buildingsOn = (f.dressMask & 2) != 0, extrasOn = (f.dressMask & 4) != 0;
+        for (int q = 0; q < offI.length && treesOn; q++) {
             int ti = ci + offI[q], tj = cj + offJ[q];
             int idx = tileIdx(ti, tj);
             if (idx < 0) continue;
@@ -596,12 +597,12 @@ final class DressGl {
         }
 
         // the far stands, in 256 m cells
-        for (int cI = -CELL_HALF; cI < CELL_HALF; cI++) {
+        for (int cI = -CELL_HALF; cI < CELL_HALF && treesOn; cI++) {
             for (int cJ = -CELL_HALF; cJ < CELL_HALF; cJ++) {
                 float ccx = (cI * 4 + 2) * TileBuilder.SIZE, ccz = (cJ * 4 + 2) * TileBuilder.SIZE;
                 if (ccx * ccx + ccz * ccz > 1900f * 1900f) continue;
                 float dc = (float) Math.sqrt((ccx - ex) * (ccx - ex) + (ccz - ez) * (ccz - ez));
-                if (dc < 600f || dc > FAR_OUT_B + 200f) continue;
+                if (dc < 600f || dc > FAR_OUT_B + 100f) continue;
                 int ci2 = cellIdx(cI, cJ);
                 if (ci2 < 0) continue;
                 Batch b = cells[ci2];
@@ -617,7 +618,7 @@ final class DressGl {
         }
 
         // buildings, piers, hotel
-        for (int i = 0; i < statics.size(); i++) {
+        for (int i = 0; i < statics.size() && buildingsOn; i++) {
             Batch b = statics.get(i);
             float dx = b.cx - ex, dz = b.cz - ez, d = (float) Math.sqrt(dx * dx + dz * dz);
             float range = b.kind == KIND_HOTEL ? 3000f : (b.kind == KIND_PIER ? PIER_RANGE : BLD_B);
@@ -638,7 +639,7 @@ final class DressGl {
         }
 
         // birds
-        if (f.birdN > 0) {
+        if (f.birdN > 0 && extrasOn) {
             bm.clear();
             for (int i = 0; i < f.birdN; i++) {
                 int o = i * Birds.F;
@@ -656,7 +657,7 @@ final class DressGl {
         rumble = 0f;
         int fv = 0;
         fallBuf.clear();
-        for (int i = 0; i < falls; i++) {
+        for (int i = 0; i < falls && extrasOn; i++) {
             float dx = fallX[i] - ex, dz = fallZ[i] - ez, d = (float) Math.sqrt(dx * dx + dz * dz);
             float v = 1f - d / 450f;
             if (v > 0f) rumble = Math.max(rumble, v * v);
