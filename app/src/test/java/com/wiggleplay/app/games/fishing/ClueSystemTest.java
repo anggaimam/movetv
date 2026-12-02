@@ -31,7 +31,7 @@ public class ClueSystemTest {
     @Test
     public void clueSetPerDistanceMatchesTheContract() {
         List<SpotPlanner.Spot> l = spots();
-        float[][] cases = {{300f, 0, 0, 0, 0}, {259f, 1, 0, 0, 0}, {129f, 1, 1, 0, 0}, {69f, 1, 1, 1, 0}, {44f, 1, 1, 1, 1}, {46f, 1, 1, 1, 0}, {71f, 1, 1, 0, 0}, {131f, 1, 0, 0, 0}, {261f, 0, 0, 0, 0}};
+        float[][] cases = {{500f, 0, 0, 0, 0}, {419f, 1, 0, 0, 0}, {239f, 1, 1, 0, 0}, {109f, 1, 1, 1, 0}, {69f, 1, 1, 1, 1}, {71f, 1, 1, 1, 0}, {111f, 1, 1, 0, 0}, {241f, 1, 0, 0, 0}, {421f, 0, 0, 0, 0}};
         for (float[] k : cases) {
             ClueSystem c = settle(l, k[0]);
             assertEquals("gull at " + k[0], k[1], c.gull(0), 1e-4f);
@@ -97,7 +97,7 @@ public class ClueSystemTest {
         assertTrue(n > 25);
         ClueSystem far = new ClueSystem(l, 7);
         for (int i = 0; i < 3000; i++) {
-            far.update(0.01f, 200f, 0f);
+            far.update(0.01f, 300f, 0f);
             assertFalse(far.takeRipple(0));
         }
     }
