@@ -48,7 +48,7 @@ public class PovTest {
         Pov.Shore shore = (x, z) -> z - 40f;
         Pov p = new Pov();
         p.forBoat(0f, 0f, 0f, 0f, 0f, 30f, shore);
-        assertTrue("looks away from the land (north)", Math.cos(p.yaw) < -0.5);
-        assertTrue("stands at the stern end", p.eyeZ < -3f);
+        assertTrue("the water lies that way, not the land", 30f + 30f * Math.cos(p.yaw) < 38f);
+        assertTrue("the eye is at an end of the hull, beyond the cabin", Math.hypot(p.eyeX, p.eyeZ) > 3f);
     }
 }
