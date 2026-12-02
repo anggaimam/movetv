@@ -233,6 +233,37 @@ public final class Profile {
     }
 
     /**
+     * The last tackle used at a spot (the tackle screen starts on it).
+     * @return rod ordinal times 10 plus lure ordinal (default the Trail rod and the Worm: 10)
+     */
+    public int fishLastTackle() {
+        return readInt("fishLastTackle", 10);
+    }
+
+    /**
+     * @param rod rod ordinal
+     * @param lure lure ordinal
+     */
+    public void setFishLastTackle(int rod, int lure) {
+        prefs.edit().putInt("fishLastTackle", Math.max(0, rod) * 10 + Math.max(0, lure)).apply();
+    }
+
+    /**
+     * The Fish Book: which species have been caught.
+     * @return a bit mask by species ordinal
+     */
+    public int fishBook() {
+        return readInt("fishBook", 0);
+    }
+
+    /**
+     * @param speciesOrdinal the species just caught for the first time
+     */
+    public void addToFishBook(int speciesOrdinal) {
+        prefs.edit().putInt("fishBook", fishBook() | (1 << Math.max(0, Math.min(30, speciesOrdinal)))).apply();
+    }
+
+    /**
      * Saves the paint job of the Turbo Trucks truck.
      * @param paint 0 to 5 (anything else is saved as 0)
      */

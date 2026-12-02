@@ -346,27 +346,27 @@
   },
   "fish_carp": {
    "file": "fish_carp.mesh",
-   "tris": 900,
-   "verts": 452,
+   "tris": 2400,
+   "verts": 1225,
    "sizeM": [
-    0.169,
-    0.195,
-    0.6
+    0.167,
+    0.238,
+    0.599
    ],
    "boundsMin": [
     -0.084,
-    -0.097,
-    -0.299
+    -0.119,
+    -0.33
    ],
    "boundsMax": [
-    0.085,
-    0.098,
-    0.301
+    0.084,
+    0.119,
+    0.27
    ],
    "parts": [
     "body"
    ],
-   "level": "near",
+   "level": "",
    "species": "carp"
   },
   "fish_lake_trout_far": {
@@ -621,27 +621,27 @@
   },
   "fish_smallmouth": {
    "file": "fish_smallmouth.mesh",
-   "tris": 900,
-   "verts": 452,
+   "tris": 2400,
+   "verts": 1202,
    "sizeM": [
-    0.079,
-    0.091,
+    0.07,
+    0.128,
     0.3
    ],
    "boundsMin": [
-    -0.04,
-    -0.045,
+    -0.035,
+    -0.064,
     -0.15
    ],
    "boundsMax": [
-    0.04,
-    0.046,
+    0.035,
+    0.064,
     0.15
    ],
    "parts": [
     "body"
    ],
-   "level": "near",
+   "level": "",
    "species": "smallmouth"
   },
   "fish_walleye_far": {

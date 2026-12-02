@@ -87,6 +87,9 @@ public final class SailScene implements Scene {
     private static final float BENCH_PHASE_S = 5f;
     private final float[] benchFps = new float[BENCH.length];
     private boolean benchOn, benchDone;
+    /** Both hands up: how long they have been up, whether the last action still waits for them to come down, and whether the child ever used it. */
+    private float handsT, brakeHint;
+    private boolean handsLatch, braked;
     private float benchT, benchSum;
     private int benchN;
     private final BoatCamera.Floor floor = new BoatCamera.Floor() {
@@ -240,6 +243,7 @@ public final class SailScene implements Scene {
             return;
         }
         if ("again".equals(act)) newRound();
+        updateHands(dt, f);
         boolean ok = f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER);
         if (ok && approach.phase() == ApproachController.Phase.FISH && fishT > 0.8f) {
             approach.finishFishing();   // the placeholder for the fishing of F-14
@@ -320,7 +324,7 @@ public final class SailScene implements Scene {
             SpotPlanner.Spot here = plan.spots.get(approach.active());
             Pier pier = here.isPier() ? nearestPier(here) : null;
             if (pier != null) pov.forPier(pier, here.x, here.z);
-            else pov.forBoat(boat.x(), boat.heave(), boat.z(), boat.yaw(), here.x, here.z);
+            else pov.forBoat(boat.x(), boat.heave(), boat.z(), boat.yaw(), here.x, here.z, world::shoreDist);
             frame.eyeX = pov.eyeX;
             frame.eyeY = pov.eyeY;
             frame.eyeZ = pov.eyeZ;
@@ -392,6 +396,51 @@ public final class SailScene implements Scene {
                 env.sfx.stopLoop("fish_wash");
             }
         }
+    }
+
+    /** Both hands above the shoulders: slow down while held, stop and anchor after 1.4 s, hands up again to sail on. */
+    private void updateHands(float dt, Frame f) {
+        if (boat == null || approach == null || approach.phase() != ApproachController.Phase.SAIL || !hud.running()) {
+            handsT = 0f;
+            if (braked && boat != null) boat.setBrake(false);
+            braked = false;
+            return;
+        }
+        boolean up = !"test".equals(f.pose.source) && handsUp(f.pose.players[0]);
+        if (f.input.held(KeyEvent.KEYCODE_DPAD_UP) && f.input.held(KeyEvent.KEYCODE_DPAD_DOWN)) up = true;   // the remote, for testing
+        handsT = up ? handsT + dt : 0f;
+        if (!up) handsLatch = false;
+        if (anchored) {
+            if (handsT > 0.8f && !handsLatch) {
+                handsLatch = true;
+                anchored = false;
+                boat.resume();
+                cam.setSideView(false, 1f);
+                env.sfx("bonk", 0.4f);
+            }
+            return;
+        }
+        braked = up && handsT > 0.3f && !handsLatch;
+        boat.setBrake(braked);
+        if (braked) brakeHint = 99f;
+        if (braked && handsT > 1.4f) {
+            handsLatch = true;
+            braked = false;
+            boat.setBrake(false);
+            anchored = true;
+            boat.anchor();
+            cam.setSideView(true, 1f);
+            env.sfx("bonk", 0.5f);
+        }
+    }
+
+    private static boolean handsUp(com.wiggleplay.app.pose.PlayerPose p) {
+        if (p == null || !p.present) return false;
+        com.wiggleplay.app.pose.Keypoint lw = p.kps[com.wiggleplay.app.pose.Kp.L_WRIST], rw = p.kps[com.wiggleplay.app.pose.Kp.R_WRIST];
+        com.wiggleplay.app.pose.Keypoint ls = p.kps[com.wiggleplay.app.pose.Kp.L_SHOULDER], rs = p.kps[com.wiggleplay.app.pose.Kp.R_SHOULDER];
+        if (lw.s < 0.3f || rw.s < 0.3f || ls.s < 0.3f || rs.s < 0.3f) return false;
+        float line = Math.min(ls.y, rs.y);
+        return lw.y < line && rw.y < line;
     }
 
     /** Spots: the slow zone, the clues, the ring and the arrival (everything between sailing and the first-person view). */
@@ -504,7 +553,13 @@ public final class SailScene implements Scene {
             float ang = (float) Math.PI * (1f - u);
             fill.setColor(0xFFFFD54F);
             c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);
-            if (introT > 2f && introT < 9f && !leaned) {
+            if (anchored && hud.phase() == Hud.PLAYING && approach.phase() == ApproachController.Phase.SAIL) {
+                Theme.drawBanner(c, "Hands up to sail on", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
+                figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+            } else if (leaned && brakeHint < 50f && introT > 8f && introT < 40f && approach.phase() == ApproachController.Phase.SAIL) {
+                Theme.drawBanner(c, "Hands up to slow down. Keep them up to stop!", Stage.W / 2f, 880f, 56f, 0xE6F3EBDD, Theme.INK);
+                figure.draw(c, HowToPose.ARMS_UP, Stage.W / 2f - 125f, 1000f, 250f, HowToFigure.BLUE);
+            } else if (introT > 2f && introT < 9f && !leaned) {
                 Theme.drawBanner(c, "Lean to steer", Stage.W / 2f, 880f, 64f, 0xE6F3EBDD, Theme.INK);
                 float k = 0.5f + 0.5f * (float) Math.sin(introT * 2.4f);
                 pose.lerp(HowToPose.LEAN_LEFT, HowToPose.LEAN_RIGHT, k);

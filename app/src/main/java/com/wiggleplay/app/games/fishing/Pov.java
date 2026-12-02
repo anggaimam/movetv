@@ -12,23 +12,76 @@ public final class Pov {
     /** Camera position, look-at point and heading (radians) of the middle of the cast range. */
     public float eyeX, eyeY, eyeZ, targetX, targetY, targetZ, yaw;
 
+    /** Reads the signed shore distance (water negative). */
+    public interface Shore {
+        /**
+         * @param x east
+         * @param z south
+         * @return metres, water negative
+         */
+        float dist(float x, float z);
+    }
+
+    /** Where the eye stands along the boat: +1 bow, -1 stern, 0 not chosen yet. Sticky so that a turning hull does not flip the view. */
+    private int end;
+    private float endSpotX = 1e9f, endSpotZ = 1e9f;
+    /** The eye is this far from the middle of the 8.5 m hull: beyond the cabin, at the bow or the stern. */
+    public static final float END_DIST = 3.7f;
+
     /**
-     * The bow seat of the boat.
+     * Looks over the bow or the stern of the anchored boat at open water: towards the school when the water lies that way, else the way
+     * with the most water (never at the shore).
      * @param bx boat east
      * @param by boat height
      * @param bz boat south
      * @param boatYaw heading
      * @param spotX where the school is, east
      * @param spotZ where the school is, south
+     * @param shore the shore field, or null to look straight at the school
      */
-    public void forBoat(float bx, float by, float bz, float boatYaw, float spotX, float spotZ) {
-        eyeX = bx + (float) Math.sin(boatYaw) * 2.8f;
+    public void forBoat(float bx, float by, float bz, float boatYaw, float spotX, float spotZ, Shore shore) {
+        float dx = spotX - bx, dz = spotZ - bz, l = (float) Math.sqrt(dx * dx + dz * dz);
+        float look = l < 1f ? boatYaw : (float) Math.atan2(dx, dz);
+        if (shore != null) {
+            float best = look, bestScore = -1e9f;
+            for (int k = 0; k < 24; k++) {
+                float ang = look + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * (float) (Math.PI / 12.0);
+                float sc = 1e9f;
+                for (float t = 8f; t <= 44f; t += 12f) {
+                    sc = Math.min(sc, -shore.dist(spotX + (float) Math.sin(ang) * t, spotZ + (float) Math.cos(ang) * t));
+                }
+                sc = Math.min(sc, 12f) - Math.abs(wrap(ang - look)) * 1.5f;   // water first, then as close to the school as possible
+                if (sc > bestScore) {
+                    bestScore = sc;
+                    best = ang;
+                }
+            }
+            look = best;
+        }
+        float lx = (float) Math.sin(look), lz = (float) Math.cos(look);
+        float ax = (float) Math.sin(boatYaw), az = (float) Math.cos(boatYaw);
+        float dot = lx * ax + lz * az;
+        if (end == 0 || Math.abs(spotX - endSpotX) + Math.abs(spotZ - endSpotZ) > 1f || Math.abs(dot) > 0.35f) {
+            end = dot >= 0f ? 1 : -1;
+            endSpotX = spotX;
+            endSpotZ = spotZ;
+        }
+        eyeX = bx + ax * END_DIST * end;
         eyeY = by + 2.6f;
-        eyeZ = bz + (float) Math.cos(boatYaw) * 2.8f;
-        targetX = spotX;
+        eyeZ = bz + az * END_DIST * end;
+        yaw = look;
+        targetX = eyeX + lx * 30f;
         targetY = 0f;
-        targetZ = spotZ;
-        yaw = (float) Math.atan2(spotX - eyeX, spotZ - eyeZ);
+        targetZ = eyeZ + lz * 30f;
+        if (shore == null) {
+            targetX = spotX;
+            targetZ = spotZ;
+            yaw = (float) Math.atan2(spotX - eyeX, spotZ - eyeZ);
+        }
+    }
+
+    private static float wrap(float a) {
+        return (float) (a - 2.0 * Math.PI * Math.floor((a + Math.PI) / (2.0 * Math.PI)));
     }
 
     /**

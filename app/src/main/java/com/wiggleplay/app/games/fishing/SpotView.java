@@ -171,7 +171,13 @@ final class SpotView {
     }
 
     private void bubble(Canvas c, float cx, float top, SpotPlanner.Spot s, boolean names, int alpha, float scale) {
-        float rowH = 58f * scale, w = (names ? 330f : 190f) * scale, h = rowH * 2 + 26f * scale;
+        text.setTextSize(34f * scale);
+        float rowH = 66f * scale, w = 190f * scale, h = rowH * 2 + 28f * scale;
+        if (names) {
+            // wide enough for the longest name: sprite, gap, text and padding
+            float tw = Math.max(text.measureText(s.species[0].label), text.measureText(s.species[1].label));
+            w = Math.max(w, 124f * scale + tw + 30f * scale);
+        }
         rect.set(cx - w / 2f, top, cx + w / 2f, top + h);
         fill.setColor(0xF2F3EBDD);
         fill.setAlpha(alpha);
@@ -184,11 +190,11 @@ final class SpotView {
         for (int i = 0; i < 2; i++) {
             float cy = top + 13f * scale + rowH * (i + 0.5f);
             Species sp = s.species[i];
-            drawFish(c, sp, cx - w / 2f + 58f * scale, cy, 58f * scale, names ? colour(sp) : 0xFF2F3A45, names, alpha);
+            drawFish(c, sp, cx - w / 2f + 64f * scale, cy, 62f * scale, names ? colour(sp) : 0xFF2F3A45, names, alpha);
             if (names) {
                 text.setColor(Theme.INK);
                 text.setAlpha(alpha);
-                c.drawText(sp.label, cx - w / 2f + 110f * scale, cy + 12f * scale, text);
+                c.drawText(sp.label, cx - w / 2f + 124f * scale, cy + 12f * scale, text);
             }
         }
     }
@@ -204,7 +210,7 @@ final class SpotView {
             SpotPlanner.Spot s = spots.get(i);
             if (!project(s.x, 6f, s.z)) continue;
             float d = (float) Math.sqrt((s.x - eye[0]) * (s.x - eye[0]) + (s.z - eye[2]) * (s.z - eye[2]));
-            float scale = Math.max(0.55f, Math.min(1.1f, 60f / Math.max(20f, d)));
+            float scale = Math.max(0.85f, Math.min(1.25f, 80f / Math.max(20f, d)));
             bubble(c, scr[0], scr[1] - 150f * scale, s, names, Math.round(255f * a), scale);
         }
     }

@@ -24,3 +24,5 @@ fish/rainbow_trout.glb | "Rainbow trout" (https://skfb.ly/pQDxC) by Fayer Wildli
 fish/northern_pike_esox_lucius.glb | "Northern Pike (Esox lucius)" (https://skfb.ly/pFnLL) by Nullified | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | pike meshes and texture, icon
 # Yellow perch and walleye are inflated cut-outs of the reference photos supplied by Angga (not redistributed in the repository).
 # The older carp_with_armature.obj and Tailorsculpted_LODS.obj fish bodies above are no longer used.
+fish/carp_fish.glb | "Carp Fish" (https://skfb.ly/oWNQD) by huykhoi2407 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | carp meshes, texture, icon (replaces the retextured trout)
+fish/smallmouth_bass.glb | "Smallmouth bass" (https://skfb.ly/p9YwA) by Fayer Wildlife 3D | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | smallmouth bass mesh, texture, icon (replaces the retextured trout)

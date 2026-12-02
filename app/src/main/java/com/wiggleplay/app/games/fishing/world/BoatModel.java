@@ -50,6 +50,16 @@ public final class BoatModel {
     }
 
     private float speedScale = 1f;
+    private boolean brake;
+
+    /**
+     * Brakes the boat to a stop while true (the child holds both hands up); it sails on again when released.
+     * @param on true to brake
+     */
+    public void setBrake(boolean on) {
+        brake = on;
+    }
+
 
     /**
      * Scales the cruise speed (the approach to a fishing spot slows the boat to about half; 1 is full cruise).
@@ -109,7 +119,7 @@ public final class BoatModel {
             speed = Math.max(0f, speed - stopRate * dt);
             steer = 0f;
         } else {
-            float target = cruise * speedScale;
+            float target = brake ? 0f : cruise * speedScale;
             float sh = shoreAhead(yaw, LOOK);
             float depth = wd.depthAt(x + (float) Math.sin(yaw) * LOOK, z + (float) Math.cos(yaw) * LOOK);
             if (sh > -4f || depth < 1.5f) {

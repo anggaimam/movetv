@@ -18,6 +18,8 @@ final class BoatAssets {
     final int[] pixels;
     /** The fish meshes by file stem (for example {@code fish_pike_mid}). */
     final java.util.Map<String, MeshData> fish = new java.util.HashMap<>();
+    /** The lure meshes by file stem (for example {@code lure_spoon}), drawn with the palette texture. */
+    final java.util.Map<String, MeshData> props = new java.util.HashMap<>();
     /** The JPEG bytes of the painted fish textures by species base name (for example {@code fish_pike}); decoded on the GL thread. */
     final java.util.Map<String, byte[]> fishTex = new java.util.HashMap<>();
 
@@ -91,6 +93,13 @@ final class BoatAssets {
                     } catch (IOException e) {
                         android.util.Log.w("WigglePlayGL", "fish mesh " + name + ": " + e);
                     }
+                }
+            }
+            for (String n : new String[] {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper", "lure_bobber"}) {
+                try (InputStream in = ctx.getAssets().open("fishing/meshes/" + n + ".mesh")) {
+                    out.props.put(n, MeshData.read(in));
+                } catch (IOException e) {
+                    android.util.Log.w("WigglePlayGL", "prop mesh " + n + ": " + e);
                 }
             }
             return out;

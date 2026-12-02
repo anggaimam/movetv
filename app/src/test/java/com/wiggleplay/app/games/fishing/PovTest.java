@@ -34,11 +34,21 @@ public class PovTest {
     }
 
     @Test
-    public void boatPovLooksAtTheSchool() {
+    public void boatPovLooksAtTheSchoolFromTheBow() {
         Pov p = new Pov();
-        p.forBoat(0f, 0f, 0f, 0f, 0f, 30f);
-        assertEquals(2.8f, p.eyeZ, 1e-4f);
+        p.forBoat(0f, 0f, 0f, 0f, 0f, 30f, null);
+        assertEquals(Pov.END_DIST, p.eyeZ, 1e-4f);
         assertEquals(0f, p.yaw, 1e-4f);
         assertEquals(30f, p.targetZ, 0f);
+    }
+
+    @Test
+    public void boatPovFacesTheWaterNotTheShore() {
+        // land south of z = 40 (shore field: negative water, positive land); the school is at z = 30 and the boat north of it
+        Pov.Shore shore = (x, z) -> z - 40f;
+        Pov p = new Pov();
+        p.forBoat(0f, 0f, 0f, 0f, 0f, 30f, shore);
+        assertTrue("looks away from the land (north)", Math.cos(p.yaw) < -0.5);
+        assertTrue("stands at the stern end", p.eyeZ < -3f);
     }
 }

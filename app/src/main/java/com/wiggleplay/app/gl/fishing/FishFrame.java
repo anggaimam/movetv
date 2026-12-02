@@ -45,6 +45,9 @@ public final class FishFrame {
     public static final int FISH = 16, FISH_F = 12;
     public final float[] fish = new float[FISH * FISH_F];
     public int fishN;
+    /** One prop (a lure on its platform) drawn with the palette texture: mesh file stem (null = none), position, heading, scale. */
+    public String propName;
+    public float propX, propY, propZ, propYaw, propPitch, propScale = 1f;
     /** Draw 10 markers at the CPU wave height ahead of the camera (the CPU/GPU agreement check). */
     public boolean markers;
     /** Water fragment shader: 0 full, 1 lite, 2 flat colour (speed test). */
@@ -92,6 +95,13 @@ public final class FishFrame {
         birdN = o.birdN;
         fishN = o.fishN;
         System.arraycopy(o.fish, 0, fish, 0, fishN * FISH_F);
+        propName = o.propName;
+        propX = o.propX;
+        propY = o.propY;
+        propZ = o.propZ;
+        propYaw = o.propYaw;
+        propPitch = o.propPitch;
+        propScale = o.propScale;
         System.arraycopy(o.bird, 0, bird, 0, birdN * BIRD_F);
         terrain = o.terrain;
         far = o.far;

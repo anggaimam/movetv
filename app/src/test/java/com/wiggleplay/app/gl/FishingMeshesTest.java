@@ -47,7 +47,7 @@ public class FishingMeshesTest {
         if (name.endsWith("_near")) return 3300;
         if (name.endsWith("_mid")) return 1050;
         if (name.endsWith("_far")) return 340;
-        return 1500;     // perch, smallmouth, carp (single level)
+        return 2500;     // perch, smallmouth, carp (single level)
     }
 
     @Test

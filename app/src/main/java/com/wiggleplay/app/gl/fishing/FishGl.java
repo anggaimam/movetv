@@ -45,7 +45,9 @@ final class FishGl {
     private final Map<String, GlMesh> meshes = new HashMap<>();
     /** Per mesh: z of the nose and the length along z. */
     private final Map<String, float[]> extent = new HashMap<>();
-    private int prog;
+    /** Per mesh: the middle of its bounding box (props are centred on it). */
+    private final Map<String, float[]> centre = new HashMap<>();
+    private int prog, palTex;
     private final Map<String, Integer> texs = new HashMap<>();
     private int uMvp, uModel, uEye, uFogNear, uFogFar, uTex, uFogColor, uZMax, uInvLen, uAmp, uPhase, uTint, uShadow, uShadowCol;
     private final float[] m1 = new float[16], m2 = new float[16], model = new float[16], mvp = new float[16], tint = new float[3], col = new float[3];
@@ -68,6 +70,7 @@ final class FishGl {
     void onContextLost() {
         for (GlMesh m : meshes.values()) m.invalidate();
         prog = 0;
+        palTex = 0;
         texs.clear();
     }
 
@@ -77,6 +80,8 @@ final class FishGl {
         meshes.clear();
         for (int t : texs.values()) GLES20.glDeleteTextures(1, new int[] {t}, 0);
         texs.clear();
+        if (palTex != 0) GLES20.glDeleteTextures(1, new int[] {palTex}, 0);
+        palTex = 0;
         prog = 0;
     }
 
@@ -98,6 +103,28 @@ final class FishGl {
         uShadow = GlUtil.loc(prog, "uShadow");
         uShadowCol = GlUtil.loc(prog, "uShadowCol");
         return true;
+    }
+
+    /** The palette texture (the colour ramps of the lures), made on first use. */
+    private int palette() {
+        if (palTex != 0) return palTex;
+        int[] t = new int[1];
+        GLES20.glGenTextures(1, t, 0);
+        palTex = t[0];
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, palTex);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        int n = com.wiggleplay.app.gl.PaletteSwatches.SIZE;
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocateDirect(n * n * 4).order(java.nio.ByteOrder.nativeOrder());
+        for (int i = 0; i < n * n; i++) {
+            int c = assets.pixels[i];
+            bb.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) (c >>> 24));
+        }
+        bb.position(0);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, n, n, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, bb);
+        return palTex;
     }
 
     /** The painted texture of a mesh (by species base name), decoded and uploaded on first use; mipmapped, repeat off. */
@@ -133,17 +160,25 @@ final class FishGl {
         GlMesh m = meshes.get(name);
         if (m == null) {
             MeshData d = assets.fish.get(name);
+            if (d == null) d = assets.props.get(name);
             if (d == null) return null;
             m = GlMesh.of(d);
             meshes.put(name, m);
             float lo = 1e9f, hi = -1e9f;
+            float[] mn = {1e9f, 1e9f, 1e9f}, mx = {-1e9f, -1e9f, -1e9f};
             for (MeshData.Part part : d.parts) {
                 for (int i = 0; i < part.vertexCount; i++) {
+                    for (int k = 0; k < 3; k++) {
+                        float v = part.vertices[i * MeshData.FLOATS_PER_VERTEX + k];
+                        mn[k] = Math.min(mn[k], v);
+                        mx[k] = Math.max(mx[k], v);
+                    }
                     float z = part.vertices[i * MeshData.FLOATS_PER_VERTEX + 2];
                     lo = Math.min(lo, z);
                     hi = Math.max(hi, z);
                 }
             }
+            centre.put(name, new float[] {(mn[0] + mx[0]) / 2f, (mn[1] + mx[1]) / 2f, (mn[2] + mx[2]) / 2f});
             extent.put(name, new float[] {hi, Math.max(0.01f, hi - lo)});
         }
         if (!m.isUploaded()) m.upload();
@@ -160,7 +195,7 @@ final class FishGl {
      */
     int draw(FishFrame f, float[] vp, float[] eye, SkyLook look) {
         tris = 0;
-        if (f.fishN <= 0) return 0;
+        if (f.fishN <= 0 && f.propName == null) return 0;
         if (prog == 0 && !init()) return 0;
         GLES20.glUseProgram(prog);
         GLES20.glUniform3f(uEye, eye[0], eye[1], eye[2]);
@@ -227,6 +262,34 @@ final class FishGl {
             GLES20.glUniform3f(uShadowCol, col[0], col[1], col[2]);
             tris += m.draw(0, 0, 1, 2);
             calls++;
+        }
+        if (f.propName != null) {
+            GlMesh m = mesh(f.propName);
+            if (m != null) {
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, palette());
+                Mat4.translate(m1, f.propX, f.propY, f.propZ);
+                Mat4.rotY(m2, f.propYaw);
+                Mat4.multiply(model, m1, m2);
+                Mat4.rotX(m2, -f.propPitch);
+                Mat4.multiply(m1, model, m2);
+                Mat4.scale(m2, f.propScale, f.propScale, f.propScale);
+                Mat4.multiply(model, m1, m2);
+                float[] cc = centre.get(f.propName);
+                Mat4.translate(m2, -cc[0], -cc[1], -cc[2]);
+                Mat4.multiply(m1, model, m2);
+                System.arraycopy(m1, 0, model, 0, 16);
+                Mat4.multiply(mvp, vp, model);
+                GLES20.glUniformMatrix4fv(uMvp, 1, false, mvp, 0);
+                GLES20.glUniformMatrix4fv(uModel, 1, false, model, 0);
+                GLES20.glUniform1f(uZMax, 1f);
+                GLES20.glUniform1f(uInvLen, 1f);
+                GLES20.glUniform1f(uAmp, 0f);
+                GLES20.glUniform1f(uPhase, 0f);
+                GLES20.glUniform3f(uTint, 1f, 1f, 1f);
+                GLES20.glUniform1f(uShadow, 0f);
+                tris += m.draw(0, 0, 1, 2);
+                calls++;
+            }
         }
         GLES20.glDisableVertexAttribArray(0);
         GLES20.glDisableVertexAttribArray(1);
