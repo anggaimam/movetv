@@ -64,7 +64,7 @@ public class DressMeshTest {
 
     @Test
     public void piersBuild() {
-        assertEquals(12, RealWorld.piers.size());
+        assertEquals(11, RealWorld.piers.size());
         long total = 0;
         for (Pier p : RealWorld.piers) {
             MeshBuilder m = new MeshBuilder();
@@ -72,7 +72,7 @@ public class DressMeshTest {
             assertTrue(m.triangles() > 50);
             total += m.triangles();
         }
-        System.out.println("[F-08] 12 piers: " + total + " triangles");
+        System.out.println("[F-08] 11 piers: " + total + " triangles");
     }
 
     @Test
