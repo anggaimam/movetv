@@ -1196,8 +1196,8 @@
   },
   "rod_ergin": {
    "file": "rod_ergin.mesh",
-   "tris": 8122,
-   "verts": 7545,
+   "tris": 7799,
+   "verts": 7378,
    "sizeM": [
     0.083,
     0.185,
@@ -1223,7 +1223,7 @@
     1.682
    ],
    "butt": [
-    -0.022,
+    -0.021,
     0.136,
     -0.309
    ],
@@ -1270,8 +1270,8 @@
   },
   "rod_head": {
    "file": "rod_head.mesh",
-   "tris": 8944,
-   "verts": 4695,
+   "tris": 7724,
+   "verts": 4083,
    "sizeM": [
     0.097,
     0.174,
@@ -1293,7 +1293,7 @@
    "originIs": "reelPivot",
    "tip": [
     -0.004,
-    0.083,
+    0.084,
     1.547
    ],
    "butt": [
@@ -1320,8 +1320,8 @@
   },
   "rod_head_crank": {
    "file": "rod_head_crank.mesh",
-   "tris": 1273,
-   "verts": 802,
+   "tris": 1212,
+   "verts": 768,
    "sizeM": [
     0.124,
     0.127,

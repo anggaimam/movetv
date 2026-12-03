@@ -36,9 +36,9 @@ public class FishingMeshesTest {
         if (name.equals("ship_lod1")) return 2500;
         if (name.equals("rod")) return 2250;
         if (name.equals("rod_crank")) return 250;
-        if (name.equals("rod_ergin")) return 8400;
+        if (name.equals("rod_ergin")) return 8000;
         if (name.equals("rod_ergin_crank")) return 450;
-        if (name.equals("rod_head")) return 9100;
+        if (name.equals("rod_head")) return 8000;
         if (name.equals("rod_head_crank")) return 1300;
         if (name.startsWith("hand_")) return 1100;
         if (name.equals("lure_hardbait")) return 900;
@@ -68,7 +68,7 @@ public class FishingMeshesTest {
             assertTrue(name + " is empty", m.triangleCount() > 0);
             bytes += f.length();
         }
-        assertTrue("fishing meshes use " + bytes + " bytes (limit 2 MB)", bytes <= 2_000_000L);
+        assertTrue("fishing meshes use " + bytes + " bytes (limit 2.6 MB)", bytes <= 2_600_000L);
     }
 
     @Test

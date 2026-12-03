@@ -12,12 +12,12 @@ import com.wiggleplay.app.gl.fishing.FishFrame;
  * and in the world the lure hanging from the tip, flying out, or the bobber floating on the water. Matrices go into the frame's rig list
  * (view space, drawn last) and prop list (world space). Plain maths; the session feeds it the state.
  */
-final class FishingRig {
+public final class FishingRig {
     /** One rod model: mesh names and the points of the model (origin = the reel's pivot, +z along the rod, +y up, the crank on +x). */
-    static final class Model {
-        final String mesh, crank;
-        final float[] tip, grip, knob;
-        final float scale;
+    public static final class Model {
+        public final String mesh, crank;
+        public final float[] tip, grip, knob;
+        public final float scale;
 
         Model(String mesh, String crank, float[] tip, float[] grip, float[] knob, float scale) {
             this.mesh = mesh;
@@ -29,7 +29,7 @@ final class FishingRig {
         }
     }
 
-    static final Model[] MODELS = {
+    public static final Model[] MODELS = {
         new Model("rod_head", "rod_head_crank", new float[] {-0.004f, 0.083f, 1.547f}, new float[] {0f, 0.10f, -0.26f}, new float[] {0.028f, 0.009f, 0.097f}, 0.95f),
         new Model("rod_ergin", "rod_ergin_crank", new float[] {-0.021f, 0.122f, 1.682f}, new float[] {-0.02f, 0.135f, -0.15f}, new float[] {0.031f, 0.018f, -0.086f}, 0.9f),
         new Model("rod", "rod_crank", new float[] {0f, 0.01f, 1.63f}, new float[] {0f, 0f, -0.13f}, new float[] {0.05f, 0.03f, -0.03f}, 1.0f),

@@ -18,6 +18,8 @@ import com.wiggleplay.app.games.fishing.world.WorldData;
 import com.wiggleplay.app.gl.Mat4;
 import com.wiggleplay.app.gl.fishing.FishFrame;
 import com.wiggleplay.app.gl.fishing.FishGlView;
+import com.wiggleplay.app.games.fishing.FishingRig;
+import com.wiggleplay.app.ui.RoundButton;
 import com.wiggleplay.app.ui.Theme;
 import com.wiggleplay.app.ui.TileMenu;
 
@@ -47,11 +49,12 @@ public final class TackleScreen implements Scene {
     private static final float[] LURE_SCALE = {11f, 14f, 12f, 11f, 12f, 14f};
     private static final String[] LURE_HOW = {"Wiggle your hand!", "Wiggle your hand!", "Crank in circles!", "Crank in circles!", "Wiggle your hand!", "Wiggle your hand!"};
     private static final String[] ROD_TIP = {"Light rod. Short cast, wide green zone.", "All-round rod. Good for everything.", "Strong rod. Long cast, narrow green zone."};
-    private static final float[] ROD_SCALE = {0.42f, 0.55f, 0.70f};
-    private static final int[] ROD_COL = {0xFF5FA84A, 0xFF3E8FD8, 0xFFE8603C};
-    private static final float TOP = 260f, ROW = 215f;
+    private static final int[] ROD_ZONE = {3, 2, 1};
+    private static final float SLOT = 2.5f;
     /** Step 0 chooses the rod, step 1 the lure. */
     private int step;
+    /** The carousel position (continuous index) and the crank angle of the rod on show. */
+    private float pos, crank;
 
     private final TileMenu.Env env;
     private final FishGlView gl;
@@ -60,7 +63,7 @@ public final class TackleScreen implements Scene {
     private final FishFrame frame = new FishFrame();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final float[] eye = {0f, 0.25f, -1.7f}, target = {0f, 0f, 0f}, up = {0f, 1f, 0f};
+    private final float[] eye = {0f, 0.35f, -5.4f}, target = {0f, 0f, 0f}, up = {0f, 1f, 0f};
     private final float[] proj = new float[16], view = new float[16], vp = new float[16];
     private final Card card = new Card();
     private WorldData world;
@@ -129,6 +132,7 @@ public final class TackleScreen implements Scene {
         attached = embedded;
         clock = 0f;
         step = 0;
+        pos = 0f;
         if (env.profile != null) {
             int last = env.profile.fishLastTackle();
             rod = Rod.values()[Math.min(Rod.values().length - 1, last / 10)];
@@ -159,28 +163,39 @@ public final class TackleScreen implements Scene {
         attached = false;
     }
 
+    private int count() {
+        return step == 0 ? Rod.values().length : Lure.values().length;
+    }
+
+    private int index() {
+        return step == 0 ? rod.ordinal() : lure.ordinal();
+    }
+
     private void buildTiles() {
         List<TileMenu.Tile> t = new ArrayList<>();
+        t.add(RoundButton.arrow("prevItem", step == 0 ? "Earlier rod" : "Earlier lure", 130f, 560f));
+        t.add(RoundButton.arrow("nextItem", step == 0 ? "Next rod" : "Next lure", 1390f, 560f));
         if (step == 0) {
-            for (int i = 0; i < 3; i++) {
-                t.add(new TileMenu.Tile("rod" + i, " ", null, ROD_COL[i], null, 60f, TOP + i * ROW, 700f, 195f));
-            }
-            TileMenu.Tile next = new TileMenu.Tile("next", "Next", null, 0xFF3FA34D, null, 1500f, TOP, 360f, 220f);
+            TileMenu.Tile next = new TileMenu.Tile("forward", "Next", null, 0xFF3FA34D, ArrowIcon::next, 1540f, 330f, 320f, 260f);
             next.holdMs = 1200;
             t.add(next);
-            menu.setTiles(t, "rod" + rod.ordinal());
+            menu.setTiles(t, "forward");
         } else {
-            for (int i = 0; i < 6; i++) {
-                t.add(new TileMenu.Tile("lure" + i, " ", null, 0xFF5B7C99, null, 60f + (i % 2) * 415f, TOP + (i / 2) * ROW, 400f, 195f));
-            }
-            TileMenu.Tile go = new TileMenu.Tile("go", "GO!", null, 0xFF3FA34D, null, 1500f, TOP, 360f, 220f);
+            TileMenu.Tile go = new TileMenu.Tile("go", "GO!", null, 0xFF3FA34D, ArrowIcon::play, 1540f, 330f, 320f, 260f);
             go.holdMs = 1500;
             t.add(go);
-            TileMenu.Tile rods = new TileMenu.Tile("rods", "Rods", null, 0xFF3E8FD8, null, 1500f, TOP + 260f, 360f, 160f);
+            TileMenu.Tile rods = new TileMenu.Tile("rods", "Rods", null, 0xFF3E8FD8, ArrowIcon::back, 1540f, 640f, 320f, 190f);
             rods.holdMs = 1000;
             t.add(rods);
-            menu.setTiles(t, "lure" + lure.ordinal());
+            menu.setTiles(t, "go");
         }
+    }
+
+    private void cycle(int dir) {
+        int n = count();
+        if (step == 0) rod = Rod.values()[Math.floorMod(rod.ordinal() + dir, n)];
+        else lure = Lure.values()[Math.floorMod(lure.ordinal() + dir, n)];
+        env.sfx("select");
     }
 
     @Override
@@ -200,22 +215,35 @@ public final class TackleScreen implements Scene {
         if (!attached) return;
         clock += dt;
         String sel = menu.update(dt, f);
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_LEFT)) cycle(-1);
+        if (f.input.pressed(KeyEvent.KEYCODE_DPAD_RIGHT)) cycle(1);
         if (sel != null) {
-            if (sel.startsWith("rods")) {
+            if ("prevItem".equals(sel)) cycle(-1);
+            else if ("nextItem".equals(sel)) cycle(1);
+            else if ("rods".equals(sel)) {
                 step = 0;
+                pos = rod.ordinal();
                 buildTiles();
-            } else if (sel.startsWith("rod")) rod = Rod.values()[sel.charAt(3) - '0'];
-            else if ("next".equals(sel)) {
+            } else if ("forward".equals(sel)) {
                 step = 1;
+                pos = lure.ordinal();
                 buildTiles();
-            } else if (sel.startsWith("lure")) lure = Lure.values()[sel.charAt(4) - '0'];
-            else if ("go".equals(sel)) {
+            } else if ("go".equals(sel)) {
                 if (env.profile != null) env.profile.setFishLastTackle(rod.ordinal(), lure.ordinal());
                 if (listener != null) listener.onGo(rod, lure);
                 else env.go("gameselect", SceneArgs.EMPTY);
                 return;
             }
         }
+        // glide to the chosen item along the shortest way round
+        int n = count();
+        float target = index();
+        float d = target - pos;
+        if (d > n / 2f) d -= n;
+        if (d < -n / 2f) d += n;
+        pos += d * Math.min(1f, dt * 7f);
+        pos = ((pos % n) + n) % n;
+        crank += dt * 4.5f;
         frame.terrain = false;
         frame.far = false;
         frame.water = false;
@@ -225,37 +253,72 @@ public final class TackleScreen implements Scene {
         frame.partN = 0;
         frame.birdN = 0;
         frame.fishN = 0;
+        frame.propName = null;
+        frame.rN = 0;
         frame.time = clock;
         frame.eyeX = eye[0];
         frame.eyeY = eye[1];
         frame.eyeZ = eye[2];
-        frame.targetX = target[0];
-        frame.targetY = target[1];
-        frame.targetZ = target[2];
+        frame.targetX = target0[0];
+        frame.targetY = target0[1];
+        frame.targetZ = target0[2];
         frame.fovY = 40f;
-        if (step == 0) {
-            frame.propName = "rod";
-            frame.propX = 0f;
-            frame.propY = 0.03f * (float) Math.sin(clock * 1.6f);
-            frame.propZ = 0f;
-            frame.propYaw = 1.2f + 0.25f * (float) Math.sin(clock * 0.8f);
-            frame.propPitch = 0.25f;
-            frame.propScale = ROD_SCALE[rod.ordinal()];
-        } else {
-            int li = lure.ordinal();
-            frame.propName = LURE_MESH[li];
-            frame.propX = 0f;
-            frame.propY = 0.02f * (float) Math.sin(clock * 1.6f);
-            frame.propZ = 0f;
-            frame.propYaw = clock * 0.9f;
-            frame.propPitch = 0.35f;
-            frame.propScale = LURE_SCALE[li];
+        int p = 0;
+        for (int i = 0; i < n; i++) {
+            float di = i - pos;
+            if (di > n / 2f) di -= n;
+            if (di < -n / 2f) di += n;
+            float ad = Math.abs(di);
+            if (ad > 1.6f) continue;
+            float k = Math.min(1f, ad);
+            float x = -di * SLOT;       // the screen's right is the world's -x
+            float sc = 1f - 0.42f * k;
+            float osc = 0.30f * (float) Math.sin(clock * 0.8f + i);
+            if (step == 0) {
+                FishingRig.Model m = FishingRig.MODELS[Math.min(FishingRig.MODELS.length - 1, i)];
+                Mat4.translate(t1, x, 0.05f * (float) Math.sin(clock * 1.6f), 0.9f * k);
+                Mat4.rotY(t2, 1.5707964f + osc);
+                Mat4.multiply(t3, t1, t2);
+                Mat4.rotX(t1, -0.33f);
+                Mat4.multiply(t2, t3, t1);
+                Mat4.scale(t1, 1.25f * sc, 1.25f * sc, 1.25f * sc);
+                Mat4.multiply(t3, t2, t1);
+                Mat4.translate(t1, 0f, -0.1f, -0.66f);
+                Mat4.multiply(rodM, t3, t1);
+                if (p + 2 <= FishFrame.PROPS) {
+                    put(p++, m.mesh, rodM, 0.02f);
+                    Mat4.rotX(t1, crank);
+                    Mat4.multiply(t2, rodM, t1);
+                    put(p++, m.crank, t2, 0f);
+                }
+            } else {
+                Mat4.translate(t1, x, 0.05f * (float) Math.sin(clock * 1.6f), 0.9f * k);
+                Mat4.rotY(t2, clock * 0.9f + i);
+                Mat4.multiply(t3, t1, t2);
+                Mat4.rotX(t1, 0.35f);
+                Mat4.multiply(t2, t3, t1);
+                float ls = LURE_SCALE[i] * sc;
+                Mat4.scale(t1, ls, ls, ls);
+                Mat4.multiply(t3, t2, t1);
+                Mat4.translate(t1, 0f, 0f, 0.04f);
+                Mat4.multiply(rodM, t3, t1);
+                if (p < FishFrame.PROPS) put(p++, LURE_MESH[i], rodM, 0f);
+            }
         }
-        Mat4.perspective(proj, frame.fovY, Stage.W / Stage.H, 0.1f, 20f);
-        Mat4.lookAt(view, eye, target, up);
+        frame.pN = p;
+        Mat4.perspective(proj, frame.fovY, Stage.W / Stage.H, 0.1f, 40f);
+        Mat4.lookAt(view, eye, target0, up);
         Mat4.multiply(vp, proj, view);
         gl.submit(frame);
         fps = gl.stats().fps();
+    }
+
+    private final float[] target0 = {0f, 0f, 0f}, t1 = new float[16], t2 = new float[16], t3 = new float[16], rodM = new float[16];
+
+    private void put(int i, String name, float[] m, float bend) {
+        frame.pName[i] = name;
+        System.arraycopy(m, 0, frame.pMat, i * 16, 16);
+        frame.pBend[i] = bend;
     }
 
     @Override
@@ -264,93 +327,59 @@ public final class TackleScreen implements Scene {
             Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
             return;
         }
-        // a soft panel behind the 3D model so it reads against the sky
+        // a soft backdrop behind the 3D items so they read against the sky
         fill.setColor(0x55102A3A);
-        float px0 = step == 0 ? 800f : 910f;
-        rect.set(px0, TOP - 10f, 1460f, 900f);
-        c.drawRoundRect(rect, 40f, 40f, fill);
-        // the fish of the spot
+        rect.set(240f, 170f, 1280f, 800f);
+        c.drawRoundRect(rect, 48f, 48f, fill);
+        Theme.drawBanner(c, step == 0 ? "Choose your rod" : "Choose your lure", 760f, 100f, 70f, 0xE6F3EBDD, Theme.INK);
+        menu.draw(c);
+        float cx = 760f;
+        if (step == 0) {
+            Rod r = rod;
+            Theme.drawCentered(c, r.label, cx, 860f, 64f, 0xFFFFFFFF);
+            text.setTextAlign(Paint.Align.CENTER);
+            text.setTextSize(34f);
+            text.setColor(0xFFFFFFFF);
+            c.drawText("Reach", cx - 330f, 912f, text);
+            pips(c, cx - 250f, 902f, r.ordinal() + 1);
+            c.drawText("Line", cx - 30f, 912f, text);
+            pips(c, cx + 35f, 902f, r.ordinal() + 1);
+            c.drawText("Wide zone", cx + 270f, 912f, text);
+            pips(c, cx + 400f, 902f, ROD_ZONE[r.ordinal()]);
+            Theme.drawCentered(c, ROD_TIP[r.ordinal()], cx, 962f, 36f, 0xFFE9EEF2);
+        } else {
+            Set<Lure> hint = TackleHints.hinted(spot, difficulty, book);
+            Theme.drawCentered(c, lure.label, cx, 860f, 64f, 0xFFFFFFFF);
+            Theme.drawCentered(c, LURE_HOW[lure.ordinal()], cx, 915f, 42f, 0xFFFFFFFF);
+            String good = TackleHints.goodForLine(lure, spot, difficulty, book);
+            if (good != null) Theme.drawCentered(c, good, cx, 965f, 38f, 0xFF9BE69F);
+            else if (hint.contains(lure)) Theme.drawCentered(c, "A good one for the fish here", cx, 965f, 38f, 0xFF9BE69F);
+        }
+        // the fish of the spot, at the bottom
         fill.setColor(0xE6F3EBDD);
-        rect.set(40f, 40f, Stage.W - 40f, 215f);
-        c.drawRoundRect(rect, 36f, 36f, fill);
+        rect.set(40f, 985f, 1500f, 1060f);
+        c.drawRoundRect(rect, 34f, 34f, fill);
         text.setTextAlign(Paint.Align.LEFT);
-        text.setTextSize(44f);
+        text.setTextSize(38f);
         text.setColor(Theme.INK);
-        c.drawText("Fish here:", 80f, 140f, text);
-        float x = 420f;
+        c.drawText("Fish here:", 76f, 1036f, text);
+        float x = 340f;
         for (Species s : spot) {
             android.graphics.Bitmap icon = FishIcons.get(s);
             if (icon != null) {
-                rect.set(x, 60f, x + 220f, 60f + 110f);
+                rect.set(x, 988f, x + 130f, 988f + 68f);
                 c.drawBitmap(icon, null, rect, null);
             }
-            text.setTextSize(42f);
-            c.drawText(s.label, x + 230f, 140f, text);
-            x += 230f + text.measureText(s.label) + 40f;
-        }
-        menu.draw(c);
-        float cx = (px0 + 1460f) / 2f;
-        if (step == 0) {
-            Theme.drawCentered(c, "Choose your rod", cx, 340f, 60f, 0xFFFFFFFF);
-            Rod[] rods = Rod.values();
-            for (int i = 0; i < rods.length; i++) {
-                float y = TOP + i * ROW;
-                if (rods[i] == rod) selectedFrame(c, 54f, y - 6f, 712f, 207f, 0xFFFFD54F);
-                c.save();
-                c.translate(80f, y + 20f);
-                LureArt.rod(c, rods[i].tipStiffness, 0xFFFFFFFF, 220, 150);
-                c.restore();
-                text.setTextAlign(Paint.Align.LEFT);
-                text.setTextSize(58f);
-                text.setColor(0xFFFFFFFF);
-                c.drawText(rods[i].label, 330f, y + 80f, text);
-                text.setTextSize(32f);
-                c.drawText("Reach", 330f, y + 140f, text);
-                pips(c, 450f, y + 130f, i + 1);
-                c.drawText("Line", 520f, y + 140f, text);
-                pips(c, 600f, y + 130f, i + 1);
-            }
-            Theme.drawCentered(c, ROD_TIP[rod.ordinal()], cx, 860f, 40f, 0xFFFFFFFF);
-        } else {
-            Set<Lure> hint = TackleHints.hinted(spot, difficulty, book);
-            Lure[] lures = Lure.values();
-            for (int i = 0; i < lures.length; i++) {
-                float lx = 60f + (i % 2) * 415f, ly = TOP + (i / 2) * ROW;
-                if (hint.contains(lures[i])) selectedFrame(c, lx - 8f, ly - 8f, 416f, 211f, 0xFF3FA34D);
-                if (lures[i] == lure) selectedFrame(c, lx - 2f, ly - 2f, 404f, 199f, 0xFFFFD54F);
-                c.save();
-                c.translate(lx + 10f, ly + 20f);
-                LureArt.lure(c, lures[i], 150, 150);
-                c.restore();
-                text.setTextAlign(Paint.Align.LEFT);
-                String name = lures[i].label;
-                float size = 44f;
-                text.setTextSize(size);
-                while (text.measureText(name) > 220f && size > 26f) {
-                    size -= 2f;
-                    text.setTextSize(size);
-                }
-                text.setColor(0xFFFFFFFF);
-                c.drawText(name, lx + 170f, ly + 110f, text);
-            }
-            Theme.drawCentered(c, lure.label, cx, 340f, 60f, 0xFFFFFFFF);
-            Theme.drawCentered(c, LURE_HOW[lure.ordinal()], cx, 830f, 44f, 0xFFFFFFFF);
-            String good = TackleHints.goodForLine(lure, spot, difficulty, book);
-            if (good != null) Theme.drawCentered(c, good, cx, 880f, 38f, 0xFF9BE69F);
+            text.setTextSize(36f);
+            c.drawText(s.label, x + 140f, 1036f, text);
+            x += 140f + text.measureText(s.label) + 50f;
         }
         text.setTextAlign(Paint.Align.LEFT);
-        text.setTextSize(28f);
+        text.setTextSize(26f);
         text.setColor(0x99FFFFFF);
-        c.drawText("fps " + Math.round(fps), 30f, Stage.H - 24f, text);
+        c.drawText("fps " + Math.round(fps), 1560f, 1040f, text);
         text.setTextAlign(Paint.Align.CENTER);
         menu.drawCursors(c);
-    }
-
-    private void selectedFrame(Canvas c, float x, float y, float w, float h, int colour) {
-        line.setColor(colour);
-        line.setStrokeWidth(10f);
-        rect.set(x, y, x + w, y + h);
-        c.drawRoundRect(rect, 28f, 28f, line);
     }
 
     private void pips(Canvas c, float x0, float y, int n) {
