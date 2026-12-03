@@ -108,10 +108,9 @@ public final class FishingFlow {
     /** @return why the visit is over, for the banner shown while the anchor is about to lift (empty when it is not over) */
     public String overReason() {
         if (!visitOver()) return "";
-        if (caughtHere) return "Nice catch! Heading on to the next spot";
-        if (emptied) return "The fish have gone. Heading on to the next spot";
-        if (misses >= MISS_LIMIT) return "The fish got spooked. Heading on to the next spot";
-        return "Time at this spot is up. Heading on to the next spot";
+        if (caughtHere) return "Keep fishing, or put both hands up to sail on";
+        if (emptied) return "The fish have gone. Put both hands up to sail on";
+        return "Quiet here. Put both hands up to sail on";
     }
 
     /** The anchor lifts: back to sailing. */

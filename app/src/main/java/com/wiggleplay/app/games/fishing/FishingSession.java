@@ -69,6 +69,7 @@ final class FishingSession implements FishingEvents {
     private float camYaw, camPitch, dtLast = 1f / 60f;
     private float keyWiggleT, keyRateT, keyTurns, keyAngle;
     private boolean remote;
+    private float aimNow;
 
     FishingSession(WorldProbe probe) {
         logic = new FishingLogic(new Random(17), probe);
@@ -108,6 +109,7 @@ final class FishingSession implements FishingEvents {
         pull.reset();
         cyc.reset();
         follow.reset();
+        follow.setTwoHandMode(true);   // one hand holds the rod and points at the fish, the other cranks
         cast.setListener((power, aim, jerky) -> logic.onCast(power, aim, jerky));
         pull.setListener(() -> logic.onPull());
         cyc.setListener(() -> logic.onCycle());
@@ -184,6 +186,9 @@ final class FishingSession implements FishingEvents {
             keyCrankT = 0f;
         }
         if (noBody) aim = fm.fishPos();
+        aimNow = aim;
+        float wantYaw = logic.state() == FishingState.FIGHT ? -aim * 0.42f : 0f;
+        rig.rodYaw += (wantYaw - rig.rodYaw) * Math.min(1f, dt * 8f);
         logic.update(dt, wiggle, rate, aim);
         castT = logic.state() == FishingState.CAST ? logic.stateTime() : 0f;
         biteFlash = Math.max(0f, biteFlash - dt);
@@ -195,6 +200,11 @@ final class FishingSession implements FishingEvents {
         lostT = Math.max(0f, lostT - dt);
         snapT = Math.max(0f, snapT - dt);
         leap = Math.max(0f, leap - dt);
+    }
+
+    /** @return where the child points, -1 (screen left) .. +1, for the pointer in the fight view */
+    float aimNow() {
+        return aimNow;
     }
 
     /** @return true when no body is seen: the remote plays (the aim follows the fish by itself) */

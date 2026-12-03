@@ -35,6 +35,8 @@ final class FishingHud {
     private float hintClock;
     /** Set by the scene: why the visit is about to end (empty most of the time). */
     String leaveMsg = "";
+    /** 0..1 how far the both-hands-up hold to sail on has got (set by the scene). */
+    float leaveProg;
     private FishingState lastState;
 
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -80,17 +82,6 @@ final class FishingHud {
         s.project(q[0], q[1], q[2], p);
         float lx = p[0], ly = p[1], depth = p[2];
         boolean hasLine = depth > 0f;
-        if (hasLine) {
-            float sag = fighting ? 10f : (st == FishingState.READY || st == FishingState.CHARGING ? 26f : 60f);
-            float midX = (tipX + lx) / 2f, midY = Math.max(tipY, (tipY + ly) / 2f) + sag;
-            path.reset();
-            path.moveTo(tipX, tipY);
-            path.quadTo(midX, midY, lx, ly);
-            boolean red = fighting && fm.redFrac() > 0f;
-            line.setStrokeWidth(red ? 5f : 3f);
-            line.setColor(red ? 0xFFFF5A4A : 0xFFF3EBDD);
-            c.drawPath(path, line);
-        }
         if (hasLine && st != FishingState.FIGHT && st != FishingState.LANDING && st != FishingState.READY && st != FishingState.CHARGING) {
             float r = Math.max(8f, Math.min(34f, 260f / depth));
             if (s.splashT() > 0f) {
@@ -190,9 +181,19 @@ final class FishingHud {
         }
         if (s.remotePlay()) {
             fill.setColor(0xCC16283A);
-            rect.set(330f, 1004f, 1590f, 1066f);
+            rect.set(150f, 1004f, 1770f, 1066f);
             c.drawRoundRect(rect, 31f, 31f, fill);
-            Theme.drawCentered(c, st == FishingState.FIGHT ? "Remote: Fast-forward = reel (one press, one turn)   Up = pull   the aim follows the fish" : "Remote: OK = cast   Rewind = wiggle   Fast-forward = reel   Up = pull", Stage.W / 2f, 1047f, 34f, 0xFFFFFFFF);
+            Theme.drawCentered(c, st == FishingState.FIGHT ? "Remote: Fast-forward = reel (one press, one turn)   Up = pull   the aim follows the fish" : "Remote: OK = cast   Rewind = wiggle   Fast-forward = reel   Up = pull   Hold Up + Down = sail on", Stage.W / 2f, 1047f, 32f, 0xFFFFFFFF);
+        }
+        if (leaveProg > 0f) {
+            float cx = Stage.W / 2f, cy = 330f, r = 70f;
+            fill.setColor(0xCC16283A);
+            c.drawCircle(cx, cy, r + 16f, fill);
+            line.setStrokeWidth(18f);
+            line.setColor(0xFFFFD54F);
+            rect.set(cx - r, cy - r, cx + r, cy + r);
+            c.drawArc(rect, -90f, 360f * leaveProg, false, line);
+            Theme.drawCentered(c, "Sailing on...", cx, cy + 120f, 40f, 0xFFFFFFFF);
         }
         if (!leaveMsg.isEmpty() && s.lostT() <= 0f) Theme.drawBanner(c, leaveMsg, Stage.W / 2f, 150f, 52f, 0xF0DDEEFF, Theme.INK);
         if (s.catchShown() > 0f && s.shownCatch() != null) drawCard(c, s.shownCatch(), Math.min(1f, s.catchShown() * 3f));
@@ -233,10 +234,22 @@ final class FishingHud {
             c.drawRoundRect(rect, 20f, 20f, fill);
             fill.setColor(0xFFFFFFFF);
             c.drawCircle(fx, y, 12f, fill);
-            Theme.drawCentered(c, "Follow the fish with your hand", Stage.W / 2f, y + 80f, 36f, 0xFFFFFFFF);
+            // where you point: a triangle under the strip (the same as in the practice)
+            float ax = Stage.W / 2f + Math.max(-1f, Math.min(1f, s.aimNow())) * 500f;
+            path.reset();
+            path.moveTo(ax, y + 30f);
+            path.lineTo(ax - 24f, y + 74f);
+            path.lineTo(ax + 24f, y + 74f);
+            path.close();
+            fill.setColor(0xFFFFD54F);
+            c.drawPath(path, fill);
+            line.setStrokeWidth(4f);
+            line.setColor(0xFF16283A);
+            c.drawPath(path, line);
+            Theme.drawBanner(c, "Point one hand at the fish, crank with the other", Stage.W / 2f, y + 150f, 38f, 0xE6F3EBDD, Theme.INK);
         }
         if (st == FishingState.FIGHT) {
-            Theme.drawBanner(c, "Crank in circles to reel it in!", Stage.W / 2f, 900f, 56f, 0xE6F3EBDD, Theme.INK);
+            Theme.drawBanner(c, "Circle your hand at the elbow to reel it in!", Stage.W / 2f, 900f, 56f, 0xE6F3EBDD, Theme.INK);
             if (fm.redFrac() > 0.05f) {
                 fill.setColor(((int) (Math.min(1f, fm.redFrac()) * 90f + 20f) << 24) | 0xE0452F);
                 c.drawRect(0f, 0f, Stage.W, Stage.H, fill);

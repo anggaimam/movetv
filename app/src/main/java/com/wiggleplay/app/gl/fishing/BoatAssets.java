@@ -95,7 +95,7 @@ final class BoatAssets {
                     }
                 }
             }
-            for (String pn : new String[] {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper", "lure_bobber", "rod", "rod_crank", "rod_ergin", "rod_ergin_crank", "rod_head", "rod_head_crank", "hand_r", "hand_l"}) {
+            for (String pn : new String[] {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper", "lure_bobber", "rod", "rod_crank", "rod_ergin", "rod_ergin_crank", "rod_head", "rod_head_crank", "hand_r", "hand_l", "line_seg", "line_red"}) {
                 try (InputStream in = ctx.getAssets().open("fishing/meshes/" + pn + ".mesh")) {
                     out.props.put(pn, MeshData.read(in));
                 } catch (IOException e) {

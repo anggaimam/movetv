@@ -20,7 +20,7 @@ import java.util.Map;
 final class FishGl {
     private static final String VS =
             "uniform mat4 uMvp;\nuniform mat4 uModel;\nuniform vec3 uEye;\nuniform float uFogNear;\nuniform float uFogFar;\n"
-            + "uniform float uZMax;\nuniform float uInvLen;\nuniform float uAmp;\nuniform float uPhase;\nuniform float uBend;\n"
+            + "uniform float uZMax;\nuniform float uInvLen;\nuniform float uAmp;\nuniform float uPhase;\nuniform float uBend;\nuniform vec3 uSun;\n"
             + "attribute vec3 aPos;\nattribute vec3 aNormal;\nattribute vec2 aUv;\n"
             + "varying vec2 vUv;\nvarying vec3 vLight;\nvarying float vFog;\n"
             + "void main() {\n"
@@ -30,7 +30,7 @@ final class FishGl {
             + "  float bz = max(aPos.z - 0.15, 0.0);\n  p.y -= uBend * bz * bz;\n"
             + "  vec4 w = uModel * vec4(p, 1.0);\n"
             + "  vec3 n = normalize((uModel * vec4(aNormal, 0.0)).xyz);\n"
-            + "  vec3 sun = normalize(vec3(0.4, 0.8, 0.45));\n"
+            + "  vec3 sun = normalize(uSun);\n"
             + "  vLight = mix(vec3(0.46, 0.46, 0.44), vec3(0.66, 0.72, 0.80), 0.5 + 0.5 * n.y) + vec3(0.55, 0.52, 0.46) * max(dot(n, sun), 0.0);\n"
             + "  vFog = clamp((length(w.xyz - uEye) - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);\n"
             + "  vUv = aUv;\n  gl_Position = uMvp * vec4(p, 1.0);\n}\n";
@@ -50,7 +50,7 @@ final class FishGl {
     private final Map<String, float[]> centre = new HashMap<>();
     private int prog, palTex;
     private final Map<String, Integer> texs = new HashMap<>();
-    private int uMvp, uModel, uEye, uFogNear, uFogFar, uTex, uFogColor, uZMax, uInvLen, uAmp, uPhase, uBend, uTint, uShadow, uShadowCol;
+    private int uMvp, uModel, uEye, uFogNear, uFogFar, uTex, uFogColor, uZMax, uInvLen, uAmp, uPhase, uBend, uTint, uShadow, uShadowCol, uSun;
     private final float[] m1 = new float[16], m2 = new float[16], model = new float[16], mvp = new float[16], tint = new float[3], col = new float[3];
     private int tris;
     private boolean low;
@@ -104,6 +104,7 @@ final class FishGl {
         uTint = GlUtil.loc(prog, "uTint");
         uShadow = GlUtil.loc(prog, "uShadow");
         uShadowCol = GlUtil.loc(prog, "uShadowCol");
+        uSun = GlUtil.loc(prog, "uSun");
         return true;
     }
 
@@ -200,6 +201,7 @@ final class FishGl {
         if (f.fishN <= 0 && f.propName == null && f.pN <= 0) return 0;
         if (prog == 0 && !init()) return 0;
         GLES20.glUseProgram(prog);
+        GLES20.glUniform3f(uSun, f.screenLight ? 0.25f : 0.4f, f.screenLight ? 0.65f : 0.8f, f.screenLight ? -0.7f : 0.45f);
         GLES20.glUniform1f(uBend, 0f);
         GLES20.glUniform3f(uEye, eye[0], eye[1], eye[2]);
         GLES20.glUniform1f(uFogNear, look.fogNear);
@@ -340,6 +342,7 @@ final class FishGl {
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
         GLES20.glDepthMask(true);
         GLES20.glUseProgram(prog);
+        GLES20.glUniform3f(uSun, 0.4f, 0.8f, 0.45f);
         GLES20.glUniform3f(uEye, 0f, 0f, 0f);
         GLES20.glUniform1f(uFogNear, 1e6f);
         GLES20.glUniform1f(uFogFar, 2e6f);
@@ -350,7 +353,7 @@ final class FishGl {
         GLES20.glEnableVertexAttribArray(0);
         GLES20.glEnableVertexAttribArray(1);
         GLES20.glEnableVertexAttribArray(2);
-        Mat4.perspective(rigProj, f.fovY, aspect, 0.04f, 30f);
+        Mat4.perspective(rigProj, f.fovY, aspect, 0.04f, 160f);
         int calls = 0;
         for (int i = 0; i < f.rN; i++) calls += drawListed(f.rName[i], f.rMat, i * 16, f.rBend[i], rigProj);
         GLES20.glDisableVertexAttribArray(0);

@@ -267,6 +267,7 @@ public final class TackleScreen implements Scene {
         frame.targetY = target0[1];
         frame.targetZ = target0[2];
         frame.fovY = 40f;
+        frame.screenLight = true;
         int p = 0;
         for (int i = 0; i < n; i++) {
             float di = i - pos;

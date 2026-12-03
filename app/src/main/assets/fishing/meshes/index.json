@@ -1344,22 +1344,22 @@
   },
   "hand_r": {
    "file": "hand_r.mesh",
-   "tris": 1052,
-   "verts": 632,
+   "tris": 1659,
+   "verts": 1021,
    "sizeM": [
-    0.224,
-    0.221,
-    0.297
+    0.153,
+    0.135,
+    0.237
    ],
    "boundsMin": [
-    -0.039,
-    -0.171,
-    -0.241
+    -0.137,
+    -0.111,
+    -0.214
    ],
    "boundsMax": [
-    0.185,
-    0.05,
-    0.056
+    0.017,
+    0.024,
+    0.022
    ],
    "parts": [
     "hand"
@@ -1367,25 +1367,75 @@
   },
   "hand_l": {
    "file": "hand_l.mesh",
-   "tris": 1052,
-   "verts": 632,
+   "tris": 1659,
+   "verts": 1023,
    "sizeM": [
-    0.3,
-    0.221,
-    0.235
+    0.236,
+    0.136,
+    0.154
    ],
    "boundsMin": [
-    -0.241,
-    -0.171,
-    -0.185
+    -0.214,
+    -0.113,
+    -0.138
    ],
    "boundsMax": [
-    0.058,
-    0.05,
-    0.05
+    0.022,
+    0.024,
+    0.017
    ],
    "parts": [
     "hand"
+   ]
+  },
+  "line_seg": {
+   "file": "line_seg.mesh",
+   "tris": 12,
+   "verts": 12,
+   "sizeM": [
+    2,
+    2,
+    1
+   ],
+   "boundsMin": [
+    -1,
+    -1,
+    0
+   ],
+   "boundsMax": [
+    1,
+    1,
+    1
+   ],
+   "procedural": true,
+   "shinyParts": [],
+   "parts": [
+    "body"
+   ]
+  },
+  "line_red": {
+   "file": "line_red.mesh",
+   "tris": 12,
+   "verts": 12,
+   "sizeM": [
+    2,
+    2,
+    1
+   ],
+   "boundsMin": [
+    -1,
+    -1,
+    0
+   ],
+   "boundsMax": [
+    1,
+    1,
+    1
+   ],
+   "procedural": true,
+   "shinyParts": [],
+   "parts": [
+    "body"
    ]
   }
  }

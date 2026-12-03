@@ -62,6 +62,9 @@ public final class FishingRig {
      * @param lureZ lure z
      * @param fishOn true while a fish is on (then no bobber)
      */
+    /** How far the rod is turned about the vertical (radians, positive = to the child's left): set by the session from the aim. */
+    float rodYaw;
+
     void fill(FishFrame f, Rod rod, Lure lure, FishingState st, float stateT, float charge, float tension, float crank, float shake, float clock,
               float[] eye, float[] target, float lureX, float lureY, float lureZ, boolean fishOn) {
         Model m = MODELS[Math.min(MODELS.length - 1, rod.ordinal())];
@@ -104,8 +107,10 @@ public final class FishingRig {
         float px = 0.21f + 0.01f * (float) Math.sin(clock * 0.9f), py = -0.26f + 0.008f * (float) Math.sin(clock * 1.7f), pz = -0.62f - push;
         // base = T * Rx(pitch) * Ry(0.10) * Ry(pi): local +z is away from the child, the crank side (+x) is the child's left
         Mat4.translate(base, px, py, pz);
+        Mat4.rotY(t1, rodYaw);   // the rod turns toward the fish (the aim) while one is on
+        Mat4.multiply(rodM, base, t1);
         Mat4.rotX(t1, pitch);
-        Mat4.multiply(t2, base, t1);
+        Mat4.multiply(t2, rodM, t1);
         Mat4.rotY(t1, 0.10f + 3.1415927f);
         Mat4.multiply(base, t2, t1);
         Mat4.rotZ(t1, 0.30f);   // a little roll, so the reel shows beside the rod
@@ -150,6 +155,53 @@ public final class FishingRig {
             tipY = (0.5f - tipView[1] / (-tipView[2] * fovTan) * 0.5f) * Stage.H;
         }
         for (int k = 0; k < 3; k++) tipWorld[k] = eye[k] + right[k] * tipView[0] + upv[k] * tipView[1] + fwd[k] * (-tipView[2]);
+
+        // the line, a real 3D tube from the rod tip to the lure (drawn with the rod so it can pass behind it)
+        {
+            float bx, by, bz;
+            if (st == FishingState.READY || st == FishingState.CHARGING) {
+                bx = tipView[0]; by = tipView[1] - 0.30f; bz = tipView[2];
+            } else {
+                float dx = lureX - eye[0], dy = lureY - eye[1], dz = lureZ - eye[2];
+                bx = dx * right[0] + dy * right[1] + dz * right[2];
+                by = dx * upv[0] + dy * upv[1] + dz * upv[2];
+                bz = -(dx * fwd[0] + dy * fwd[1] + dz * fwd[2]);
+            }
+            float ax = tipView[0], ay = tipView[1], az = tipView[2];
+            float len = (float) Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
+            float sag = (1f - Math.min(1f, tension)) * 0.06f * len;
+            float cx = (ax + bx) * 0.5f, cy = (ay + by) * 0.5f - upv[1] * sag, cz = (az + bz) * 0.5f + fwd[1] * sag;
+            String ln = tension > 0.8f ? "line_red" : "line_seg";
+            float px0 = ax, py0 = ay, pz0 = az;
+            for (int k = 1; k <= 3; k++) {
+                float u = k / 3f, v = 1f - u;
+                float qx = v * v * ax + 2 * v * u * cx + u * u * bx;
+                float qy = v * v * ay + 2 * v * u * cy + u * u * by;
+                float qz = v * v * az + 2 * v * u * cz + u * u * bz;
+                float zx = qx - px0, zy = qy - py0, zz = qz - pz0;
+                float zl = (float) Math.sqrt(zx * zx + zy * zy + zz * zz);
+                if (zl > 1e-5f && n < FishFrame.RIG) {
+                    float nx = zx / zl, ny = zy / zl, nz = zz / zl;
+                    // x = up(0,1,0) x z (or another axis when nearly parallel)
+                    float xx = ny * 0f - nz * 1f, xy = nz * 0f - nx * 0f, xz = nx * 1f - ny * 0f;
+                    float xl = (float) Math.sqrt(xx * xx + xy * xy + xz * xz);
+                    if (xl < 1e-3f) { xx = 1f; xy = 0f; xz = 0f; xl = 1f; }
+                    xx /= xl; xy /= xl; xz /= xl;
+                    float yx = ny * xz - nz * xy, yy = nz * xx - nx * xz, yz = nx * xy - ny * xx;
+                    float depth = Math.max(0.3f, -(py0 * 0f + pz0));
+                    float r = Math.max(0.0035f, 0.0011f * depth);
+                    float[] M = t3;
+                    M[0] = xx * r; M[1] = xy * r; M[2] = xz * r; M[3] = 0f;
+                    M[4] = yx * r; M[5] = yy * r; M[6] = yz * r; M[7] = 0f;
+                    M[8] = zx; M[9] = zy; M[10] = zz; M[11] = 0f;
+                    M[12] = px0; M[13] = py0; M[14] = pz0; M[15] = 1f;
+                    copy(f, n, ln, M, 0f);
+                    n++;
+                }
+                px0 = qx; py0 = qy; pz0 = qz;
+            }
+            f.rN = n;
+        }
 
         // world props: the lure on the tip, in the air, or the bobber on the water
         int p = 0;

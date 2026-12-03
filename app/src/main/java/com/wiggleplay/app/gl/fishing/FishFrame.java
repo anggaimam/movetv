@@ -24,6 +24,8 @@ public final class FishFrame {
     public boolean boat;
     /** When above 0 the ship is drawn only below this height (ship-local metres): first person shows the rim but not the mast. */
     public float boatCut;
+    /** Menu screens (the tackle box, the catch): light the models from the camera side, so their faces are not in shade. */
+    public boolean screenLight;
     /** First person: +1 the eye stands at the bow, -1 at the stern (the part of the hull between the eye and the cabin loses what is above the rim). */
     public float boatEnd = 1f;
     public float shipX, shipY, shipZ, shipYaw, shipPitch, shipRoll, lamp;
@@ -100,6 +102,7 @@ public final class FishFrame {
         System.arraycopy(o.foam, 0, foam, 0, foamN * 6);
         boat = o.boat;
         boatCut = o.boatCut;
+        screenLight = o.screenLight;
         boatEnd = o.boatEnd;
         shipX = o.shipX;
         shipY = o.shipY;

@@ -30,4 +30,5 @@ fish/smallmouth_bass.glb | "Smallmouth bass" (https://skfb.ly/p9YwA) by Fayer Wi
 # Fishing rods (CC BY 4.0, attribution required; supplied by Angga from Sketchfab). Geometry decimated, colours baked into the palette ramps, the crank split off (tools/fish/rod/*).
 rod/fishing_rod_rigged_and_animated.glb | "Fishing Rod, Rigged and Animated" (https://skfb.ly/oHVzO) by Ergin ERYILDIR | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | rod_ergin.mesh, rod_ergin_crank.mesh (Trail rod)
 rod/fishing_rod.glb | "Fishing Rod" (https://skfb.ly/oGNxX) by Headspce | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | rod_head.mesh, rod_head_crank.mesh (Twig rod)
+rod/hand_with_gloves.glb | "Hand With Gloves" (https://skfb.ly/oKGYC) by JUST | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | hand_l.mesh, hand_r.mesh (gloved fists, skinned and baked)
 # The gloved hands (hand_r, hand_l) are built from scratch by the converter script (no source model).

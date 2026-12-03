@@ -50,7 +50,7 @@ import java.util.Random;
  */
 public final class SailScene implements Scene {
     private static final String TAG = "WigglePlayGL";
-    private static final float ROUND_S = 240f;
+    private static final float ROUND_S = 480f;
     private static final int SHORE_RUNS = 20;
 
     private final TileMenu.Env env;
@@ -114,7 +114,8 @@ public final class SailScene implements Scene {
     private final float[] benchFps = new float[BENCH.length];
     private boolean benchOn, benchDone;
     /** Both hands up: how long they have been up, whether the last action still waits for them to come down, and whether the child ever used it. */
-    private float handsT, brakeHint;
+    private float handsT, brakeHint, leaveT;
+    private static final float LEAVE_S = 1.6f;
     private boolean handsLatch, braked;
     private float benchT, benchSum;
     private int benchN;
@@ -247,23 +248,65 @@ public final class SailScene implements Scene {
         @Override
         public void draw(Canvas c) {
             float t = (System.nanoTime() / 1e9f) % 1000f;
-            String[] cap = {"Lean to sail", "Swing your arm to cast", "Wiggle or crank the lure", "Pull when you see !"};
-            for (int i = 0; i < 4; i++) {
-                float cx = 260f + i * 465f;
+            String[] cap = {"Lean to sail", "Swing to cast", "Wiggle the lure", "Circle to reel", "Pull at the !"};
+            for (int i = 0; i < 5; i++) {
+                float cx = 205f + i * 378f;
+                ps.set(HowToPose.STAND);
+                boolean bang = false;
                 switch (i) {
                     case 0: ps.lerp(HowToPose.LEAN_LEFT, HowToPose.LEAN_RIGHT, 0.5f + 0.5f * (float) Math.sin(t * 2.4f)); break;
-                    case 1: ps.lerp(HowToPose.STAND, HowToPose.ARMS_UP, 0.5f + 0.5f * (float) Math.sin(t * 2.4f)); break;
-                    case 2: ps.lerp(HowToPose.STAND, HowToPose.T_POSE, 0.5f + 0.5f * (float) Math.sin(t * 9f)); break;
-                    default: ps.lerp(HowToPose.STAND, HowToPose.ARMS_UP, 0.5f + 0.5f * (float) Math.sin(t * 6f)); break;
+                    case 1: {
+                        // one arm: up, point, then a swing down
+                        float u = (t % 2.6f) / 2.6f;
+                        float a;
+                        float e;
+                        if (u < 0.30f) { a = 20f + 145f * ease(u / 0.30f); e = 10f; }
+                        else if (u < 0.55f) { a = 165f; e = 0f; }
+                        else if (u < 0.70f) { float k = ease((u - 0.55f) / 0.15f); a = 165f - 140f * k; e = 35f * k; }
+                        else { a = 25f; e = 35f * (1f - ease((u - 0.70f) / 0.30f)); }
+                        ps.shR = a;
+                        ps.elR = e;
+                        break;
+                    }
+                    case 2:
+                        // a quick shake of the hand
+                        ps.shR = 55f;
+                        ps.elR = 75f + 28f * (float) Math.sin(t * 16f);
+                        break;
+                    case 3:
+                        // the elbow stays, the hand goes round it
+                        ps.shR = 50f;
+                        ps.elR = (t * 330f) % 360f;
+                        break;
+                    default: {
+                        // wait, the ! shows, the arm snaps up
+                        float u = (t % 2.4f) / 2.4f;
+                        float a = 25f;
+                        float e = 40f;
+                        if (u > 0.40f) bang = true;
+                        if (u >= 0.45f && u < 0.55f) { float k = ease((u - 0.45f) / 0.10f); a = 25f + 130f * k; e = 40f - 30f * k; }
+                        else if (u >= 0.55f && u < 0.85f) { a = 155f; e = 10f; }
+                        else if (u >= 0.85f) { float k = ease((u - 0.85f) / 0.15f); a = 155f - 130f * k; e = 10f + 30f * k; }
+                        ps.shR = a;
+                        ps.elR = e;
+                        ps.reachR = 0f;
+                        break;
+                    }
                 }
                 fig.draw(c, ps, cx, 880f, 380f, HowToFigure.BLUE);
-                Theme.drawBanner(c, cap[i], cx, 960f, 36f, 0xE6F3EBDD, Theme.INK);
+                if (bang) Theme.drawBanner(c, "!", cx - 110f, 560f, 64f, 0xFFFFD54F, Theme.INK);
+                Theme.drawBanner(c, cap[i], cx, 960f, 32f, 0xE6F3EBDD, Theme.INK);
             }
+        }
+
+        private float ease(float k) {
+            k = Math.max(0f, Math.min(1f, k));
+            return k * k * (3f - 2f * k);
         }
 
         @Override
         public String speech() {
-            return "Lean to sail. Swing your arm to cast. Wiggle your hand or crank to lure the fish. Pull when you see the exclamation mark!";
+            return "Lean to sail. Swing one arm up, point, and down to cast. Wiggle your hand, or circle it around your elbow, to reel. Pull your arm up when you see the exclamation mark!";
         }
     };
 
@@ -366,6 +409,8 @@ public final class SailScene implements Scene {
         if (env.profile != null) env.profile.recordStars("fishing", level, stars);
         hud.finish(stars, 0, sc.score(), 0);
         catchScr.show(caught, bestKg, newMask);
+        catchScr.setScore(sc.score());
+        Log.i(TAG, "FISHGAME catch screen: score " + sc.score() + " fish " + sc.fishCount() + " counted " + java.util.Arrays.toString(caught));
         catchOn = true;
         Log.i(TAG, "FISHGAME round over level " + level + " score " + sc.score() + " offered " + sc.offered() + " stars " + stars + " fish " + sc.fishCount());
     }
@@ -379,10 +424,6 @@ public final class SailScene implements Scene {
             startFishing(Rod.values()[Math.min(Rod.values().length - 1, last / 10)], Lure.values()[Math.min(Lure.values().length - 1, last % 10)]);
         }
         fhud.leaveMsg = flow.phase() == FishingFlow.Phase.FISHING ? flow.overReason() : "";
-        if (flow.phase() == FishingFlow.Phase.FISHING && flow.visitOver()) {
-            visitEndT += dt;
-            if (visitEndT >= 2.4f) endVisit();
-        }
         if (hud.phase() == Hud.ENDING && flow.roundOver()) finishRound();
     }
 
@@ -456,6 +497,11 @@ public final class SailScene implements Scene {
             gl.setLow(low);
             gl.show();
             gl.resetWaterLadder();
+            // the view keeps the last picture it was given (the tackle screen's lures, say) until a new one comes: give it an empty one at once
+            frame.terrain = frame.far = frame.water = frame.dress = frame.boat = false;
+            frame.foamN = frame.partN = frame.birdN = frame.fishN = frame.pN = frame.rN = 0;
+            frame.propName = null;
+            gl.submit(frame);
             attached = true;
             newRound();
             if (!shoreDone) runShoreTest();
@@ -482,6 +528,7 @@ public final class SailScene implements Scene {
             hud.start(1, false);
         }
         updateHands(dt, f);
+        updateLeave(dt, f);
         boolean ok = !game && (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER));
         if (ok && approach.phase() == ApproachController.Phase.FISH && fishT > 0.8f) {
             approach.finishFishing();   // the placeholder for the fishing of F-14
@@ -598,7 +645,7 @@ public final class SailScene implements Scene {
         System.arraycopy(birds.data, 0, frame.bird, 0, frame.birdN * FishFrame.BIRD_F);
         view.update(dt, boat, clock, Math.max(lamp, day.lamp), nearShore, frame);
         frame.dressMask = 7;
-        frame.boatCut = game && approach.firstPerson() ? 1.85f : 0f;   // the deck and the rim stay in the picture, the cabin and the mast (the obstruction) go
+        frame.boatCut = 0f;   // the boat is never cut: the camera is above it instead
         frame.boatEnd = pov.end();
         if (benchOn) {
             int ph = Math.min(BENCH.length - 1, (int) (benchT / BENCH_PHASE_S));
@@ -686,6 +733,30 @@ public final class SailScene implements Scene {
             boat.anchor();
             cam.setSideView(true, 1f);
             env.sfx("bonk", 0.5f);
+        }
+    }
+
+    /**
+     * Leaving a spot is always the child's choice: both hands above the shoulders for 1.6 s (or Up and Down held together on the remote)
+     * while nothing is going on (no cast in the air, no bite, no fight). One arm up is a cast, so the two cannot be mixed up.
+     */
+    private void updateLeave(float dt, Frame f) {
+        if (!game || !visitOn || flow.phase() != FishingFlow.Phase.FISHING || session == null) {
+            leaveT = 0f;
+            fhud.leaveProg = 0f;
+            return;
+        }
+        com.wiggleplay.app.games.fishing.logic.FishingState st = session.logic().state();
+        boolean calm = st == com.wiggleplay.app.games.fishing.logic.FishingState.READY || st == com.wiggleplay.app.games.fishing.logic.FishingState.CHARGING
+                || st == com.wiggleplay.app.games.fishing.logic.FishingState.MISSED;
+        boolean up = !"test".equals(f.pose.source) && handsUp(f.pose.players[0]);
+        if (f.input.held(KeyEvent.KEYCODE_DPAD_UP) && f.input.held(KeyEvent.KEYCODE_DPAD_DOWN)) up = true;
+        leaveT = up && calm ? leaveT + dt : Math.max(0f, leaveT - 2f * dt);
+        fhud.leaveProg = Math.min(1f, leaveT / LEAVE_S);
+        if (leaveT >= LEAVE_S) {
+            leaveT = 0f;
+            fhud.leaveProg = 0f;
+            endVisit();
         }
     }
 

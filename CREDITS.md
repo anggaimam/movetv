@@ -12,5 +12,6 @@ Wiggle Play, Gone Fishing: fishing rods
 
 - "Fishing Rod, Rigged and Animated" (https://skfb.ly/oHVzO) by Ergin ERYILDIR is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
 - "Fishing Rod" (https://skfb.ly/oGNxX) by Headspce is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
+- "Hand With Gloves" (https://skfb.ly/oKGYC) by JUST is licensed under Creative Commons Attribution (http://creativecommons.org/licenses/by/4.0/).
 
 The models were decimated and re-textured (rods: re-coloured with the game palette, the reel crank split off to turn) for the game. Trees: "Low-Poly Tree Collection 01" (CGTrader, royalty free); see LICENSES/fishing-assets.txt.

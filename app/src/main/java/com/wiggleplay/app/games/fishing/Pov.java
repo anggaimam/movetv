@@ -27,6 +27,8 @@ public final class Pov {
     private float endSpotX = 1e9f, endSpotZ = 1e9f;
     /** The eye is this far from the middle of the 8.5 m hull: beyond the cabin, at the bow or the stern. */
     public static final float END_DIST = 3.7f;
+    /** The high eye over the boat: this far behind the middle (towards the stern of the view) and this high above the water line. */
+    public static final float BACK_DIST = 3.2f, EYE_UP = 6.8f;
 
     /**
      * Looks over the bow or the stern of the anchored boat at open water: towards the school when the water lies that way, else the way
@@ -66,12 +68,13 @@ public final class Pov {
             endSpotX = spotX;
             endSpotZ = spotZ;
         }
-        eyeX = bx + ax * END_DIST * end;
-        eyeY = by + 2.6f;
-        eyeZ = bz + az * END_DIST * end;
+        // from above and behind: the eye hangs over the stern side, higher than the cabin roof and the mast, so the whole boat stays in the picture
+        eyeX = bx - ax * BACK_DIST * end;
+        eyeY = by + EYE_UP;
+        eyeZ = bz - az * BACK_DIST * end;
         yaw = look;
         targetX = eyeX + lx * 30f;
-        targetY = 0f;
+        targetY = -2.5f;   // tilted down so the bow and the deck are at the bottom of the picture
         targetZ = eyeZ + lz * 30f;
         if (shore == null) {
             targetX = spotX;

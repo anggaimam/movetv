@@ -28,7 +28,16 @@ public final class CatchScreen {
     private final FishFrame frame = new FishFrame();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final float[] eye = {0f, 0f, -6.4f}, target = {0f, 0f, 0f}, up = {0f, 1f, 0f};
+    private int score = -1;
+
+    /**
+     * @param points the round score, shown under the title
+     */
+    public void setScore(int points) {
+        score = points;
+    }
+
+    private final float[] eye = {0f, 0f, -6.0f}, target = {0f, 0f, 0f}, up = {0f, 1f, 0f};
     private final float[] proj = new float[16], view = new float[16], vp = new float[16];
     private final int[] species = new int[Species.values().length];
     private final float[] fx = new float[species.length], fy = new float[species.length];
@@ -56,6 +65,7 @@ public final class CatchScreen {
      * @param fresh bit mask of the species caught for the first time
      */
     public void show(int[] c, float[] kg, int fresh) {
+        score = -1;
         counts = c;
         bestKg = kg;
         newMask = fresh;
@@ -67,11 +77,11 @@ public final class CatchScreen {
             int row = rows == 1 ? 0 : k / 4;
             int inRow = rows == 1 ? n : (row == 0 ? Math.min(4, n) : n - 4);
             int col = rows == 1 ? k : k % 4;
-            fx[k] = ((inRow - 1) / 2f - col) * 2.3f;
+            fx[k] = ((inRow - 1) / 2f - col) * 2.6f;
             fy[k] = rows == 1 ? 0.15f : (row == 0 ? 0.85f : -0.85f);
         }
         List<TileMenu.Tile> t = new ArrayList<>();
-        TileMenu.Tile next = new TileMenu.Tile("next", "Next", null, 0xFF3FA34D, ArrowIcon::next, 1520f, 830f, 340f, 200f);
+        TileMenu.Tile next = new TileMenu.Tile("next", "Next", null, 0xFF3FA34D, ArrowIcon::next, 1520f, 600f, 340f, 200f);
         next.holdMs = 1200;
         t.add(next);
         menu.setTiles(t, "next");
@@ -102,6 +112,7 @@ public final class CatchScreen {
         frame.targetY = target[1];
         frame.targetZ = target[2];
         frame.fovY = 50f;
+        frame.screenLight = true;
         frame.time = clock;
         for (int k = 0; k < n; k++) {
             int o = k * FishFrame.FISH_F;
@@ -112,7 +123,7 @@ public final class CatchScreen {
             frame.fish[o + 4] = 0f;
             frame.fish[o + 5] = 1.5707964f + 0.35f * (float) Math.sin(clock * 0.6f + k);
             frame.fish[o + 6] = 0f;
-            frame.fish[o + 7] = 1.3f;
+            frame.fish[o + 7] = 1.9f;
             frame.fish[o + 8] = FishAnimator.SWIM_DEG;
             frame.fish[o + 9] = FishAnimator.phase(clock + k * 0.3f, FishAnimator.SWIM_HZ);
             frame.fish[o + 10] = 0f;
@@ -131,10 +142,8 @@ public final class CatchScreen {
      * @param c canvas
      */
     public void draw(Canvas c) {
-        fill.setColor(0xCC10303F);
-        rect.set(0f, 0f, Stage.W, Stage.H);
-        c.drawRect(rect, fill);
         Theme.drawBanner(c, "Today's catch", Stage.W / 2f, 120f, 76f, 0xE6F3EBDD, Theme.INK);
+        if (score >= 0) Theme.drawCentered(c, "Score " + score, Stage.W / 2f, 225f, 52f, 0xFF16283A);
         if (n == 0) {
             Theme.drawCentered(c, "No fish this time. Try again!", Stage.W / 2f, Stage.H / 2f, 64f, 0xFFFFFFFF);
         }
@@ -145,14 +154,19 @@ public final class CatchScreen {
             if (cw < 0.1f) continue;
             float sx = (cx / cw * 0.5f + 0.5f) * Stage.W, sy = (1f - (cy / cw * 0.5f + 0.5f)) * Stage.H;
             Species s = Species.values()[sp];
-            Theme.drawCentered(c, s.label, sx, sy, 42f, 0xFFFFFFFF);
+            // dark on a light pill: the picture behind is a pale sky
+            fill.setColor(0xE6F3EBDD);
+            rect.set(sx - 200f, sy - 52f, sx + 200f, sy + 66f);
+            c.drawRoundRect(rect, 36f, 36f, fill);
+            Theme.drawCentered(c, s.label, sx, sy - 8f, 42f, 0xFF16283A);
             String line2 = "x" + counts[sp] + "   biggest " + (Math.round(bestKg[sp] * 10f) / 10f) + " kg";
-            Theme.drawCentered(c, line2, sx, sy + 48f, 34f, 0xFFF2C572);
+            Theme.drawCentered(c, line2, sx, sy + 40f, 32f, 0xFF3A5068);
             if ((newMask & (1 << sp)) != 0) {
+                // beside the name, never over the fish
                 fill.setColor(0xFFE0452F);
-                rect.set(sx - 60f, sy - 160f, sx + 60f, sy - 110f);
+                rect.set(sx + 150f, sy - 86f, sx + 270f, sy - 36f);
                 c.drawRoundRect(rect, 22f, 22f, fill);
-                Theme.drawCentered(c, "NEW!", sx, sy - 120f, 34f, 0xFFFFFFFF);
+                Theme.drawCentered(c, "NEW!", sx + 210f, sy - 50f, 34f, 0xFFFFFFFF);
             }
         }
         menu.draw(c);
