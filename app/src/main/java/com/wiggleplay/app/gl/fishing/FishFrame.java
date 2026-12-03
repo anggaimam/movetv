@@ -24,6 +24,8 @@ public final class FishFrame {
     public boolean boat;
     /** When above 0 the ship is drawn only below this height (ship-local metres): first person shows the rim but not the mast. */
     public float boatCut;
+    /** First person: +1 the eye stands at the bow, -1 at the stern (the part of the hull between the eye and the cabin loses what is above the rim). */
+    public float boatEnd = 1f;
     public float shipX, shipY, shipZ, shipYaw, shipPitch, shipRoll, lamp;
     /** Boat particles (spray, foam): x, y, z, size, alpha per particle. */
     public static final int PARTICLES = 80;
@@ -98,6 +100,7 @@ public final class FishFrame {
         System.arraycopy(o.foam, 0, foam, 0, foamN * 6);
         boat = o.boat;
         boatCut = o.boatCut;
+        boatEnd = o.boatEnd;
         shipX = o.shipX;
         shipY = o.shipY;
         shipZ = o.shipZ;

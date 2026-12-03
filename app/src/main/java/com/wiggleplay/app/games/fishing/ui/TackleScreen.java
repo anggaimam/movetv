@@ -51,6 +51,9 @@ public final class TackleScreen implements Scene {
     private static final String[] ROD_TIP = {"Light rod. Short cast, wide green zone.", "All-round rod. Good for everything.", "Strong rod. Long cast, narrow green zone."};
     private static final int[] ROD_ZONE = {3, 2, 1};
     private static final float SLOT = 2.5f;
+    /** The arrows sit at 130 and 1390, so the middle is x=760: 200 px left of the screen centre (about 0.0036 m per px at the item's distance). */
+    private static final float CENTRE_SHIFT = 0.73f;
+    private static final int INK = 0xFF16283A;
     /** Step 0 chooses the rod, step 1 the lure. */
     private int step;
     /** The carousel position (continuous index) and the crank angle of the rod on show. */
@@ -63,6 +66,7 @@ public final class TackleScreen implements Scene {
     private final FishFrame frame = new FishFrame();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] eye = {0f, 0.35f, -5.4f}, target = {0f, 0f, 0f}, up = {0f, 1f, 0f};
     private final float[] proj = new float[16], view = new float[16], vp = new float[16];
     private final Card card = new Card();
@@ -271,7 +275,7 @@ public final class TackleScreen implements Scene {
             float ad = Math.abs(di);
             if (ad > 1.6f) continue;
             float k = Math.min(1f, ad);
-            float x = -di * SLOT;       // the screen's right is the world's -x
+            float x = -di * SLOT + CENTRE_SHIFT;       // the screen's right is the world's -x; the shift puts the middle item between the two arrows, not at the screen centre
             float sc = 1f - 0.42f * k;
             float osc = 0.30f * (float) Math.sin(clock * 0.8f + i);
             if (step == 0) {
@@ -327,33 +331,36 @@ public final class TackleScreen implements Scene {
             Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
             return;
         }
-        // a soft backdrop behind the 3D items so they read against the sky
-        fill.setColor(0x55102A3A);
-        rect.set(240f, 170f, 1280f, 800f);
-        c.drawRoundRect(rect, 48f, 48f, fill);
-        Theme.drawBanner(c, step == 0 ? "Choose your rod" : "Choose your lure", 760f, 100f, 70f, 0xE6F3EBDD, Theme.INK);
-        menu.draw(c);
+        // a soft glowing halo round the middle item (clear in the middle: the canvas is over the 3D, so nothing may cover the item)
         float cx = 760f;
+        glow.setShader(new android.graphics.RadialGradient(cx, 470f, 430f, new int[]{0x00FFFFFF, 0x00FFFFFF, 0x90FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.55f, 0.82f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        c.drawOval(cx - 430f, 470f - 330f, cx + 430f, 470f + 330f, glow);
+        Theme.drawBanner(c, step == 0 ? "Choose your rod" : "Choose your lure", Stage.W / 2f, 100f, 70f, 0xE6F3EBDD, Theme.INK);
+        menu.draw(c);
+        // the name and what it does, dark on a light panel so it reads on the sky
+        fill.setColor(0xE6F3EBDD);
+        rect.set(cx - 560f, 800f, cx + 560f, 975f);
+        c.drawRoundRect(rect, 40f, 40f, fill);
         if (step == 0) {
             Rod r = rod;
-            Theme.drawCentered(c, r.label, cx, 860f, 64f, 0xFFFFFFFF);
+            Theme.drawCentered(c, r.label, cx, 855f, 58f, INK);
             text.setTextAlign(Paint.Align.CENTER);
-            text.setTextSize(34f);
-            text.setColor(0xFFFFFFFF);
-            c.drawText("Reach", cx - 330f, 912f, text);
-            pips(c, cx - 250f, 902f, r.ordinal() + 1);
-            c.drawText("Line", cx - 30f, 912f, text);
-            pips(c, cx + 35f, 902f, r.ordinal() + 1);
-            c.drawText("Wide zone", cx + 270f, 912f, text);
-            pips(c, cx + 400f, 902f, ROD_ZONE[r.ordinal()]);
-            Theme.drawCentered(c, ROD_TIP[r.ordinal()], cx, 962f, 36f, 0xFFE9EEF2);
+            text.setTextSize(32f);
+            text.setColor(INK);
+            c.drawText("Reach", cx - 330f, 905f, text);
+            pips(c, cx - 250f, 895f, r.ordinal() + 1);
+            c.drawText("Line", cx - 30f, 905f, text);
+            pips(c, cx + 35f, 895f, r.ordinal() + 1);
+            c.drawText("Wide zone", cx + 250f, 905f, text);
+            pips(c, cx + 380f, 895f, ROD_ZONE[r.ordinal()]);
+            Theme.drawCentered(c, ROD_TIP[r.ordinal()], cx, 953f, 34f, 0xFF3A5068);
         } else {
             Set<Lure> hint = TackleHints.hinted(spot, difficulty, book);
-            Theme.drawCentered(c, lure.label, cx, 860f, 64f, 0xFFFFFFFF);
-            Theme.drawCentered(c, LURE_HOW[lure.ordinal()], cx, 915f, 42f, 0xFFFFFFFF);
+            Theme.drawCentered(c, lure.label, cx, 853f, 58f, INK);
+            Theme.drawCentered(c, LURE_HOW[lure.ordinal()], cx, 906f, 40f, 0xFF3A5068);
             String good = TackleHints.goodForLine(lure, spot, difficulty, book);
-            if (good != null) Theme.drawCentered(c, good, cx, 965f, 38f, 0xFF9BE69F);
-            else if (hint.contains(lure)) Theme.drawCentered(c, "A good one for the fish here", cx, 965f, 38f, 0xFF9BE69F);
+            if (good != null) Theme.drawCentered(c, good, cx, 955f, 36f, 0xFF2E7D32);
+            else if (hint.contains(lure)) Theme.drawCentered(c, "A good one for the fish here", cx, 955f, 36f, 0xFF2E7D32);
         }
         // the fish of the spot, at the bottom
         fill.setColor(0xE6F3EBDD);
@@ -376,7 +383,7 @@ public final class TackleScreen implements Scene {
         }
         text.setTextAlign(Paint.Align.LEFT);
         text.setTextSize(26f);
-        text.setColor(0x99FFFFFF);
+        text.setColor(0x9916283A);
         c.drawText("fps " + Math.round(fps), 1560f, 1040f, text);
         text.setTextAlign(Paint.Align.CENTER);
         menu.drawCursors(c);
@@ -384,7 +391,7 @@ public final class TackleScreen implements Scene {
 
     private void pips(Canvas c, float x0, float y, int n) {
         for (int i = 0; i < 3; i++) {
-            fill.setColor(i < n ? 0xFFFFFFFF : 0x66FFFFFF);
+            fill.setColor(i < n ? INK : 0x3316283A);
             c.drawCircle(x0 + i * 30f, y, 11f, fill);
         }
     }

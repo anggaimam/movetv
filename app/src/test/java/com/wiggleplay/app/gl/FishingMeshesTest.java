@@ -38,7 +38,7 @@ public class FishingMeshesTest {
         if (name.equals("rod_crank")) return 250;
         if (name.equals("rod_ergin")) return 8000;
         if (name.equals("rod_ergin_crank")) return 450;
-        if (name.equals("rod_head")) return 8000;
+        if (name.equals("rod_head")) return 8600;
         if (name.equals("rod_head_crank")) return 1300;
         if (name.startsWith("hand_")) return 1100;
         if (name.equals("lure_hardbait")) return 900;

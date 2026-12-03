@@ -80,6 +80,11 @@ public final class Pov {
         }
     }
 
+    /** @return +1 when the eye stands at the bow, -1 at the stern */
+    public int end() {
+        return end >= 0 ? 1 : -1;
+    }
+
     private static float wrap(float a) {
         return (float) (a - 2.0 * Math.PI * Math.floor((a + Math.PI) / (2.0 * Math.PI)));
     }

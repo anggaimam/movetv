@@ -105,6 +105,15 @@ public final class FishingFlow {
         return caughtHere || misses >= MISS_LIMIT || emptied || visitT >= SPOT_MAX_S;
     }
 
+    /** @return why the visit is over, for the banner shown while the anchor is about to lift (empty when it is not over) */
+    public String overReason() {
+        if (!visitOver()) return "";
+        if (caughtHere) return "Nice catch! Heading on to the next spot";
+        if (emptied) return "The fish have gone. Heading on to the next spot";
+        if (misses >= MISS_LIMIT) return "The fish got spooked. Heading on to the next spot";
+        return "Time at this spot is up. Heading on to the next spot";
+    }
+
     /** The anchor lifts: back to sailing. */
     public void leave() {
         if (phase == Phase.FISHING || phase == Phase.TACKLE) phase = Phase.SAILING;

@@ -33,6 +33,8 @@ final class FishingHud {
     private final float[] p = new float[3], q = new float[3];
     private final StringBuilder sb = new StringBuilder(48);
     private float hintClock;
+    /** Set by the scene: why the visit is about to end (empty most of the time). */
+    String leaveMsg = "";
     private FishingState lastState;
 
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -186,6 +188,13 @@ final class FishingHud {
             String msg = why == FishingEvents.Miss.SNAP ? "The line snapped!" : why == FishingEvents.Miss.NO_PULL ? "Too slow, it got away!" : why == FishingEvents.Miss.SNAG_CUT ? "The line got cut" : "It got away!";
             Theme.drawBanner(c, msg, Stage.W / 2f, 560f, 66f, 0xF0F3C9C0, Theme.INK);
         }
+        if (s.remotePlay()) {
+            fill.setColor(0xCC16283A);
+            rect.set(330f, 1004f, 1590f, 1066f);
+            c.drawRoundRect(rect, 31f, 31f, fill);
+            Theme.drawCentered(c, st == FishingState.FIGHT ? "Remote: Fast-forward = reel (one press, one turn)   Up = pull   the aim follows the fish" : "Remote: OK = cast   Rewind = wiggle   Fast-forward = reel   Up = pull", Stage.W / 2f, 1047f, 34f, 0xFFFFFFFF);
+        }
+        if (!leaveMsg.isEmpty() && s.lostT() <= 0f) Theme.drawBanner(c, leaveMsg, Stage.W / 2f, 150f, 52f, 0xF0DDEEFF, Theme.INK);
         if (s.catchShown() > 0f && s.shownCatch() != null) drawCard(c, s.shownCatch(), Math.min(1f, s.catchShown() * 3f));
     }
 

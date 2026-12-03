@@ -67,6 +67,8 @@ final class FishingSession implements FishingEvents {
     private Rod rodC = Rod.TRAIL;
     private Lure lureC = Lure.WORM;
     private float camYaw, camPitch, dtLast = 1f / 60f;
+    private float keyWiggleT, keyRateT, keyTurns, keyAngle;
+    private boolean remote;
 
     FishingSession(WorldProbe probe) {
         logic = new FishingLogic(new Random(17), probe);
@@ -157,6 +159,19 @@ final class FishingSession implements FishingEvents {
         // the remote always works too: OK casts, Up pulls, Right (held) wiggles, Down (held) cranks (Left is the app's fps view, so it is not used)
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER)) logic.onCast(0.7f, 0f, false);
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) logic.onPull();
+        // the Fire TV remote's rewind and fast-forward: rewind = a burst of wiggle, fast-forward = one press, one turn of the reel
+        if (f.input.pressed(KeyEvent.KEYCODE_MEDIA_REWIND)) keyWiggleT = 0.7f;
+        if (f.input.pressed(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
+            logic.onCycle();
+            keyTurns += 1f;
+            keyRateT = 0.45f;
+        }
+        keyWiggleT = Math.max(0f, keyWiggleT - dt);
+        keyRateT = Math.max(0f, keyRateT - dt);
+        keyAngle += (keyTurns * 6.2831855f - keyAngle) * Math.min(1f, dt * 12f);
+        if (keyWiggleT > 0f) wiggle = 1f;
+        if (keyRateT > 0f) rate = Math.max(rate, 1.6f);
+        remote = noBody;
         if (f.input.held(KeyEvent.KEYCODE_DPAD_RIGHT)) wiggle = 1f;
         if (f.input.held(KeyEvent.KEYCODE_DPAD_DOWN)) {
             rate = 1.6f;
@@ -182,6 +197,16 @@ final class FishingSession implements FishingEvents {
         leap = Math.max(0f, leap - dt);
     }
 
+    /** @return true when no body is seen: the remote plays (the aim follows the fish by itself) */
+    boolean remotePlay() {
+        return remote;
+    }
+
+    /** @return true when no body is seen: the remote plays (the aim follows the fish by itself) */
+    boolean remotePlay() {
+        return remote;
+    }
+
     /** Fills the camera and the fish of the first-person picture. */
     void fill(FishFrame frame) {
         FishingState s = logic.state();
@@ -198,7 +223,7 @@ final class FishingSession implements FishingEvents {
         lurePoint(tmp);
         float shake = s == FishingState.BITE ? 1f : (s == FishingState.NIBBLE ? 0.5f : 0f);
         FightModel fm = logic.fight();
-        rig.fill(frame, rodC, lureC, s, logic.stateTime(), cast.charge(), s == FishingState.FIGHT ? fm.tension() : 0f, cyc.crankAngle(), shake, clock,
+        rig.fill(frame, rodC, lureC, s, logic.stateTime(), cast.charge(), s == FishingState.FIGHT ? fm.tension() : 0f, cyc.crankAngle() + keyAngle, shake, clock,
                 eye, target, tmp[0], tmp[1], tmp[2], fishOn);
     }
 

@@ -378,6 +378,7 @@ public final class SailScene implements Scene {
             int last = env.profile != null ? env.profile.fishLastTackle() : 10;
             startFishing(Rod.values()[Math.min(Rod.values().length - 1, last / 10)], Lure.values()[Math.min(Lure.values().length - 1, last % 10)]);
         }
+        fhud.leaveMsg = flow.phase() == FishingFlow.Phase.FISHING ? flow.overReason() : "";
         if (flow.phase() == FishingFlow.Phase.FISHING && flow.visitOver()) {
             visitEndT += dt;
             if (visitEndT >= 2.4f) endVisit();
@@ -597,7 +598,8 @@ public final class SailScene implements Scene {
         System.arraycopy(birds.data, 0, frame.bird, 0, frame.birdN * FishFrame.BIRD_F);
         view.update(dt, boat, clock, Math.max(lamp, day.lamp), nearShore, frame);
         frame.dressMask = 7;
-        frame.boatCut = game && approach.firstPerson() ? 2.4f : 0f;   // the rim stays in the picture, the mast does not
+        frame.boatCut = game && approach.firstPerson() ? 1.85f : 0f;   // the deck and the rim stay in the picture, the cabin and the mast (the obstruction) go
+        frame.boatEnd = pov.end();
         if (benchOn) {
             int ph = Math.min(BENCH.length - 1, (int) (benchT / BENCH_PHASE_S));
             float into = benchT - ph * BENCH_PHASE_S;
