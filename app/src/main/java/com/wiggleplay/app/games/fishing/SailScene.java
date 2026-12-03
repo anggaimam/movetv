@@ -50,7 +50,7 @@ import java.util.Random;
  */
 public final class SailScene implements Scene {
     private static final String TAG = "WigglePlayGL";
-    private static final float ROUND_S = 180f;
+    private static final float ROUND_S = 240f;
     private static final int SHORE_RUNS = 20;
 
     private final TileMenu.Env env;
@@ -90,6 +90,9 @@ public final class SailScene implements Scene {
     // F-14: the game around the sailing (null tackle = the plain debug tile "fishsail")
     private final boolean game;
     private final TackleScreen tackle;
+    private final com.wiggleplay.app.games.fishing.ui.CatchScreen catchScr;
+    private final float[] bestKg = new float[Species.values().length];
+    private boolean catchOn;
     private final FishingFlow flow = new FishingFlow(ROUND_S);
     private FishingSession session;
     private final FishingHud fhud = new FishingHud();
@@ -145,6 +148,7 @@ public final class SailScene implements Scene {
     public SailScene(TileMenu.Env env, FishGlView gl, Context ctx, TackleScreen tackle) {
         this.tackle = tackle;
         this.game = tackle != null;
+        this.catchScr = game ? new com.wiggleplay.app.games.fishing.ui.CatchScreen(env, gl) : null;
         this.env = env;
         this.gl = gl;
         this.ctx = ctx.getApplicationContext();
@@ -228,6 +232,8 @@ public final class SailScene implements Scene {
             }
             session.logic().scoring().reset();
             java.util.Arrays.fill(caught, 0);
+            java.util.Arrays.fill(bestKg, 0f);
+            catchOn = false;
             newMask = 0;
             inTackle = false;
             visitOn = false;
@@ -272,6 +278,7 @@ public final class SailScene implements Scene {
         public void onCaught(Catch c) {
             flow.recordCatch();
             caught[c.species.ordinal()]++;
+            bestKg[c.species.ordinal()] = Math.max(bestKg[c.species.ordinal()], c.weightKg);
             if (env.profile != null) {
                 if ((env.profile.fishBook() & (1 << c.species.ordinal())) == 0) newMask |= 1 << c.species.ordinal();
                 env.profile.addToFishBook(c.species.ordinal());
@@ -358,6 +365,8 @@ public final class SailScene implements Scene {
         int stars = sc.stars(difficulty);
         if (env.profile != null) env.profile.recordStars("fishing", level, stars);
         hud.finish(stars, 0, sc.score(), 0);
+        catchScr.show(caught, bestKg, newMask);
+        catchOn = true;
         Log.i(TAG, "FISHGAME round over level " + level + " score " + sc.score() + " offered " + sc.offered() + " stars " + stars + " fish " + sc.fishCount());
     }
 
@@ -456,7 +465,7 @@ public final class SailScene implements Scene {
             started = true;
             newRound();   // the countdown only starts once the lake is drawn
         }
-        String act = !started ? null : hud.update(approach == null || (approach.timerRunning() && !inTackle) ? dt : 0f, f);
+        String act = !started || catchOn ? null : hud.update(approach == null || (approach.timerRunning() && !inTackle) ? dt : 0f, f);
         if ("back".equals(act) || "home".equals(act)) {
             env.go("gameselect", SceneArgs.EMPTY);
             return;
@@ -586,7 +595,7 @@ public final class SailScene implements Scene {
         System.arraycopy(birds.data, 0, frame.bird, 0, frame.birdN * FishFrame.BIRD_F);
         view.update(dt, boat, clock, Math.max(lamp, day.lamp), nearShore, frame);
         frame.dressMask = 7;
-        if (game && approach.firstPerson()) frame.boat = false;   // the mast would stand in the picture
+        frame.boatCut = game && approach.firstPerson() ? 2.4f : 0f;   // the rim stays in the picture, the mast does not
         if (benchOn) {
             int ph = Math.min(BENCH.length - 1, (int) (benchT / BENCH_PHASE_S));
             float into = benchT - ph * BENCH_PHASE_S;
@@ -619,7 +628,9 @@ public final class SailScene implements Scene {
                 }
             }
         }
-        if (game && inTackle) {
+        if (game && catchOn) {
+            if (catchScr.update(dt, f)) catchOn = false;
+        } else if (game && inTackle) {
             if (hud.running()) tackle.update(dt, f);
         } else {
             gl.submit(frame);
@@ -764,10 +775,7 @@ public final class SailScene implements Scene {
     /** Everything the game draws on top of the lake (the sailing parts are the same as the debug tile's). */
     private void drawGame(Canvas c) {
         if (hud.phase() == Hud.RULES) return;
-        if (hud.phase() == Hud.END) {
-            drawResults(c);
-            return;
-        }
+        if (hud.phase() == Hud.END) return;   // the catch has its own screen before the stars
         boolean live = hud.phase() == Hud.PLAYING || hud.phase() == Hud.ENDING;
         if (plan == null || !live) return;
         if (inTackle) {
@@ -833,7 +841,10 @@ public final class SailScene implements Scene {
                 nearest = i;
             }
         }
+        int placed = 0;
+        for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < plan.spots.size(); i++) {
+            if ((i == nearest) != (pass == 1)) continue; // the nearest pin is drawn last, on top
             SpotPlanner.Spot sp = plan.spots.get(i);
             if (sp.visited) continue;
             float d = (float) Math.hypot(sp.x - boat.x(), sp.z - boat.z());
@@ -853,6 +864,22 @@ public final class SailScene implements Scene {
             }
             float sx = Stage.W / 2f + nx * (Stage.W / 2f - 110f), sy = Stage.H / 2f - ny * (Stage.H / 2f - 190f);
             sy = Math.max(190f, Math.min(Stage.H - 200f, sy));
+            // pins that would sit on top of each other (and hide the distance) are nudged up
+            for (int tries = 0; tries < 4; tries++) {
+                boolean hit = false;
+                for (int q = 0; q < placed; q++) {
+                    if (Math.abs(pinX[q] - sx) < 170f && Math.abs(pinY[q] - sy) < 190f) {
+                        sy = pinY[q] - 200f;
+                        if (sy < 190f) sy = pinY[q] + 200f;
+                        hit = true;
+                    }
+                }
+                if (!hit) break;
+            }
+            if (placed < pinX.length) {
+                pinX[placed] = sx;
+                pinY[placed++] = sy;
+            }
             float bob = 6f * (float) Math.sin(clock * 3f + i);
             float big = i == nearest ? 1f : 0.75f;
             fill.setColor(0xE6FFFFFF);
@@ -873,11 +900,16 @@ public final class SailScene implements Scene {
                 fill.setColor(0xE6FFFFFF);
                 c.drawPath(path, fill);
             }
-            Theme.drawCentered(c, Math.round(d) + " m", sx, sy + bob + (edge ? 100f : 125f) * big, 34f, 0xFFFFFFFF);
+            float ly = sy + bob + (edge ? 100f : 125f) * big;
+            rect.set(sx - 62f, ly - 32f, sx + 62f, ly + 14f);
+            fill.setColor(0xCC10303F);
+            c.drawRoundRect(rect, 23f, 23f, fill);
+            Theme.drawCentered(c, Math.round(d) + " m", sx, ly, 34f, 0xFFFFFFFF);
         }
     }
 
     private final android.graphics.Path path = new android.graphics.Path();
+    private final float[] pinX = new float[16], pinY = new float[16];
 
     private void drawSun(Canvas c) {
         float cx = Stage.W - 150f, cy = 235f, r = 70f;
@@ -891,36 +923,6 @@ public final class SailScene implements Scene {
         c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);
     }
 
-    /** The catches of the round, in a panel at the right of the stars (the Hud draws the stars and the buttons). */
-    private void drawResults(Canvas c) {
-        float x0 = 1330f, y0 = 270f;
-        fill.setColor(0xCCF3EBDD);
-        rect.set(x0 - 20f, y0 - 20f, Stage.W - 30f, 640f);
-        c.drawRoundRect(rect, 36f, 36f, fill);
-        Theme.drawCentered(c, "Your catch", (x0 + Stage.W - 30f) / 2f - 10f, y0 + 36f, 44f, Theme.INK);
-        int n = 0;
-        for (Species sp : Species.values()) {
-            int cnt = caught[sp.ordinal()];
-            if (cnt <= 0 || n >= 8) continue;
-            float cx = x0 + (n % 2) * 290f, cy = y0 + 60f + (n / 2) * 78f;
-            cardArt.draw(c, sp, cx, cy, 130f, 66f);
-            text.setTextSize(40f);
-            text.setColor(Theme.INK);
-            text.setTextAlign(Paint.Align.LEFT);
-            c.drawText("x" + cnt, cx + 138f, cy + 46f, text);
-            if ((newMask & (1 << sp.ordinal())) != 0) {
-                fill.setColor(0xFFE0452F);
-                rect.set(cx - 4f, cy - 4f, cx + 70f, cy + 26f);
-                c.drawRoundRect(rect, 12f, 12f, fill);
-                text.setTextSize(24f);
-                text.setColor(0xFFFFFFFF);
-                c.drawText("NEW!", cx + 6f, cy + 20f, text);
-            }
-            n++;
-        }
-        if (n == 0) Theme.drawCentered(c, "No fish this time", (x0 + Stage.W - 30f) / 2f - 10f, y0 + 200f, 40f, Theme.INK);
-    }
-
     @Override
     public void draw(Canvas c) {
         if (!attached) {
@@ -929,6 +931,10 @@ public final class SailScene implements Scene {
         }
         if (!started) {
             Theme.drawCentered(c, "Loading the lake...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
+            return;
+        }
+        if (game && catchOn) {
+            catchScr.draw(c);
             return;
         }
         hud.draw(c, game && session != null ? session.logic().scoring().score() : 0, 0);

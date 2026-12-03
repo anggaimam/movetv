@@ -19,8 +19,8 @@ final class BoatGl {
     private static final String VS =
             "uniform mat4 uMvp;\nuniform mat4 uModel;\nuniform vec3 uEye;\nuniform float uFogNear;\nuniform float uFogFar;\n"
             + "attribute vec3 aPos;\nattribute vec3 aNormal;\nattribute vec2 aUv;\n"
-            + "varying vec2 vUv;\nvarying vec3 vLight;\nvarying float vFog;\n"
-            + "void main() {\n"
+            + "varying vec2 vUv;\nvarying vec3 vLight;\nvarying float vFog;\nvarying float vY;\n"
+            + "void main() {\n  vY = aPos.y;\n"
             + "  vec4 w = uModel * vec4(aPos, 1.0);\n"
             + "  vec3 n = normalize((uModel * vec4(aNormal, 0.0)).xyz);\n"
             + "  vec3 sun = normalize(vec3(0.4, 0.8, 0.45));\n"
@@ -28,9 +28,9 @@ final class BoatGl {
             + "  vFog = clamp((length(w.xyz - uEye) - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);\n"
             + "  vUv = aUv;\n  gl_Position = uMvp * vec4(aPos, 1.0);\n}\n";
     private static final String FS =
-            "precision mediump float;\nuniform sampler2D uTex;\nuniform vec3 uFogColor;\nuniform float uGlow;\n"
-            + "varying vec2 vUv;\nvarying vec3 vLight;\nvarying float vFog;\n"
-            + "void main() {\n"
+            "precision mediump float;\nuniform sampler2D uTex;\nuniform vec3 uFogColor;\nuniform float uGlow;\nuniform float uCut;\n"
+            + "varying vec2 vUv;\nvarying vec3 vLight;\nvarying float vFog;\nvarying float vY;\n"
+            + "void main() {\n  if (uCut > 0.0 && vY > uCut) discard;\n"
             + "  vec3 c = texture2D(uTex, vUv).rgb;\n"
             + "  vec3 lit = uGlow > 0.5 ? c * 1.6 + vec3(0.25, 0.2, 0.05) * uGlow : c * vLight;\n"
             + "  gl_FragColor = vec4(mix(lit, uFogColor, vFog), 1.0);\n}\n";
@@ -194,6 +194,7 @@ final class BoatGl {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
         GLES20.glUniform1i(uTex, 0);
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uCut"), f.boatCut);
         GLES20.glEnable(GLES20.GL_CULL_FACE);
         GLES20.glCullFace(GLES20.GL_BACK);
         if (m.doubleSided()) GLES20.glDisable(GLES20.GL_CULL_FACE);

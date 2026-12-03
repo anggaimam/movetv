@@ -43,7 +43,7 @@ public final class ChunkTerrain {
     private final ArrayList<Integer> resident = new ArrayList<>();   // keys of levels 0..2 on the GPU
     private final ConcurrentLinkedQueue<ChunkMesh> done = new ConcurrentLinkedQueue<>();
     private final AtomicInteger inFlight = new AtomicInteger();
-    private final ExecutorService worker;
+    private volatile ExecutorService worker;
     private final int[] reqKey = new int[MAX_IN_FLIGHT];
     private final float[] reqDist = new float[MAX_IN_FLIGHT];
     private final int[] one = new int[1];
@@ -95,7 +95,11 @@ public final class ChunkTerrain {
         }
         gpu = new Gpu[slots];
         requested = new boolean[slots];
-        worker = Executors.newFixedThreadPool(3, new ThreadFactory() {
+        worker = newPool();
+    }
+
+    private static ExecutorService newPool() {
+        return Executors.newFixedThreadPool(3, new ThreadFactory() {
             @Override
             public Thread newThread(Runnable r) {
                 Thread t = new Thread(r, "fish-chunks");
@@ -104,6 +108,21 @@ public final class ChunkTerrain {
                 return t;
             }
         });
+    }
+
+    /** The worker pool; after {@link #unload} the terrain can be drawn again (the lake is entered again), so a stopped pool is replaced. */
+    private ExecutorService pool() {
+        ExecutorService w = worker;
+        if (w.isShutdown()) {
+            synchronized (this) {
+                if (worker.isShutdown()) {
+                    worker = newPool();
+                    stopped = false;
+                }
+                w = worker;
+            }
+        }
+        return w;
     }
 
     /**
@@ -233,7 +252,7 @@ public final class ChunkTerrain {
     private void requestBlock(final int bi, final int bj) {
         blockReq[bj * nb + bi] = true;
         inFlight.incrementAndGet();
-        worker.execute(new Runnable() {
+        pool().execute(new Runnable() {
             @Override
             public void run() {
                 try {
@@ -293,7 +312,7 @@ public final class ChunkTerrain {
         requested[k] = true;
         inFlight.incrementAndGet();
         final int fi = ci, fj = cj, fl = level;
-        worker.execute(new Runnable() {
+        pool().execute(new Runnable() {
             private ChunkBuilder builder;
 
             @Override
