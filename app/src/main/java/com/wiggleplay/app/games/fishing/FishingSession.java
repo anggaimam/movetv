@@ -202,11 +202,6 @@ final class FishingSession implements FishingEvents {
         return remote;
     }
 
-    /** @return true when no body is seen: the remote plays (the aim follows the fish by itself) */
-    boolean remotePlay() {
-        return remote;
-    }
-
     /** Fills the camera and the fish of the first-person picture. */
     void fill(FishFrame frame) {
         FishingState s = logic.state();
