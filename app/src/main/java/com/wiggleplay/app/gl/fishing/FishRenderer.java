@@ -265,7 +265,7 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             stats.dressMs = (System.nanoTime() - d0) / 1e6f;
         }
         FishGl fg = fishGl;
-        if (fg != null && (frame.fishN > 0 || frame.propName != null)) {
+        if (fg != null && (frame.fishN > 0 || frame.propName != null || frame.pN > 0)) {
             fg.setLow(lowQuality);
             calls += fg.draw(frame, vp, eye, look);
             tris += fg.tris();
@@ -303,6 +303,11 @@ final class FishRenderer implements GLSurfaceView.Renderer {
             bg.drawRibbons(frame, vp);
             bg.drawParticles(frame, vp, view);
             calls++;
+        }
+        if (fg != null && frame.rN > 0) {
+            fg.setLow(lowQuality);
+            calls += fg.drawRig(frame, (float) surfaceW / surfaceH, look);
+            tris += fg.tris();
         }
         if (fin) GLES20.glFinish();
         long s4 = System.nanoTime();

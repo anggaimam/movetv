@@ -50,6 +50,24 @@ public final class FishFrame {
     /** One prop (a lure on its platform) drawn with the palette texture: mesh file stem (null = none), position, heading, scale. */
     public String propName;
     public float propX, propY, propZ, propYaw, propPitch, propScale = 1f;
+    /**
+     * Prop list in world space (the lure, the bobber): mesh name, 4x4 column-major model matrix and rod bend (0 = none) per prop.
+     * Drawn with the palette texture, no centring: the mesh origin is the pivot.
+     */
+    public static final int PROPS = 8;
+    public final String[] pName = new String[PROPS];
+    public final float[] pMat = new float[PROPS * 16];
+    public final float[] pBend = new float[PROPS];
+    public int pN;
+    /**
+     * Rig list (the rod, the crank, the hands): like the prop list but the matrices are in VIEW space (camera at the origin looking down -z)
+     * and the rig is drawn last on cleared depth with a close near plane, so it never goes through the world.
+     */
+    public static final int RIG = 8;
+    public final String[] rName = new String[RIG];
+    public final float[] rMat = new float[RIG * 16];
+    public final float[] rBend = new float[RIG];
+    public int rN;
     /** Draw 10 markers at the CPU wave height ahead of the camera (the CPU/GPU agreement check). */
     public boolean markers;
     /** Water fragment shader: 0 full, 1 lite, 2 flat colour (speed test). */
@@ -105,6 +123,14 @@ public final class FishFrame {
         propYaw = o.propYaw;
         propPitch = o.propPitch;
         propScale = o.propScale;
+        pN = o.pN;
+        for (int i = 0; i < pN; i++) pName[i] = o.pName[i];
+        System.arraycopy(o.pMat, 0, pMat, 0, pN * 16);
+        System.arraycopy(o.pBend, 0, pBend, 0, pN);
+        rN = o.rN;
+        for (int i = 0; i < rN; i++) rName[i] = o.rName[i];
+        System.arraycopy(o.rMat, 0, rMat, 0, rN * 16);
+        System.arraycopy(o.rBend, 0, rBend, 0, rN);
         System.arraycopy(o.bird, 0, bird, 0, birdN * BIRD_F);
         terrain = o.terrain;
         far = o.far;

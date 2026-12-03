@@ -29,7 +29,7 @@ public final class FishingLogic {
 
     private static final float NIBBLE_AT = 0.35f, BITE_AT = 0.6f;
     private static final float NIBBLE_MIN_S = 1.2f, NIBBLE_MAX_S = 3.5f, BITE_MIN_S = 0.8f, BITE_MAX_S = 2.0f;
-    private static final float NIBBLE_GIVE_UP_S = 6f, MISSED_S = 0.8f, LANDING_S = 1.2f;
+    private static final float NIBBLE_GIVE_UP_S = 6f, MISSED_S = 0.8f, LANDING_S = 2.4f;
     private static final float RATE_LOVED = 0.34f, RATE_OKAY = 0.15f, DECAY_IDLE = 0.05f, DECAY_SPOOK = 0.25f;
     private static final float CRANK_LO = 0.4f, CRANK_HI = 1.4f, SNAG_WIGGLE = 0.5f, SNAG_FREE_S = 0.4f;
     private static final float JERKY_RANGE = 0.85f, JERKY_ERR_DEG = 5f, MIN_RANGE_FRAC = 0.35f;

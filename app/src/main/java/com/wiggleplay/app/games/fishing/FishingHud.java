@@ -71,53 +71,26 @@ final class FishingHud {
         boolean fighting = st == FishingState.FIGHT;
         float tension = fighting ? fm.tension() : 0f;
 
-        // rod and line
+        // the rod, the hands, the lure and the bobber are 3D now ({@link FishingRig}); what is left here is the line and the rings around the lure
         float charge = (st == FishingState.READY || st == FishingState.CHARGING) ? s.castCharge() : 0f;
-        float cast = st == FishingState.CAST ? Math.min(1f, lg.stateTime() / FishingLogic.CAST_S) : 0f;
-        float tipX = 1230f + 170f * charge - 220f * (float) Math.sin(cast * Math.PI) * (cast < 0.5f ? 0f : 1f);
-        float tipY = 560f + 60f * charge + 80f * (float) Math.sin(cast * Math.PI);
-        float bend = 70f * tension + 120f * charge + (st == FishingState.BITE || st == FishingState.NIBBLE ? 18f * (float) Math.sin(s.time() * 30f) : 0f);
-        path.reset();
-        path.moveTo(BASE_X, BASE_Y);
-        path.quadTo((BASE_X + tipX) / 2f + bend * 0.6f, (BASE_Y + tipY) / 2f + bend, tipX, tipY);
-        line.setStrokeWidth(22f);
-        line.setColor(0xFF3A2A1A);
-        c.drawPath(path, line);
-        line.setStrokeWidth(13f);
-        line.setColor(0xFFC8873A);
-        c.drawPath(path, line);
-        fill.setColor(0xFF3A2A1A);
-        c.drawCircle(BASE_X, BASE_Y, 38f, fill);
-        fill.setColor(0xFF9AA5AE);
-        c.drawCircle(BASE_X - 20f, BASE_Y - 40f, 30f, fill);
-        float a = s.crankAngle();
-        line.setStrokeWidth(6f);
-        line.setColor(0xFF3A2A1A);
-        c.drawLine(BASE_X - 20f, BASE_Y - 40f, BASE_X - 20f + 26f * (float) Math.cos(a), BASE_Y - 40f + 26f * (float) Math.sin(a), line);
-
-        boolean hasLine = st != FishingState.READY && st != FishingState.CHARGING;
+        float tipX = s.tipX(), tipY = s.tipY();
         s.lurePoint(q);
         s.project(q[0], q[1], q[2], p);
         float lx = p[0], ly = p[1], depth = p[2];
-        if (!hasLine) {
-            lx = tipX - 20f;
-            ly = tipY + 330f;
+        boolean hasLine = depth > 0f;
+        if (hasLine) {
+            float sag = fighting ? 10f : (st == FishingState.READY || st == FishingState.CHARGING ? 26f : 60f);
+            float midX = (tipX + lx) / 2f, midY = Math.max(tipY, (tipY + ly) / 2f) + sag;
+            path.reset();
+            path.moveTo(tipX, tipY);
+            path.quadTo(midX, midY, lx, ly);
+            boolean red = fighting && fm.redFrac() > 0f;
+            line.setStrokeWidth(red ? 5f : 3f);
+            line.setColor(red ? 0xFFFF5A4A : 0xFFF3EBDD);
+            c.drawPath(path, line);
         }
-        float sag = fighting ? 12f : 70f;
-        float midX = (tipX + lx) / 2f, midY = Math.max(tipY, (tipY + ly) / 2f) + sag;
-        path.reset();
-        path.moveTo(tipX, tipY);
-        path.quadTo(midX, midY, lx, ly);
-        line.setStrokeWidth(fighting && fm.redFrac() > 0f ? 5f : 3f);
-        line.setColor(fighting && fm.redFrac() > 0f ? 0xFFFF5A4A : 0xFFF3EBDD);
-        c.drawPath(path, line);
-        if (hasLine && st != FishingState.FIGHT && st != FishingState.LANDING && depth > 0f) {
+        if (hasLine && st != FishingState.FIGHT && st != FishingState.LANDING && st != FishingState.READY && st != FishingState.CHARGING) {
             float r = Math.max(8f, Math.min(34f, 260f / depth));
-            fill.setColor(0xFFFFFFFF);
-            c.drawCircle(lx, ly - r * 0.4f, r, fill);
-            fill.setColor(0xFFE0452F);
-            rect.set(lx - r, ly - r * 1.4f, lx + r, ly - r * 0.4f);
-            c.drawArc(rect, 180f, 180f, true, fill);
             if (s.splashT() > 0f) {
                 line.setStrokeWidth(5f);
                 line.setColor(0xCCFFFFFF);

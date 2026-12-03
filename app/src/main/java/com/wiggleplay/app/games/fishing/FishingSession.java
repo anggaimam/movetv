@@ -63,6 +63,10 @@ final class FishingSession implements FishingEvents {
     private float fishX, fishY, fishZ, fishYaw, leap;
     private Species school0, school1;
     private float schoolX, schoolZ;
+    private final FishingRig rig = new FishingRig();
+    private Rod rodC = Rod.TRAIL;
+    private Lure lureC = Lure.WORM;
+    private float camYaw, camPitch, dtLast = 1f / 60f;
 
     FishingSession(WorldProbe probe) {
         logic = new FishingLogic(new Random(17), probe);
@@ -81,6 +85,10 @@ final class FishingSession implements FishingEvents {
      */
     void begin(Difficulty d, SpotPlanner.Spot spot, Pov pov, Rod rod, Lure lure) {
         diff = d;
+        rodC = rod;
+        lureC = lure;
+        camYaw = 0f;
+        camPitch = 0f;
         logic.setDifficulty(d);
         logic.resetVisit();
         logic.setRod(rod);
@@ -110,6 +118,7 @@ final class FishingSession implements FishingEvents {
 
     void update(float dt, Scene.Frame f, Pov pov) {
         clock += dt;
+        dtLast = dt;
         nowMs = f.nowMs;
         eyeX = pov.eyeX;
         eyeY = pov.eyeY;
@@ -175,11 +184,50 @@ final class FishingSession implements FishingEvents {
 
     /** Fills the camera and the fish of the first-person picture. */
     void fill(FishFrame frame) {
-        Mat4.perspective(proj, 60f, Stage.W / Stage.H, 0.2f, 400f);
+        FishingState s = logic.state();
+        frame.fishN = 0;
+        boolean fishOn = s == FishingState.FIGHT || s == FishingState.LANDING;
+        if (fishOn) fillFish(frame, s);
+        followFish(fishOn);
+        frame.targetX = target[0];
+        frame.targetY = target[1];
+        frame.targetZ = target[2];
+        frame.fovY = 60f;
+        Mat4.perspective(proj, 60f, Stage.W / Stage.H, 0.5f, 400f);
         Mat4.lookAt(view, eye, target, up);
         Mat4.multiply(vp, proj, view);
-        FishingState s = logic.state();
-        if (s == FishingState.FIGHT || s == FishingState.LANDING) fillFish(frame, s);
+        lurePoint(tmp);
+        float shake = s == FishingState.BITE ? 1f : (s == FishingState.NIBBLE ? 0.5f : 0f);
+        FightModel fm = logic.fight();
+        rig.fill(frame, rodC, lureC, s, logic.stateTime(), cast.charge(), s == FishingState.FIGHT ? fm.tension() : 0f, cyc.crankAngle(), shake, clock,
+                eye, target, tmp[0], tmp[1], tmp[2], fishOn);
+    }
+
+    /** During the fight the camera turns toward the fish: sideways as it runs left and right, down as it comes closer. */
+    private void followFish(boolean fishOn) {
+        float dx0 = target[0] - eye[0], dy0 = target[1] - eye[1], dz0 = target[2] - eye[2];
+        float h0 = (float) Math.sqrt(dx0 * dx0 + dz0 * dz0);
+        float yaw0 = (float) Math.atan2(dx0, dz0), pitch0 = (float) Math.atan2(dy0, h0);
+        float wantYaw = 0f, wantPitch = 0f;
+        if (fishOn) {
+            float fx = fishX - eye[0], fy = Math.max(fishY, -0.3f) + 0.2f - eye[1], fz = fishZ - eye[2];
+            float yawF = (float) Math.atan2(fx, fz);
+            float d = yawF - yaw0;
+            while (d > Math.PI) d -= 2f * (float) Math.PI;
+            while (d < -Math.PI) d += 2f * (float) Math.PI;
+            wantYaw = Math.max(-0.7f, Math.min(0.7f, d * 0.85f));
+            float pitchF = (float) Math.atan2(fy, (float) Math.sqrt(fx * fx + fz * fz));
+            wantPitch = Math.max(-0.55f, Math.min(0.25f, (pitchF - pitch0) * 0.85f));
+        }
+        float k = Math.min(1f, dtLast * (fishOn ? 3.5f : 2f));
+        camYaw += (wantYaw - camYaw) * k;
+        camPitch += (wantPitch - camPitch) * k;
+        if (Math.abs(camYaw) < 1e-4f && Math.abs(camPitch) < 1e-4f) return;
+        float yaw = yaw0 + camYaw, pitch = pitch0 + camPitch;
+        float cp = (float) Math.cos(pitch);
+        target[0] = eye[0] + (float) Math.sin(yaw) * cp * 60f;
+        target[1] = eye[1] + (float) Math.sin(pitch) * 60f;
+        target[2] = eye[2] + (float) Math.cos(yaw) * cp * 60f;
     }
 
     private void fillFish(FishFrame frame, FishingState s) {
@@ -191,14 +239,21 @@ final class FishingSession implements FishingEvents {
         float dx = hx - eyeX, dz = hz - eyeZ;
         float dist = (float) Math.sqrt(dx * dx + dz * dz);
         float ux = dx / Math.max(0.01f, dist), uz = dz / Math.max(0.01f, dist);
-        float d = Math.max(2.2f, dist * (1f - prog));
+        float d = Math.max(3.0f, dist * (1f - prog));
+        float land = s == FishingState.LANDING ? Math.min(1f, logic.stateTime() / 2.0f) : 0f;
         float side = fm.fishPos() * Math.min(5f, 0.35f * d + 1f) * (s == FishingState.LANDING ? 0f : 1f);
         fishX = eyeX + ux * d - uz * side;
         fishZ = eyeZ + uz * d + ux * side;
         float swing = (float) Math.sin(clock * 3f);
         boolean leaps = c.species.leaps && s == FishingState.FIGHT && (int) (clock * 0.7f) % 3 == 0 && (clock * 0.7f) % 1f < 0.35f;
-        fishY = leaps ? 0.5f + 0.7f * (float) Math.sin(((clock * 0.7f) % 1f) / 0.35f * Math.PI) : (s == FishingState.LANDING ? 0.35f : -0.45f);
-        fishYaw = (float) Math.atan2(fishX - eyeX, fishZ - eyeZ) + (float) Math.PI + 0.5f * swing * (s == FishingState.FIGHT ? 1f : 0f);
+        float tired = Math.max(0f, Math.min(1f, (prog - 0.45f) / 0.45f));
+        float thrash = s == FishingState.FIGHT ? (float) Math.sin(clock * 9f) : 0f;
+        if (leaps) fishY = 0.5f + 0.7f * (float) Math.sin(((clock * 0.7f) % 1f) / 0.35f * Math.PI);
+        else if (s == FishingState.LANDING) fishY = 1.25f * (1f - (1f - land) * (1f - land)) + 0.04f * (float) Math.sin(clock * 11f);
+        else fishY = -0.45f + 0.5f * tired + 0.14f * tired * Math.abs(thrash);
+        float toCam = (float) Math.atan2(fishX - eyeX, fishZ - eyeZ) + (float) Math.PI;
+        fishYaw = s == FishingState.LANDING ? toCam + 1.5708f + 0.3f * (float) Math.sin(clock * 6f) : toCam + (0.5f + 0.5f * tired) * swing;
+        float pitchF = leaps ? 0.5f : (s == FishingState.LANDING ? 0.45f + 0.35f * (float) Math.sin(clock * 9f) : 0.25f * tired * thrash);
         float len = Math.max(0.2f, Math.min(1.2f, 0.33f * (float) Math.cbrt(c.weightKg)));
         if (frame.fishN >= FishFrame.FISH) return;
         int o = frame.fishN * FishFrame.FISH_F;
@@ -208,7 +263,7 @@ final class FishingSession implements FishingEvents {
         frame.fish[o + 3] = fishY;
         frame.fish[o + 4] = fishZ;
         frame.fish[o + 5] = fishYaw;
-        frame.fish[o + 6] = leaps ? 0.5f : 0f;
+        frame.fish[o + 6] = pitchF;
         frame.fish[o + 7] = len;
         frame.fish[o + 8] = FishAnimator.FIGHT_DEG;
         frame.fish[o + 9] = FishAnimator.phase(clock, FishAnimator.FIGHT_HZ);
@@ -242,26 +297,32 @@ final class FishingSession implements FishingEvents {
     /** @return where the lure is right now: on the arc while it flies, then on the water, or the hooked fish */
     void lurePoint(float[] out3) {
         FishingState s = logic.state();
+        float[] t = rig.tipWorld;
         if (s == FishingState.CAST) {
             float u = Math.min(1f, castT / FishingLogic.CAST_S);
-            float x = eyeX + (logic.lureX() - eyeX) * u, z = eyeZ + (logic.lureZ() - eyeZ) * u;
+            float x = t[0] + (logic.lureX() - t[0]) * u, z = t[2] + (logic.lureZ() - t[2]) * u;
             out3[0] = x;
-            out3[1] = eyeY - 0.5f + (float) Math.sin(u * Math.PI) * 4f - (eyeY - 0.5f) * u;
+            out3[1] = t[1] + (float) Math.sin(u * Math.PI) * 4f - t[1] * u;
             out3[2] = z;
         } else if (s == FishingState.FIGHT || s == FishingState.LANDING) {
             out3[0] = fishX;
             out3[1] = Math.max(0f, fishY);
             out3[2] = fishZ;
         } else if (s == FishingState.READY || s == FishingState.CHARGING) {
-            out3[0] = eyeX;
-            out3[1] = eyeY - 0.8f;
-            out3[2] = eyeZ;
+            out3[0] = t[0];
+            out3[1] = t[1] - 0.3f;
+            out3[2] = t[2];
         } else {
             out3[0] = logic.lureX();
             out3[1] = 0.04f * (float) Math.sin(clock * 2.2f + (s == FishingState.NIBBLE || s == FishingState.BITE ? clock * 9f : 0f));
             out3[2] = logic.lureZ();
         }
     }
+
+    /** @return the rod tip on the screen (stage pixels) */
+    float tipX() { return rig.tipX; }
+
+    float tipY() { return rig.tipY; }
 
     // ------------------------------------------------------------------ events
 
