@@ -36,6 +36,7 @@ public final class FishingRig {
     };
     static final String[] LURE_MESH = {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper"};
 
+    private static final float HAND = 0.8f;
     private final float[] base = new float[16], rodM = new float[16], t1 = new float[16], t2 = new float[16], t3 = new float[16], t4 = new float[16];
     private final float[] fwd = new float[3], right = new float[3], upv = new float[3];
     /** The rod tip in view space and in the world, and on the screen (stage pixels). */
@@ -82,7 +83,7 @@ public final class FishingRig {
         upv[2] = right[0] * fwd[1] - right[1] * fwd[0];
 
         // pose of the rod: idle tilt, back on the charge, a whip on the cast
-        float pitch = 0.40f + 0.025f * (float) Math.sin(clock * 1.3f);
+        float pitch = 0.34f + 0.025f * (float) Math.sin(clock * 1.3f);
         float push = 0f;
         if (st == FishingState.CHARGING || st == FishingState.READY) {
             pitch += 0.55f * charge;
@@ -100,13 +101,16 @@ public final class FishingRig {
         float bend = 0.015f + 0.10f * charge + 0.22f * tension + (st == FishingState.CAST ? 0.05f : 0f) + shake * 0.025f * (float) Math.sin(clock * 38f);
         if (st == FishingState.LANDING) bend = 0.17f;
         float s = m.scale;
-        float px = 0.21f + 0.01f * (float) Math.sin(clock * 0.9f), py = -0.31f + 0.008f * (float) Math.sin(clock * 1.7f), pz = -0.62f - push;
+        float px = 0.21f + 0.01f * (float) Math.sin(clock * 0.9f), py = -0.26f + 0.008f * (float) Math.sin(clock * 1.7f), pz = -0.62f - push;
         // base = T * Rx(pitch) * Ry(0.10) * Ry(pi): local +z is away from the child, the crank side (+x) is the child's left
         Mat4.translate(base, px, py, pz);
         Mat4.rotX(t1, pitch);
         Mat4.multiply(t2, base, t1);
         Mat4.rotY(t1, 0.10f + 3.1415927f);
         Mat4.multiply(base, t2, t1);
+        Mat4.rotZ(t1, 0.30f);   // a little roll, so the reel shows beside the rod
+        Mat4.multiply(t2, base, t1);
+        System.arraycopy(t2, 0, base, 0, 16);
         // the rod: base * S (the bend is the shader's)
         Mat4.scale(t1, s, s, s);
         Mat4.multiply(rodM, base, t1);
@@ -121,14 +125,18 @@ public final class FishingRig {
         // right hand on the grip
         Mat4.translate(t1, m.grip[0] * s, m.grip[1] * s, m.grip[2] * s);
         Mat4.multiply(t2, base, t1);
-        copy(f, n, "hand_r", t2, 0f);
+        Mat4.scale(t1, HAND, HAND, HAND);
+        Mat4.multiply(t3, t2, t1);
+        copy(f, n, "hand_r", t3, 0f);
         n++;
         // left hand rides the knob; its sleeve does not turn
         float ca = (float) Math.cos(crank), sa = (float) Math.sin(crank);
         float ky = m.knob[1] * ca - m.knob[2] * sa, kz = m.knob[1] * sa + m.knob[2] * ca;
         Mat4.translate(t1, m.knob[0] * s, ky * s, kz * s);
         Mat4.multiply(t2, base, t1);
-        copy(f, n, "hand_l", t2, 0f);
+        Mat4.scale(t1, HAND, HAND, HAND);
+        Mat4.multiply(t3, t2, t1);
+        copy(f, n, "hand_l", t3, 0f);
         n++;
         f.rN = n;
 

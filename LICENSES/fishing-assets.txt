@@ -26,3 +26,8 @@ fish/northern_pike_esox_lucius.glb | "Northern Pike (Esox lucius)" (https://skfb
 # The older carp_with_armature.obj and Tailorsculpted_LODS.obj fish bodies above are no longer used.
 fish/carp_fish.glb | "Carp Fish" (https://skfb.ly/oWNQD) by huykhoi2407 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | carp meshes, texture, icon (replaces the retextured trout)
 fish/smallmouth_bass.glb | "Smallmouth bass" (https://skfb.ly/p9YwA) by Fayer Wildlife 3D | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | smallmouth bass mesh, texture, icon (replaces the retextured trout)
+
+# Fishing rods (CC BY 4.0, attribution required; supplied by Angga from Sketchfab). Geometry decimated, colours baked into the palette ramps, the crank split off (tools/fish/rod/*).
+rod/fishing_rod_rigged_and_animated.glb | "Fishing Rod, Rigged and Animated" (https://skfb.ly/oHVzO) by Ergin ERYILDIR | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | rod_ergin.mesh, rod_ergin_crank.mesh (Trail rod)
+rod/fishing_rod.glb | "Fishing Rod" (https://skfb.ly/oGNxX) by Headspce | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | rod_head.mesh, rod_head_crank.mesh (Twig rod)
+# The gloved hands (hand_r, hand_l) are built from scratch by the converter script (no source model).
