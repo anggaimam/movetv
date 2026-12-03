@@ -39,7 +39,7 @@ public class PovTest {
         p.forBoat(0f, 0f, 0f, 0f, 0f, 30f, null);
         assertEquals(-Pov.BACK_DIST, p.eyeZ, 1e-4f);
         assertEquals(0f, p.yaw, 1e-4f);
-        assertEquals(p.eyeZ + 30f, p.targetZ, 1e-3f);
+        assertEquals(30f, p.targetZ, 0f);
     }
 
     @Test
