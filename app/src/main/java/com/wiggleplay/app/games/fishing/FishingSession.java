@@ -185,7 +185,6 @@ final class FishingSession implements FishingEvents {
     /** Fills the camera and the fish of the first-person picture. */
     void fill(FishFrame frame) {
         FishingState s = logic.state();
-        frame.fishN = 0;
         boolean fishOn = s == FishingState.FIGHT || s == FishingState.LANDING;
         if (fishOn) fillFish(frame, s);
         followFish(fishOn);

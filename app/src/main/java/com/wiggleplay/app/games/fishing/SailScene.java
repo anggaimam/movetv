@@ -577,6 +577,8 @@ public final class SailScene implements Scene {
                 }
             }
         }
+        frame.pN = 0;
+        frame.rN = 0;
         if (plan != null) {
             spotView.setCamera(frame);
             spotView.setLow(low);
