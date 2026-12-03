@@ -47,6 +47,7 @@ public class FishingMeshesTest {
         if (name.equals("lure_zighead")) return 500;
         if (name.equals("lure_hook")) return 250;
         if (name.equals("lure_sinker")) return 200;
+        if (name.equals("lure_spoon")) return 350;
         if (name.startsWith("lure_")) return 300;
         if (name.equals("fish_walleye_near")) return 4300;
         if (name.endsWith("_near")) return 3300;
