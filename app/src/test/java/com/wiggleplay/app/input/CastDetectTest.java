@@ -66,9 +66,10 @@ public class CastDetectTest {
             for (long seed = 1; seed <= 10; seed++) {
                 Result r = run(PoseGen.cast(seed % 2 == 0, 1f, 0.6f, 1.0f, aimX), 4f, 8f, seed);
                 assertEquals(1, r.casts);
-                float err = Math.abs(r.aim - aimX);
+                float want = Math.max(-1f, Math.min(1f, aimX - (seed % 2 == 0 ? 0.5f : -0.5f) / 0.9f));   // the aim is measured from the casting shoulder
+                float err = Math.abs(r.aim - want);
                 worst = Math.max(worst, err);
-                assertTrue("aim " + r.aim + " expected " + aimX, err <= 0.15f);
+                assertTrue("aim " + r.aim + " expected " + want, err <= 0.15f);
             }
         }
         System.out.println("CAST aim: worst error " + worst);

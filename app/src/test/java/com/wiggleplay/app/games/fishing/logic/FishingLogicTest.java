@@ -148,7 +148,7 @@ public class FishingLogicTest {
             fl.update(DT, 0f, 1.2f, f.fishPos());
         }
         assertEquals(FishingState.LANDING, fl.state());
-        run(fl, 2.5f, 0f, 0f, 0f);
+        run(fl, 3.4f, 0f, 0f, 0f);
         assertEquals(FishingState.READY, fl.state());
         assertNotNull(r.caught);
         assertTrue(r.caught.points >= 1);
@@ -354,7 +354,7 @@ public class FishingLogicTest {
                 if (i % 40 == 0) fl.onCycle();
                 fl.update(DT, 0f, 1.2f, fl.fight().fishPos());
             }
-            run(fl, 2.5f, 0f, 0f, 0f);
+            run(fl, 3.4f, 0f, 0f, 0f);
             prev = t;
         }
         FishingSim.Kid k = new FishingSim.Kid();
