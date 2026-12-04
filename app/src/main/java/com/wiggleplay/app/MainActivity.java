@@ -218,6 +218,7 @@ public class MainActivity extends Activity {
         scenes.register("race", settings.host(new com.wiggleplay.app.games.race.RaceScene(env, raceGl)));
         scenes.register("racetruck", settings.host(new com.wiggleplay.app.scenes.RaceTruckScene(env, raceGl)));   // T-34
         fishGl = new com.wiggleplay.app.gl.fishing.FishGlView(this);
+        scenes.register("fishlab", settings.host(new com.wiggleplay.app.games.fishing.FishLabScene(env)));
         scenes.register("fishtackle", settings.host(new com.wiggleplay.app.games.fishing.ui.TackleScreen(env, fishGl, this)));
         scenes.register("fishview", settings.host(new com.wiggleplay.app.games.fishing.FishViewScene(env, fishGl, this)));
         com.wiggleplay.app.games.fishing.ui.TackleScreen gameTackle = new com.wiggleplay.app.games.fishing.ui.TackleScreen(env, fishGl, this);

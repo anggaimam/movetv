@@ -16,8 +16,8 @@ import com.wiggleplay.app.pose.PlayerPose;
 public final class WiggleDetect {
 
     /** Legs shorter than this (sw) are noise. The ticket says 0.04; 0.15 is used because +/-8 px of noise on the wrist and both shoulders at a shoulder width of 200 px makes legs of 0.04 to 0.1 (tuned with {@code LagSim}). */
-    static final float DEAD_BAND = 0.15f;
-    private static final float WINDOW_S = 1.0f, LEG_CAP = 0.5f, FULL_PATH = 1.2f, MAX_P2P = 0.7f;
+    static final float DEAD_BAND = 0.12f;
+    private static final float WINDOW_S = 1.0f, LEG_CAP = 0.5f, FULL_PATH = 1.0f, MAX_P2P = 0.7f;
     private static final int CAP = 24;
 
     private final ActiveWrist aw;

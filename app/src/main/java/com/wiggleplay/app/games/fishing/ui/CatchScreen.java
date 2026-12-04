@@ -142,8 +142,8 @@ public final class CatchScreen {
      * @param c canvas
      */
     public void draw(Canvas c) {
-        Theme.drawBanner(c, "Today's catch", Stage.W / 2f, 120f, 76f, 0xE6F3EBDD, Theme.INK);
-        if (score >= 0) Theme.drawCentered(c, "Score " + score, Stage.W / 2f, 225f, 52f, 0xFF16283A);
+        Theme.drawBanner(c, "Today's catch", Stage.W / 2f, 100f, 76f, 0xE6F3EBDD, Theme.INK);
+        if (score >= 0) Theme.drawCentered(c, "Score " + score, Stage.W / 2f, 262f, 52f, 0xFF16283A);
         if (n == 0) {
             Theme.drawCentered(c, "No fish this time. Try again!", Stage.W / 2f, Stage.H / 2f, 64f, 0xFFFFFFFF);
         }

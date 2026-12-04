@@ -36,7 +36,7 @@ public final class ActiveWrist {
     private static final int CAP = 24;
 
     private final OneEuro fx = new OneEuro(1.2f, 0.02f, 1.0f), fy = new OneEuro(1.2f, 0.02f, 1.0f);
-    private final float[][] histT = new float[2][CAP], histY = new float[2][CAP];
+    private final float[][] histT = new float[2][CAP], histY = new float[2][CAP], histX = new float[2][CAP];
     private final int[] histHead = new int[2], histN = new int[2];
     private final float[] sx = new float[2], sy = new float[2];
     private final boolean[] present = new boolean[2];
@@ -142,7 +142,7 @@ public final class ActiveWrist {
             return;     // no wrist: hold everything
         }
         newPic = true;
-        for (int s = 0; s < 2; s++) if (present[s]) push(s, (midY - sy[s]) / sw);
+        for (int s = 0; s < 2; s++) if (present[s]) push(s, (midY - sy[s]) / sw, (sx[s] - midX) / sw);
         int other = 1 - active;
         if (!hasValue) {
             active = present[LEFT] && present[RIGHT] ? (sy[LEFT] < sy[RIGHT] ? LEFT : RIGHT) : (present[LEFT] ? LEFT : RIGHT);
@@ -200,23 +200,28 @@ public final class ActiveWrist {
         sy[slot] = k.y;
     }
 
-    private void push(int s, float relY) {
+    private void push(int s, float relY, float relX) {
         int h = histHead[s];
         histT[s][h] = (float) time;
         histY[s][h] = relY;
+        histX[s][h] = relX;
         histHead[s] = (h + 1) % CAP;
         if (histN[s] < CAP) histN[s]++;
     }
 
     /** Vertical path length (sw) of one slot over the last {@link #WINDOW_S} seconds. */
     private float movement(int s) {
-        float path = 0f, prev = Float.NaN;
+        float path = 0f, prev = Float.NaN, prevX = 0f;
         int n = histN[s];
         for (int k = n; k >= 1; k--) {
             int i = (histHead[s] - k + CAP * 2) % CAP;
             if (time - histT[s][i] > WINDOW_S) continue;
-            if (!Float.isNaN(prev)) path += Math.max(0f, Math.abs(histY[s][i] - prev) - NOISE_STEP);
+            if (!Float.isNaN(prev)) {
+                float dx = histX[s][i] - prevX, dy = histY[s][i] - prev;
+                path += Math.max(0f, (float) Math.sqrt(dx * dx + dy * dy) - NOISE_STEP);   // any direction: a sideways shake makes a hand the active one too
+            }
             prev = histY[s][i];
+            prevX = histX[s][i];
         }
         return path;
     }

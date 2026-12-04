@@ -1134,11 +1134,11 @@
   },
   "ship": {
    "file": "ship.mesh",
-   "tris": 7913,
-   "verts": 11899,
+   "tris": 5372,
+   "verts": 8822,
    "sizeM": [
     4.233,
-    6.203,
+    2.711,
     8.5
    ],
    "boundsMin": [
@@ -1148,28 +1148,24 @@
    ],
    "boundsMax": [
     2.121,
-    5.603,
+    2.111,
     4.25
    ],
    "parts": [
-    "hull",
-    "light"
+    "hull"
    ],
    "sourceTris": 22934,
    "errorPct": 0.314,
    "errorP995Pct": 0.15,
-   "exceedsErrorLimit": false,
-   "emissiveParts": [
-    "light"
-   ]
+   "exceedsErrorLimit": false
   },
   "ship_lod1": {
    "file": "ship_lod1.mesh",
-   "tris": 2440,
-   "verts": 4776,
+   "tris": 1828,
+   "verts": 3773,
    "sizeM": [
     4.262,
-    6.203,
+    2.71,
     8.51
    ],
    "boundsMin": [
@@ -1179,20 +1175,16 @@
    ],
    "boundsMax": [
     2.137,
-    5.603,
+    2.11,
     4.26
    ],
    "parts": [
-    "hull",
-    "light"
+    "hull"
    ],
    "sourceTris": 22934,
    "errorPct": 4.431,
    "errorP995Pct": 1.613,
-   "exceedsErrorLimit": true,
-   "emissiveParts": [
-    "light"
-   ]
+   "exceedsErrorLimit": true
   },
   "rod_ergin": {
    "file": "rod_ergin.mesh",

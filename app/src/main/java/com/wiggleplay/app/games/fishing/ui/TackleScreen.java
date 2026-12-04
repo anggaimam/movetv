@@ -332,10 +332,10 @@ public final class TackleScreen implements Scene {
             Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
             return;
         }
-        // a soft glowing halo round the middle item (clear in the middle: the canvas is over the 3D, so nothing may cover the item)
+        // a soft yellow blur behind the selected item (the canvas is over the 3D, so it is kept light enough for the item to show through)
         float cx = 760f;
-        glow.setShader(new android.graphics.RadialGradient(cx, 470f, 430f, new int[]{0x00FFFFFF, 0x00FFFFFF, 0x90FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.55f, 0.82f, 1f}, android.graphics.Shader.TileMode.CLAMP));
-        c.drawOval(cx - 430f, 470f - 330f, cx + 430f, 470f + 330f, glow);
+        glow.setShader(new android.graphics.RadialGradient(cx, 470f, 400f, new int[]{0x66FFD64A, 0x55FFD64A, 0x22FFD64A, 0x00FFD64A}, new float[]{0f, 0.45f, 0.8f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        c.drawOval(cx - 400f, 470f - 400f, cx + 400f, 470f + 400f, glow);
         Theme.drawBanner(c, step == 0 ? "Choose your rod" : "Choose your lure", Stage.W / 2f, 100f, 70f, 0xE6F3EBDD, Theme.INK);
         menu.draw(c);
         // the name and what it does, dark on a light panel so it reads on the sky

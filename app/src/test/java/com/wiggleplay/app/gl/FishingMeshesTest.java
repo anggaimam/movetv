@@ -90,7 +90,6 @@ public class FishingMeshesTest {
         assertEquals("keel", -0.6f, minY, 0.1f);
         assertEquals("centred in x", 0f, (minX + maxX) / 2f, 0.1f);
         assertEquals("centred in z", 0f, (minZ + maxZ) / 2f, 0.1f);
-        assertTrue("ship has a light part", m.partIndex("light") >= 0);
     }
 
     @Test

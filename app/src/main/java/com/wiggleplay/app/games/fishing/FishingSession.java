@@ -308,7 +308,14 @@ final class FishingSession implements FishingEvents {
             len += (held - len) * u;
             float headYaw = (float) Math.atan2(-cy, sy);   // heading = the child's right
             fishYaw += (float) Math.atan2(Math.sin(headYaw - fishYaw), Math.cos(headYaw - fishYaw)) * u;
-            pitchF = pitchF * (1f - u) + (0.18f + 0.06f * (float) Math.sin(clock * 7f)) * u;
+            // hooked by the mouth: the fish hangs head up, tail down, and swings about the hook like a pendulum
+            float pend = 1.25f + 0.28f * (float) Math.sin(clock * 6.5f);
+            pitchF = pitchF * (1f - u) + pend * u;
+            float cpp = (float) Math.cos(pend);
+            // the hook point stays at (hx2, hy2 + len/2, hz2): the body centre hangs below it
+            fishX += -(float) Math.sin(headYaw) * cpp * len * 0.5f * u;
+            fishZ += -(float) Math.cos(headYaw) * cpp * len * 0.5f * u;
+            fishY += (len * 0.5f - (float) Math.sin(pend) * len * 0.5f) * u;
         }
         float cp = (float) Math.cos(pitchF);
         mouthX = fishX + (float) Math.sin(fishYaw) * cp * len * 0.5f;
