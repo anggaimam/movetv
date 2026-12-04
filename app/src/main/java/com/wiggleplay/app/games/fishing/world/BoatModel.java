@@ -98,11 +98,18 @@ public final class BoatModel {
     private float blockedT;
 
     private boolean ok(float px, float pz) {
-        return wd.shoreDist(px, pz) < -STANDOFF && wd.depthAt(px, pz) >= MIN_DEPTH && !wd.pierBlocked(px, pz);
+        return shoreD(px, pz) < -STANDOFF && wd.depthAt(px, pz) >= MIN_DEPTH && !wd.pierBlocked(px, pz);
+    }
+
+    /** Shore distance with an invisible shore all round the play circle: the far land and sky past the data are never reached. */
+    private float shoreD(float px, float pz) {
+        float sd = wd.shoreDist(px, pz);
+        float r = (float) Math.hypot(px, pz), edge = WorldData.PLAY_R - 140f;
+        return r > edge - 60f ? Math.max(sd, (r - edge) * 0.5f - STANDOFF) : sd;
     }
 
     private float shoreAhead(float yawRad, float dist) {
-        return wd.shoreDist(x + (float) Math.sin(yawRad) * dist, z + (float) Math.cos(yawRad) * dist);
+        return shoreD(x + (float) Math.sin(yawRad) * dist, z + (float) Math.cos(yawRad) * dist);
     }
 
     /**
@@ -128,7 +135,7 @@ public final class BoatModel {
             float near = depth < 1.5f ? 1f : Math.max(0f, Math.min(1f, (sh + 12f) / 8f));
             if (near > 0f) {
                 // turn away only while the heading still points towards the land; stop when it runs along the shore
-                float gx = wd.shoreDist(x + 4f, z) - wd.shoreDist(x - 4f, z), gz = wd.shoreDist(x, z + 4f) - wd.shoreDist(x, z - 4f);
+                float gx = shoreD(x + 4f, z) - shoreD(x - 4f, z), gz = shoreD(x, z + 4f) - shoreD(x, z - 4f);
                 float gl = (float) Math.sqrt(gx * gx + gz * gz);
                 if (gl > 1e-3f) {
                     gx /= gl;
@@ -152,7 +159,7 @@ public final class BoatModel {
             for (int k = 0; k < 12; k++) {
                 float ang = k * (float) (Math.PI / 6.0);
                 float px = x + (float) Math.sin(ang) * 10f, pz = z + (float) Math.cos(ang) * 10f;
-                float sc = Math.min(-wd.shoreDist(px, pz) - STANDOFF, wd.depthAt(px, pz) - MIN_DEPTH);
+                float sc = Math.min(-shoreD(px, pz) - STANDOFF, wd.depthAt(px, pz) - MIN_DEPTH);
                 if (wd.pierBlocked(px, pz)) sc = -50f;
                 if (sc > bestScore) {
                     bestScore = sc;
@@ -171,7 +178,7 @@ public final class BoatModel {
         float nx = x + sy * speed * dt, nz = z + cy * speed * dt;
         if (!ok(nx, nz)) {
             // project the move along the shore tangent
-            float gx = wd.shoreDist(x + 4f, z) - wd.shoreDist(x - 4f, z), gz = wd.shoreDist(x, z + 4f) - wd.shoreDist(x, z - 4f);
+            float gx = shoreD(x + 4f, z) - shoreD(x - 4f, z), gz = shoreD(x, z + 4f) - shoreD(x, z - 4f);
             float gl = (float) Math.sqrt(gx * gx + gz * gz);
             float dx = nx - x, dz = nz - z;
             if (gl > 1e-4f) {

@@ -270,6 +270,12 @@ public final class ActiveWrist {
     public float relY() { return (midY - rawY) / sw; }
     /** @return the active wrist's x relative to the shoulder midpoint in sw (right on the screen is positive) */
     public float relX() { return (rawX - midX) / sw; }
+    /** @return whether slot {@code s} (LEFT or RIGHT) had a wrist in the newest picture */
+    public boolean seenNow(int s) { return newPic && present[s]; }
+    /** @return slot {@code s}'s wrist height above the shoulder midpoint in sw (up is positive) */
+    public float relYOf(int s) { return (midY - sy[s]) / sw; }
+    /** @return slot {@code s}'s wrist x relative to the shoulder midpoint in sw */
+    public float relXOf(int s) { return (sx[s] - midX) / sw; }
     /** @return shoulder midpoint x in stage px */
     public float shoulderMidX() { return midX; }
     /** @return shoulder midpoint y in stage px */

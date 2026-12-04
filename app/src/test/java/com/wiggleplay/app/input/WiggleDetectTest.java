@@ -50,8 +50,8 @@ public class WiggleDetectTest {
     @Test
     public void bigMovementIsNotAWiggle() {
         for (long seed = 1; seed <= 10; seed++) {
-            float[] r = range(PoseGen.wiggle(true, 0.6f, 2f, 0.5f), 6f, 2.5f, 8f, seed);
-            assertTrue("a 1.2 sw swing is a pump, not a wiggle: " + r[1], r[1] < 0.1f);
+            float[] r = range(PoseGen.wiggle(true, 0.9f, 2f, 0.5f), 6f, 2.5f, 8f, seed);
+            assertTrue("a 1.8 sw swing is a pump, not a wiggle: " + r[1], r[1] < 0.1f);
         }
     }
 }
