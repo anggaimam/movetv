@@ -301,21 +301,21 @@ final class FishingSession implements FishingEvents {
             float yw = (float) Math.atan2(target[0] - eyeX, target[2] - eyeZ);
             float sy = (float) Math.sin(yw), cy = (float) Math.cos(yw);
             float held = Math.min(1.15f, Math.max(0.85f, len * 2.4f));
-            float hx2 = eyeX + sy * 1.75f + (-cy) * 0.12f, hz2 = eyeZ + cy * 1.75f + sy * 0.12f, hy2 = eyeY - 0.30f + 0.03f * (float) Math.sin(clock * 5f);
-            fishX += (hx2 - fishX) * u;
-            fishZ += (hz2 - fishZ) * u;
-            fishY += (hy2 - fishY) * u;
+            float held = Math.min(1.1f, Math.max(0.8f, len * 2.4f));
+            float[] tp = rig.tipWorld;
+            float lineLen = 0.30f;
             len += (held - len) * u;
-            float headYaw = (float) Math.atan2(-cy, sy);   // heading = the child's right
+            float headYaw = (float) Math.atan2(-cy, sy);   // side on: nose to the child's right
             fishYaw += (float) Math.atan2(Math.sin(headYaw - fishYaw), Math.cos(headYaw - fishYaw)) * u;
-            // hooked by the mouth: the fish hangs head up, tail down, and swings about the hook like a pendulum
-            float pend = 1.25f + 0.28f * (float) Math.sin(clock * 6.5f);
+            // hooked by the mouth: the line drops straight down from the rod tip and the fish hangs from it, head up, swinging a little like a pendulum
+            float pend = 1.5708f - 0.20f * (float) Math.sin(clock * 6.5f);
             pitchF = pitchF * (1f - u) + pend * u;
             float cpp = (float) Math.cos(pend);
-            // the hook point stays at (hx2, hy2 + len/2, hz2): the body centre hangs below it
-            fishX += -(float) Math.sin(headYaw) * cpp * len * 0.5f * u;
-            fishZ += -(float) Math.cos(headYaw) * cpp * len * 0.5f * u;
-            fishY += (len * 0.5f - (float) Math.sin(pend) * len * 0.5f) * u;
+            float mx = tp[0], my = tp[1] - lineLen, mz = tp[2];                      // the hook point: straight below the rod tip
+            float cx2 = mx - (float) Math.sin(headYaw) * cpp * len * 0.5f, cy2 = my - (float) Math.sin(pend) * len * 0.5f, cz2 = mz - (float) Math.cos(headYaw) * cpp * len * 0.5f;
+            fishX += (cx2 - fishX) * u;
+            fishZ += (cz2 - fishZ) * u;
+            fishY += (cy2 - fishY) * u;
         }
         float cp = (float) Math.cos(pitchF);
         mouthX = fishX + (float) Math.sin(fishYaw) * cp * len * 0.5f;

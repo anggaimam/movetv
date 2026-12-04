@@ -276,6 +276,10 @@ public final class ActiveWrist {
     public float relYOf(int s) { return (midY - sy[s]) / sw; }
     /** @return slot {@code s}'s wrist x relative to the shoulder midpoint in sw */
     public float relXOf(int s) { return (sx[s] - midX) / sw; }
+    /** @return slot {@code s}'s wrist x in the newest picture (stage px) */
+    public float rawXOf(int s) { return sx[s]; }
+    /** @return slot {@code s}'s wrist y in the newest picture (stage px) */
+    public float rawYOf(int s) { return sy[s]; }
     /** @return shoulder midpoint x in stage px */
     public float shoulderMidX() { return midX; }
     /** @return shoulder midpoint y in stage px */

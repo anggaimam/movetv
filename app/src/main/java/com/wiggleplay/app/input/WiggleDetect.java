@@ -17,7 +17,7 @@ public final class WiggleDetect {
 
     /** Legs shorter than this (sw) are noise. The ticket says 0.04; 0.15 is used because +/-8 px of noise on the wrist and both shoulders at a shoulder width of 200 px makes legs of 0.04 to 0.1 (tuned with {@code LagSim}). */
     static final float DEAD_BAND = 0.12f;
-    private static final float WINDOW_S = 1.0f, JITTER = 0.08f, TURN_STEP = 0.12f;
+    private static final float WINDOW_S = 1.0f, JITTER = 0.04f, TURN_STEP = 0.09f;
     private static final int CAP = 24;
 
     private final ActiveWrist aw;
@@ -25,6 +25,8 @@ public final class WiggleDetect {
     private final float[][] t = new float[2][CAP], xs = new float[2][CAP], y = new float[2][CAP];
     private final int[] head = new int[2], n = new int[2];
     private float wiggle, smooth;
+    private float mx, my, msw;       // the shoulders, smoothed: their jitter must not move the wrist signal
+    private boolean haveMid;
 
     /** Creates a detector with its own {@link ActiveWrist}. */
     public WiggleDetect() {
@@ -44,6 +46,7 @@ public final class WiggleDetect {
     /** Forgets the window. */
     public void reset() {
         n[0] = n[1] = 0;
+        haveMid = false;
         wiggle = 0f;
         smooth = 0f;
     }
@@ -58,11 +61,16 @@ public final class WiggleDetect {
         if (ownsWrist) aw.update(p, tMs, dt);
         float now = aw.time();
         if (aw.newPicture()) {
+            float a = haveMid ? 0.2f : 1f;
+            mx += (aw.shoulderMidX() - mx) * a;
+            my += (aw.shoulderMidY() - my) * a;
+            msw += (aw.sw() - msw) * a;
+            haveMid = true;
             for (int s = 0; s < 2; s++) {
                 if (!aw.seenNow(s)) continue;
                 t[s][head[s]] = now;
-                y[s][head[s]] = aw.relYOf(s);
-                xs[s][head[s]] = aw.relXOf(s);
+                y[s][head[s]] = (my - aw.rawYOf(s)) / msw;
+                xs[s][head[s]] = (aw.rawXOf(s) - mx) / msw;
                 head[s] = (head[s] + 1) % CAP;
                 if (n[s] < CAP) n[s]++;
             }
@@ -113,7 +121,7 @@ public final class WiggleDetect {
         float diag = (float) Math.sqrt((maxX - minX) * (maxX - minX) + (maxY - minY) * (maxY - minY));
         if (diag > 1.0f) return 0f;
         float rate = path / dt;
-        return Math.max(0f, Math.min(1f, (rate - 0.15f) / 0.6f));
+        return Math.max(0f, Math.min(1f, (rate - 0.05f) / 0.5f));
     }
 
     /** @return the wiggle strength 0..1 (the lure attraction input) */
