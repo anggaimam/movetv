@@ -37,7 +37,7 @@ public class PovTest {
     public void boatPovLooksAtTheSchoolFromTheBow() {
         Pov p = new Pov();
         p.forBoat(0f, 0f, 0f, 0f, 0f, 30f, null);
-        assertEquals(-Pov.BACK_DIST, p.eyeZ, 1e-4f);
+        assertEquals(Pov.END_DIST, p.eyeZ, 1e-4f);
         assertEquals(0f, p.yaw, 1e-4f);
         assertEquals(30f, p.targetZ, 0f);
     }

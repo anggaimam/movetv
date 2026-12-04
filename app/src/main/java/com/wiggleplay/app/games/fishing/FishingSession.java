@@ -259,6 +259,8 @@ final class FishingSession implements FishingEvents {
         target[2] = eye[2] + (float) Math.cos(yaw) * cp * 60f;
     }
 
+    private float mouthX, mouthY, mouthZ;
+
     private void fillFish(FishFrame frame, FishingState s) {
         Catch c = logic.current();
         if (c == null) return;
@@ -284,6 +286,26 @@ final class FishingSession implements FishingEvents {
         fishYaw = s == FishingState.LANDING ? toCam + 1.5708f + 0.3f * (float) Math.sin(clock * 6f) : toCam + (0.5f + 0.5f * tired) * swing;
         float pitchF = leaps ? 0.5f : (s == FishingState.LANDING ? 0.45f + 0.35f * (float) Math.sin(clock * 9f) : 0.25f * tired * thrash);
         float len = Math.max(0.2f, Math.min(1.2f, 0.33f * (float) Math.cbrt(c.weightKg)));
+        if (s == FishingState.LANDING) {
+            // the catch comes up out of the water and is held right in front of the child: big, side on, nose to the right
+            float u = Math.min(1f, logic.stateTime() / 1.1f);
+            u = u * u * (3f - 2f * u);
+            float yw = (float) Math.atan2(target[0] - eyeX, target[2] - eyeZ);
+            float sy = (float) Math.sin(yw), cy = (float) Math.cos(yw);
+            float held = Math.min(1.15f, Math.max(0.85f, len * 2.4f));
+            float hx2 = eyeX + sy * 1.75f + (-cy) * 0.12f, hz2 = eyeZ + cy * 1.75f + sy * 0.12f, hy2 = eyeY - 0.30f + 0.03f * (float) Math.sin(clock * 5f);
+            fishX += (hx2 - fishX) * u;
+            fishZ += (hz2 - fishZ) * u;
+            fishY += (hy2 - fishY) * u;
+            len += (held - len) * u;
+            float headYaw = (float) Math.atan2(-cy, sy);   // heading = the child's right
+            fishYaw += (float) Math.atan2(Math.sin(headYaw - fishYaw), Math.cos(headYaw - fishYaw)) * u;
+            pitchF = pitchF * (1f - u) + (0.18f + 0.06f * (float) Math.sin(clock * 7f)) * u;
+        }
+        float cp = (float) Math.cos(pitchF);
+        mouthX = fishX + (float) Math.sin(fishYaw) * cp * len * 0.5f;
+        mouthY = fishY + (float) Math.sin(pitchF) * len * 0.5f;
+        mouthZ = fishZ + (float) Math.cos(fishYaw) * cp * len * 0.5f;
         if (frame.fishN >= FishFrame.FISH) return;
         int o = frame.fishN * FishFrame.FISH_F;
         frame.fish[o] = c.species.ordinal();
@@ -334,9 +356,9 @@ final class FishingSession implements FishingEvents {
             out3[1] = t[1] + (float) Math.sin(u * Math.PI) * 4f - t[1] * u;
             out3[2] = z;
         } else if (s == FishingState.FIGHT || s == FishingState.LANDING) {
-            out3[0] = fishX;
-            out3[1] = Math.max(0f, fishY);
-            out3[2] = fishZ;
+            out3[0] = mouthX;
+            out3[1] = mouthY;
+            out3[2] = mouthZ;
         } else if (s == FishingState.READY || s == FishingState.CHARGING) {
             out3[0] = t[0];
             out3[1] = t[1] - 0.3f;

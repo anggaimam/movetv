@@ -38,6 +38,8 @@ public final class CastDetect {
 
     private static final float RISE = 0.35f, RISE_KEEP = 0.28f, REARM = 0.2f;
     private static final float HOLD_S = 0.25f, CHARGE_S = 1.5f, COOL_S = 0.6f, LAG_S = 0.15f, AIM_S = 0.5f;
+    /** Half the shoulder width in shoulder widths: the casting shoulder is this far from the middle. */
+    private static final float SHOULDER_HALF = 0.5f;
     private static final float FALL = 0.5f, AIM_DIV = 0.9f, JERKY_SW_S = 4f, NEAR_PEAK = 0.3f, MIN_POWER = 0.05f;
     /** Charging starts counting this long after the wrist first crossed the line (tuned with {@code LagSim}). */
     static final float CHARGE_DELAY_S = 0.15f;
@@ -123,7 +125,7 @@ public final class CastDetect {
         if (state == State.CHARGING) charge = clamp01((float) ((now - chargeStart) / CHARGE_S));
         else charge = 0f;
         if (!aw.newPicture()) return;
-        float ry = aw.relY(), rx = aw.relX();
+        float ry = aw.relY(), rx = aw.relX() - (aw.side() == ActiveWrist.RIGHT ? SHOULDER_HALF : -SHOULDER_HALF);   // straight up from the casting shoulder is straight ahead
         if (state == State.IDLE) {
             if (needLow) {
                 if (ry < REARM) needLow = false;

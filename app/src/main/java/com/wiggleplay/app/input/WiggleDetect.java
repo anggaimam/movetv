@@ -16,13 +16,13 @@ import com.wiggleplay.app.pose.PlayerPose;
 public final class WiggleDetect {
 
     /** Legs shorter than this (sw) are noise. The ticket says 0.04; 0.15 is used because +/-8 px of noise on the wrist and both shoulders at a shoulder width of 200 px makes legs of 0.04 to 0.1 (tuned with {@code LagSim}). */
-    static final float DEAD_BAND = 0.15f;
+    static final float DEAD_BAND = 0.11f;
     private static final float WINDOW_S = 1.0f, LEG_CAP = 0.5f, FULL_PATH = 1.2f, MAX_P2P = 0.7f;
     private static final int CAP = 24;
 
     private final ActiveWrist aw;
     private final boolean ownsWrist;
-    private final float[] t = new float[CAP], y = new float[CAP];
+    private final float[] t = new float[CAP], y = new float[CAP], xs = new float[CAP];
     private int head, n, lastSwitch = -1;
     private float wiggle, smooth;
 
@@ -64,17 +64,18 @@ public final class WiggleDetect {
         if (aw.newPicture()) {
             t[head] = now;
             y[head] = aw.relY();
+            xs[head] = aw.relX();
             head = (head + 1) % CAP;
             if (n < CAP) n++;
-            wiggle = compute(now);
+            wiggle = Math.max(compute(now, y, true), compute(now, xs, false));
         } else if (n > 0) {
-            wiggle = compute(now);      // the window slides on without pictures
+            wiggle = Math.max(compute(now, y, true), compute(now, xs, false));      // the window slides on without pictures
         }
         // a short release so one lucky picture does not flicker the bar
         smooth = wiggle > smooth ? wiggle : smooth + (wiggle - smooth) * Math.min(1f, dt * 6f);
     }
 
-    private float compute(float now) {
+    private float compute(float now, float[] y, boolean vertical) {
         float ref = Float.NaN, ext = 0f, path = 0f, lo = 1e9f, hi = -1e9f;
         int dir = 0, reversals = 0;
         for (int k = n; k >= 1; k--) {
@@ -113,7 +114,7 @@ public final class WiggleDetect {
                 }
             }
         }
-        if (Float.isNaN(ref) || reversals < 2 || hi - lo > MAX_P2P) return 0f;
+        if (Float.isNaN(ref) || reversals < 2 || (vertical && hi - lo > MAX_P2P)) return 0f;
         path += Math.min(Math.abs(ext - ref), LEG_CAP);
         return Math.max(0f, Math.min(1f, path / FULL_PATH));
     }

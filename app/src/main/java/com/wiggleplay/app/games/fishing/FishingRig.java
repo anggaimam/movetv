@@ -65,6 +65,29 @@ public final class FishingRig {
     /** How far the rod is turned about the vertical (radians, positive = to the child's left): set by the session from the aim. */
     float rodYaw;
 
+    private final float[] tmpP = new float[3];
+
+    /** One piece of line between two view-space points, as a thin prism; returns the next free rig slot. */
+    private int tube(FishFrame f, int n, float ax, float ay, float az, float bx, float by, float bz, String name) {
+        float zx = bx - ax, zy = by - ay, zz = bz - az;
+        float zl = (float) Math.sqrt(zx * zx + zy * zy + zz * zz);
+        if (zl < 1e-5f || n >= FishFrame.RIG) return n;
+        float nx = zx / zl, ny = zy / zl, nz = zz / zl;
+        float xx = -nz, xy = 0f, xz = nx;
+        float xl = (float) Math.sqrt(xx * xx + xz * xz);
+        if (xl < 1e-3f) { xx = 1f; xz = 0f; xl = 1f; }
+        xx /= xl; xz /= xl;
+        float yx = ny * xz - nz * xy, yy = nz * xx - nx * xz, yz = nx * xy - ny * xx;
+        float r = Math.max(0.0035f, 0.0011f * Math.max(0.3f, -az));
+        float[] M = t3;
+        M[0] = xx * r; M[1] = xy * r; M[2] = xz * r; M[3] = 0f;
+        M[4] = yx * r; M[5] = yy * r; M[6] = yz * r; M[7] = 0f;
+        M[8] = zx; M[9] = zy; M[10] = zz; M[11] = 0f;
+        M[12] = ax; M[13] = ay; M[14] = az; M[15] = 1f;
+        copy(f, n, name, M, 0f);
+        return n + 1;
+    }
+
     void fill(FishFrame f, Rod rod, Lure lure, FishingState st, float stateT, float charge, float tension, float crank, float shake, float clock,
               float[] eye, float[] target, float lureX, float lureY, float lureZ, boolean fishOn) {
         Model m = MODELS[Math.min(MODELS.length - 1, rod.ordinal())];
@@ -156,7 +179,7 @@ public final class FishingRig {
         }
         for (int k = 0; k < 3; k++) tipWorld[k] = eye[k] + right[k] * tipView[0] + upv[k] * tipView[1] + fwd[k] * (-tipView[2]);
 
-        // the line, a real 3D tube from the rod tip to the lure (drawn with the rod so it can pass behind it)
+        // the line: from the reel through the guides along the rod to the tip, then down to the lure (real 3D tubes, drawn with the rod)
         {
             float bx, by, bz;
             if (st == FishingState.READY || st == FishingState.CHARGING) {
@@ -167,37 +190,30 @@ public final class FishingRig {
                 by = dx * upv[0] + dy * upv[1] + dz * upv[2];
                 bz = -(dx * fwd[0] + dy * fwd[1] + dz * fwd[2]);
             }
+            String ln = tension > 0.8f ? "line_red" : "line_seg";
+            // reel, guides (a little above the blank, as they sit on a real rod), tip
+            float[] gu = {0f, 0.34f, 0.54f, 0.72f, 0.87f};
+            float px0 = 0f, py0 = 0f, pz0 = 0f;
+            for (int k = 0; k < gu.length; k++) {
+                float u = gu[k];
+                float zz = m.tip[2] * u, zl = zz - 0.15f;
+                float gy = m.tip[1] * u - bend * zl * zl + (k == 0 ? 0f : 0.03f);
+                pt(rodM, m.tip[0] * u, gy, zz, tmpP);
+                if (k > 0) n = tube(f, n, px0, py0, pz0, tmpP[0], tmpP[1], tmpP[2], ln);
+                px0 = tmpP[0]; py0 = tmpP[1]; pz0 = tmpP[2];
+            }
+            n = tube(f, n, px0, py0, pz0, tipView[0], tipView[1], tipView[2], ln);
             float ax = tipView[0], ay = tipView[1], az = tipView[2];
             float len = (float) Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay) + (bz - az) * (bz - az));
             float sag = (1f - Math.min(1f, tension)) * 0.06f * len;
             float cx = (ax + bx) * 0.5f, cy = (ay + by) * 0.5f - upv[1] * sag, cz = (az + bz) * 0.5f + fwd[1] * sag;
-            String ln = tension > 0.8f ? "line_red" : "line_seg";
-            float px0 = ax, py0 = ay, pz0 = az;
+            px0 = ax; py0 = ay; pz0 = az;
             for (int k = 1; k <= 3; k++) {
                 float u = k / 3f, v = 1f - u;
                 float qx = v * v * ax + 2 * v * u * cx + u * u * bx;
                 float qy = v * v * ay + 2 * v * u * cy + u * u * by;
                 float qz = v * v * az + 2 * v * u * cz + u * u * bz;
-                float zx = qx - px0, zy = qy - py0, zz = qz - pz0;
-                float zl = (float) Math.sqrt(zx * zx + zy * zy + zz * zz);
-                if (zl > 1e-5f && n < FishFrame.RIG) {
-                    float nx = zx / zl, ny = zy / zl, nz = zz / zl;
-                    // x = up(0,1,0) x z (or another axis when nearly parallel)
-                    float xx = ny * 0f - nz * 1f, xy = nz * 0f - nx * 0f, xz = nx * 1f - ny * 0f;
-                    float xl = (float) Math.sqrt(xx * xx + xy * xy + xz * xz);
-                    if (xl < 1e-3f) { xx = 1f; xy = 0f; xz = 0f; xl = 1f; }
-                    xx /= xl; xy /= xl; xz /= xl;
-                    float yx = ny * xz - nz * xy, yy = nz * xx - nx * xz, yz = nx * xy - ny * xx;
-                    float depth = Math.max(0.3f, -(py0 * 0f + pz0));
-                    float r = Math.max(0.0035f, 0.0011f * depth);
-                    float[] M = t3;
-                    M[0] = xx * r; M[1] = xy * r; M[2] = xz * r; M[3] = 0f;
-                    M[4] = yx * r; M[5] = yy * r; M[6] = yz * r; M[7] = 0f;
-                    M[8] = zx; M[9] = zy; M[10] = zz; M[11] = 0f;
-                    M[12] = px0; M[13] = py0; M[14] = pz0; M[15] = 1f;
-                    copy(f, n, ln, M, 0f);
-                    n++;
-                }
+                n = tube(f, n, px0, py0, pz0, qx, qy, qz, ln);
                 px0 = qx; py0 = qy; pz0 = qz;
             }
             f.rN = n;
