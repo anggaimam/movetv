@@ -48,10 +48,15 @@ public class WiggleDetectTest {
     }
 
     @Test
-    public void bigMovementIsNotAWiggle() {
-        for (long seed = 1; seed <= 10; seed++) {
-            float[] r = range(PoseGen.wiggle(true, 0.9f, 2f, 0.5f), 6f, 2.5f, 8f, seed);
-            assertTrue("a 1.8 sw swing is a pump, not a wiggle: " + r[1], r[1] < 0.1f);
+    public void bigSlowPumpingIsAWiggle() {
+        float worst = 1f;
+        for (float hz : new float[] {1f, 1.5f}) {
+            for (long seed = 1; seed <= 10; seed++) {
+                float[] r = range(PoseGen.wiggle(seed % 2 == 0, 0.8f, hz, 0.5f), 6f, 3f, 10f, seed);
+                worst = Math.min(worst, r[0]);
+                assertTrue("big pump " + hz + " Hz, seed " + seed + ": " + r[0], r[0] >= 0.5f);
+            }
         }
+        System.out.println("WIGGLE big pump 1 to 1.5 Hz: worst min " + worst);
     }
 }

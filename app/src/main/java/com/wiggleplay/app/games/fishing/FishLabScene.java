@@ -41,7 +41,7 @@ public final class FishLabScene implements Scene {
             "6  FOLLOW (two hands)", "7  REST: stand, jump, cheer"};
     private static final String[] HINTS = {
             "Raise a hand above the shoulder and hold: it charges. Then drop it.",
-            "Shake one hand up and down, small and quick.",
+            "Pump one hand up and down, big or small, a few times.",
             "When the ! shows, pull the hand up fast (2 seconds).",
             "Turn a hand in circles like winding a reel: about 1 turn a second.",
             "Keep the green zone on the fish by moving one hand left and right. Winding circles also work.",

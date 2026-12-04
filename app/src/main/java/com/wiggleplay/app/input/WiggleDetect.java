@@ -18,7 +18,8 @@ public final class WiggleDetect {
     /** Legs shorter than this (sw) are noise. The ticket says 0.04; 0.15 is used because +/-8 px of noise on the wrist and both shoulders at a shoulder width of 200 px makes legs of 0.04 to 0.1 (tuned with {@code LagSim}). */
     static final float DEAD_BAND = 0.12f;
     private static final float WINDOW_S = 1.0f, JITTER = 0.04f, TURN_STEP = 0.09f;
-    private static final int CAP = 24;
+    private static final int CAP = 48;
+    private static final float PUMP_WINDOW_S = 2.4f, PUMP_HALF = 0.30f, PUMP_FRESH_S = 0.9f;
 
     private final ActiveWrist aw;
     private final boolean ownsWrist;
@@ -76,7 +77,7 @@ public final class WiggleDetect {
             }
         }
         // each hand is judged on its own, whichever one the game treats as the active hand
-        wiggle = Math.max(shake(0, now), shake(1, now));
+        wiggle = Math.max(Math.max(shake(0, now), shake(1, now)), Math.max(pump(0, now), pump(1, now)));
         // a short release so one lucky picture does not flicker the bar
         smooth = wiggle > smooth ? wiggle : smooth + (wiggle - smooth) * Math.min(1f, dt * 6f);
     }
@@ -122,6 +123,63 @@ public final class WiggleDetect {
         if (diag > 1.0f) return 0f;
         float rate = path / dt;
         return Math.max(0f, Math.min(1f, (rate - 0.05f) / 0.5f));
+    }
+
+    /**
+     * The big natural wiggle: the hand pumped up and down (or side to side) with the elbow as pivot, about once a second and over a
+     * big range. Counts the legs of the zig-zag, a leg being a move of at least {@code PUMP_HALF} shoulder widths between turn-arounds;
+     * 3 legs in the last 2.4 s start the bar, 5 fill it, and it drops when the last leg is older than 0.9 s.
+     */
+    private float pump(int s, float now) {
+        float best = 0f;
+        for (int axis = 0; axis < 2; axis++) {
+            int legs = pumpLegs(s, now, axis == 0);
+            if (legs < 3 || now - pumpLast > PUMP_FRESH_S) continue;
+            best = Math.max(best, Math.min(1f, (legs - 1.5f) / 2.5f));
+        }
+        return best;
+    }
+
+    private float pumpLast;   // when the last leg of the latest pumpLegs() call ended
+
+    private int pumpLegs(int s, float now, boolean vertical) {
+        float[] v = vertical ? y[s] : xs[s];
+        float ext = 0f, lastT = -9f;
+        int dir = 0, legs = 0, seen = 0;
+        for (int k = n[s]; k >= 1; k--) {
+            int i = (head[s] - k + CAP * 2) % CAP;
+            if (now - t[s][i] > PUMP_WINDOW_S) continue;
+            float val = v[i];
+            seen++;
+            if (seen == 1) {
+                ext = val;
+                continue;
+            }
+            if (dir == 0) {
+                if (Math.abs(val - ext) >= PUMP_HALF) {
+                    dir = val > ext ? 1 : -1;
+                    ext = val;
+                }
+            } else if (dir == 1) {
+                if (val > ext) ext = val;
+                else if (ext - val >= PUMP_HALF) {
+                    legs++;
+                    lastT = t[s][i];
+                    dir = -1;
+                    ext = val;
+                }
+            } else {
+                if (val < ext) ext = val;
+                else if (val - ext >= PUMP_HALF) {
+                    legs++;
+                    lastT = t[s][i];
+                    dir = 1;
+                    ext = val;
+                }
+            }
+        }
+        pumpLast = lastT;
+        return seen < 4 ? 0 : legs;
     }
 
     /** @return the wiggle strength 0..1 (the lure attraction input) */
