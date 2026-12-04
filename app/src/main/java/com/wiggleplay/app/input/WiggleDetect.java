@@ -67,12 +67,56 @@ public final class WiggleDetect {
             xs[head] = aw.relX();
             head = (head + 1) % CAP;
             if (n < CAP) n++;
-            wiggle = Math.max(compute(now, y, true), compute(now, xs, false));
+            wiggle = Math.max(compute(now, y, true), shake(now));
         } else if (n > 0) {
-            wiggle = Math.max(compute(now, y, true), compute(now, xs, false));      // the window slides on without pictures
+            wiggle = Math.max(compute(now, y, true), shake(now));      // the window slides on without pictures
         }
         // a short release so one lucky picture does not flicker the bar
         smooth = wiggle > smooth ? wiggle : smooth + (wiggle - smooth) * Math.min(1f, dt * 6f);
+    }
+
+
+    /**
+     * Any back-and-forth hand movement (sideways, diagonal, round): the path the hand travels in 1 s in both directions, with at least
+     * 2 turn-arounds, a path much longer than the box it moves in (so a lift, a swing or a drift is not a shake), and above what the
+     * camera jitter alone makes (about 0.6 sw per second).
+     */
+    private float shake(float now) {
+        float px = 0f, py = 0f, path = 0f, minX = 1e9f, maxX = -1e9f, minY = 1e9f, maxY = -1e9f, t0 = 1e9f, t1 = -1e9f;
+        float sx = 0f, sy = 0f;
+        int turns = 0, cnt = 0;
+        boolean have = false;
+        for (int k = n; k >= 1; k--) {
+            int i = (head - k + CAP * 2) % CAP;
+            if (now - t[i] > WINDOW_S) continue;
+            float x = xs[i], yy = y[i];
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, yy);
+            maxY = Math.max(maxY, yy);
+            t0 = Math.min(t0, t[i]);
+            t1 = Math.max(t1, t[i]);
+            cnt++;
+            if (have) {
+                float dx = x - px, dy = yy - py;
+                float l = (float) Math.sqrt(dx * dx + dy * dy);
+                path += Math.min(l, 0.6f);
+                if (l > 0.09f) {
+                    if (sx * dx + sy * dy < 0f) turns++;
+                    sx = dx;
+                    sy = dy;
+                }
+            }
+            px = x;
+            py = yy;
+            have = true;
+        }
+        if (cnt < 4 || turns < 2) return 0f;
+        float dt = Math.max(0.5f, t1 - t0);
+        float rate = path / dt;
+        float diag = (float) Math.sqrt((maxX - minX) * (maxX - minX) + (maxY - minY) * (maxY - minY));
+        if (maxY - minY > 0.7f || diag > 1.0f || path < 1.8f * diag) return 0f;
+        return Math.max(0f, Math.min(1f, (rate - 0.9f) / 1.2f));
     }
 
     private float compute(float now, float[] y, boolean vertical) {

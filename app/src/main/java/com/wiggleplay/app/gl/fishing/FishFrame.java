@@ -67,7 +67,7 @@ public final class FishFrame {
      * Rig list (the rod, the crank, the hands): like the prop list but the matrices are in VIEW space (camera at the origin looking down -z)
      * and the rig is drawn last on cleared depth with a close near plane, so it never goes through the world.
      */
-    public static final int RIG = 14;
+    public static final int RIG = 20;
     public final String[] rName = new String[RIG];
     public final float[] rMat = new float[RIG * 16];
     public final float[] rBend = new float[RIG];

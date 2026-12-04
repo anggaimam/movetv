@@ -72,6 +72,7 @@ public final class SailScene implements Scene {
     private ApproachController approach;
     private ChartOverlay chart;
     private List<Pier> piers;
+    private boolean pierPov;
     private final int[] flockId = new int[SpotPlanner.SPOTS];
     private int roundNo;
     private boolean hardLabels;
@@ -601,9 +602,11 @@ public final class SailScene implements Scene {
         frame.fovY = cam.fov;
         frame.camRoll = cam.roll;
         frame.time = clock;
+        pierPov = false;
         if (plan != null && approach.firstPerson()) {
             SpotPlanner.Spot here = plan.spots.get(approach.active());
             Pier pier = here.isPier() ? nearestPier(here) : null;
+            pierPov = pier != null;
             if (pier != null) pov.forPier(pier, here.x, here.z);
             else pov.forBoat(boat.x(), boat.heave(), boat.z(), boat.yaw(), here.x, here.z, world::shoreDist);
             frame.eyeX = pov.eyeX;
@@ -644,6 +647,11 @@ public final class SailScene implements Scene {
         frame.birdN = Math.min(birds.count(), FishFrame.BIRDS);
         System.arraycopy(birds.data, 0, frame.bird, 0, frame.birdN * FishFrame.BIRD_F);
         view.update(dt, boat, clock, Math.max(lamp, day.lamp), nearShore, frame);
+        if (pierPov && plan != null && approach.firstPerson()) {
+            // fishing from a pier: the boat is moored well behind the child, not in the view of the water
+            frame.shipX = pov.eyeX - (float) Math.sin(pov.yaw) * 40f;
+            frame.shipZ = pov.eyeZ - (float) Math.cos(pov.yaw) * 40f;
+        }
         frame.dressMask = 7;
         frame.boatCut = 0f;   // the boat is never cut: the camera is above it instead
         frame.boatEnd = pov.end();

@@ -149,6 +149,14 @@ final class FishingHud {
                     c.drawArc(rect, (float) Math.toDegrees(ang), 270f, false, line);
                 }
             }
+            // what the camera sees of your hand: the yellow bar must fill when you wiggle (or the crank rate when you crank)
+            float yin = wiggle ? s.wiggleNow() : Math.min(1f, s.rateNow() / 1.4f);
+            fill.setColor(0x66000000);
+            rect.set(Stage.W / 2f - 220f, 950f, Stage.W / 2f + 220f, 976f);
+            c.drawRoundRect(rect, 13f, 13f, fill);
+            fill.setColor(0xFFFFD54F);
+            rect.set(Stage.W / 2f - 220f, 950f, Stage.W / 2f - 220f + 440f * yin, 976f);
+            c.drawRoundRect(rect, 13f, 13f, fill);
             // attraction meter: a small bar that fills while the fish gets interested
             float at = lg.attract();
             fill.setColor(0x66000000);

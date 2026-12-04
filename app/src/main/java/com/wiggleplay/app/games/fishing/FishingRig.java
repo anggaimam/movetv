@@ -17,6 +17,8 @@ public final class FishingRig {
     public static final class Model {
         public final String mesh, crank;
         public final float[] tip, grip, knob;
+        /** The centres of the guide rings along the rod (x, y, z of the model, nearest the reel first): the line runs through them. */
+        public float[][] guides;
         public final float scale;
 
         Model(String mesh, String crank, float[] tip, float[] grip, float[] knob, float scale) {
@@ -34,6 +36,13 @@ public final class FishingRig {
         new Model("rod_ergin", "rod_ergin_crank", new float[] {-0.021f, 0.122f, 1.682f}, new float[] {-0.02f, 0.135f, -0.15f}, new float[] {0.031f, 0.018f, -0.086f}, 0.9f),
         new Model("rod", "rod_crank", new float[] {0f, 0.01f, 1.63f}, new float[] {0f, 0f, -0.13f}, new float[] {0.05f, 0.03f, -0.03f}, 1.0f),
     };
+    static {
+        // measured on the meshes: the ring of each guide (they hang under the blank)
+        MODELS[0].guides = new float[][] {{-0.005f, 0.050f, 0.612f}, {-0.005f, 0.057f, 0.822f}, {-0.005f, 0.061f, 1.019f}, {-0.005f, 0.067f, 1.165f},
+            {-0.005f, 0.072f, 1.316f}, {-0.005f, 0.075f, 1.438f}, {-0.005f, 0.080f, 1.547f}};
+        MODELS[1].guides = new float[][] {{-0.021f, 0.108f, 0.474f}, {-0.021f, 0.108f, 0.874f}, {-0.021f, 0.110f, 1.279f}};
+        MODELS[2].guides = new float[][] {{-0.001f, -0.015f, 0.407f}, {-0.001f, -0.013f, 0.903f}, {-0.001f, -0.004f, 1.324f}, {-0.001f, -0.004f, 1.608f}};
+    }
     static final String[] LURE_MESH = {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper"};
 
     private static final float HAND = 0.8f;
@@ -191,15 +200,14 @@ public final class FishingRig {
                 bz = -(dx * fwd[0] + dy * fwd[1] + dz * fwd[2]);
             }
             String ln = tension > 0.8f ? "line_red" : "line_seg";
-            // reel, guides (a little above the blank, as they sit on a real rod), tip
-            float[] gu = {0f, 0.34f, 0.54f, 0.72f, 0.87f};
+            // reel, then through every guide ring (they follow the bend of the rod), then the tip
             float px0 = 0f, py0 = 0f, pz0 = 0f;
-            for (int k = 0; k < gu.length; k++) {
-                float u = gu[k];
-                float zz = m.tip[2] * u, zl = zz - 0.15f;
-                float gy = m.tip[1] * u - bend * zl * zl + (k == 0 ? 0f : 0.03f);
-                pt(rodM, m.tip[0] * u, gy, zz, tmpP);
-                if (k > 0) n = tube(f, n, px0, py0, pz0, tmpP[0], tmpP[1], tmpP[2], ln);
+            pt(rodM, 0f, 0f, 0f, tmpP);
+            px0 = tmpP[0]; py0 = tmpP[1]; pz0 = tmpP[2];
+            for (float[] g : m.guides) {
+                float zl = g[2] - 0.15f;
+                pt(rodM, g[0], g[1] - bend * zl * zl, g[2], tmpP);
+                n = tube(f, n, px0, py0, pz0, tmpP[0], tmpP[1], tmpP[2], ln);
                 px0 = tmpP[0]; py0 = tmpP[1]; pz0 = tmpP[2];
             }
             n = tube(f, n, px0, py0, pz0, tipView[0], tipView[1], tipView[2], ln);

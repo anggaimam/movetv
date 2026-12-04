@@ -69,7 +69,13 @@ final class FishingSession implements FishingEvents {
     private float camYaw, camPitch, dtLast = 1f / 60f;
     private float keyWiggleT, keyRateT, keyTurns, keyAngle;
     private boolean remote;
-    private float aimNow;
+    private float aimNow, wiggleNow, rateNow;
+
+    /** @return how much wiggle the camera sees now, 0..1 (for the little meter) */
+    float wiggleNow() { return wiggleNow; }
+
+    /** @return the crank rate in turns per second seen now */
+    float rateNow() { return rateNow; }
 
     FishingSession(WorldProbe probe) {
         logic = new FishingLogic(new Random(17), probe);
@@ -189,6 +195,8 @@ final class FishingSession implements FishingEvents {
         aimNow = aim;
         float wantYaw = logic.state() == FishingState.FIGHT ? -aim * 0.42f : 0f;
         rig.rodYaw += (wantYaw - rig.rodYaw) * Math.min(1f, dt * 8f);
+        wiggleNow = wiggle;
+        rateNow = rate;
         logic.update(dt, wiggle, rate, aim);
         castT = logic.state() == FishingState.CAST ? logic.stateTime() : 0f;
         biteFlash = Math.max(0f, biteFlash - dt);
