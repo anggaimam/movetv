@@ -300,7 +300,6 @@ final class FishingSession implements FishingEvents {
             u = u * u * (3f - 2f * u);
             float yw = (float) Math.atan2(target[0] - eyeX, target[2] - eyeZ);
             float sy = (float) Math.sin(yw), cy = (float) Math.cos(yw);
-            float held = Math.min(1.15f, Math.max(0.85f, len * 2.4f));
             float held = Math.min(1.1f, Math.max(0.8f, len * 2.4f));
             float[] tp = rig.tipWorld;
             float lineLen = 0.30f;
