@@ -45,7 +45,7 @@ public final class FishingRig {
     }
     static final String[] LURE_MESH = {"lure_worm", "lure_grub", "lure_paddletail", "lure_hardbait", "lure_spoon", "lure_popper"};
 
-    private static final float HAND = 0.8f;
+    private static final float HAND = 1.0f;
     private final float[] base = new float[16], rodM = new float[16], t1 = new float[16], t2 = new float[16], t3 = new float[16], t4 = new float[16];
     private final float[] fwd = new float[3], right = new float[3], upv = new float[3];
     /** The rod tip in view space and in the world, and on the screen (stage pixels). */

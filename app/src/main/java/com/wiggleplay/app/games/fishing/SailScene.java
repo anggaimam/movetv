@@ -1,8 +1,10 @@
 package com.wiggleplay.app.games.fishing;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -50,6 +52,8 @@ import java.util.Random;
  */
 public final class SailScene implements Scene {
     private static final String TAG = "WigglePlayGL";
+    /** How close the boat must be to a fishing spot for the distance finder (pin and arrow) to show, and the least seconds of the load screen. */
+    private static final float FINDER_M = 250f, LOAD_MIN_S = 2.5f;
     private static final float ROUND_S = 480f;
     private static final int SHORE_RUNS = 20;
 
@@ -73,7 +77,12 @@ public final class SailScene implements Scene {
     private ChartOverlay chart;
     private List<Pier> piers;
     private boolean pierPov;
-    private final int[] flockId = new int[SpotPlanner.SPOTS];
+    /** The four gull flocks (the bird system's limit): each is sent to one of the nearest spots that are in gull range. */
+    private final int[] flockId = new int[4], flockSpot = {-1, -1, -1, -1};
+    /** Where this round starts (random, see {@link #chooseStart}) and the seconds of loading shown so far. */
+    private float startX, startZ, startYaw, loadT;
+    private final Random startRnd = new Random(System.nanoTime());
+    private com.wiggleplay.app.games.fishing.world.SpotCatalog catalog;
     private int roundNo;
     private boolean hardLabels;
     private float fishT;
@@ -216,7 +225,9 @@ public final class SailScene implements Scene {
     }
 
     private void newRound() {
-        boat = new BoatModel(world, waves, world.startX, world.startZ, world.startYawDeg);
+        ensurePlanner();
+        chooseStart();
+        boat = new BoatModel(world, waves, startX, startZ, startYaw);
         anchored = false;
         leaned = false;
         introT = 0f;
@@ -249,7 +260,7 @@ public final class SailScene implements Scene {
         @Override
         public void draw(Canvas c) {
             float t = (System.nanoTime() / 1e9f) % 1000f;
-            String[] cap = {"Lean to sail", "Swing to cast", "Wiggle the lure", "Circle to reel", "Pull at the !"};
+            String[] cap = {"Lean to sail", "Swing to cast", "Pump your hand", "Circle to reel", "Pull at the !"};
             for (int i = 0; i < 5; i++) {
                 float cx = 205f + i * 378f;
                 ps.set(HowToPose.STAND);
@@ -270,9 +281,9 @@ public final class SailScene implements Scene {
                         break;
                     }
                     case 2:
-                        // a quick shake of the hand
-                        ps.shR = 55f;
-                        ps.elR = 75f + 28f * (float) Math.sin(t * 16f);
+                        // the hand pumps up and down, big or small
+                        ps.shR = 65f + 40f * (float) Math.sin(t * 5.5f);
+                        ps.elR = 45f + 30f * (float) Math.sin(t * 5.5f + 1f);
                         break;
                     case 3:
                         // the elbow stays, the hand goes round it
@@ -307,7 +318,7 @@ public final class SailScene implements Scene {
 
         @Override
         public String speech() {
-            return "Lean to sail. Swing one arm up, point, and down to cast. Wiggle your hand, or circle it around your elbow, to reel. Pull your arm up when you see the exclamation mark!";
+            return "Lean to sail. Swing one arm up, point, and down to cast. Pump one hand up and down to work the lure, or circle it around your elbow to reel. Pull your arm up when you see the exclamation mark!";
         }
     };
 
@@ -428,17 +439,49 @@ public final class SailScene implements Scene {
         if (hud.phase() == Hud.ENDING && flow.roundOver()) finishRound();
     }
 
-    /** Plans the four spots of the round from the real candidates and sets up the clues and the arrival. */
-    private void planSpots() {
+    private void ensurePlanner() {
         if (planner == null) {
             LakeMap map = new LakeMap(world);
-            planner = new SpotPlanner(map, new SpotCatalog(world.spotsJson, world), world.startX, world.startZ);
+            catalog = new SpotCatalog(world.spotsJson, world);
+            planner = new SpotPlanner(map, catalog, world.startX, world.startZ);
             chart = new ChartOverlay(world);
             piers = Pier.parse(world.piersJson);
         }
+    }
+
+    /**
+     * A random start for the round: the old harbour start, or open water about 130 m from one of the fishing spots of the lake (the boat
+     * faces the spot), so every part of the lake gets visited over the rounds.
+     */
+    private void chooseStart() {
+        startX = world.startX;
+        startZ = world.startZ;
+        startYaw = world.startYawDeg;
+        java.util.List<SpotCatalog.Spot> all = catalog.spots();
+        int pick = startRnd.nextInt(all.size() + 1);
+        if (pick >= all.size()) return;   // the harbour
+        SpotCatalog.Spot sp = all.get(pick);
+        float[] dists = {130f, 80f, 190f};
+        float a0 = startRnd.nextFloat() * 6.2831855f;
+        for (float d : dists) {
+            for (int k = 0; k < 16; k++) {
+                float a = a0 + k * 0.3926991f;
+                float x = sp.x + (float) Math.cos(a) * d, z = sp.z + (float) Math.sin(a) * d;
+                if (world.depthAt(x, z) > 4f && world.shoreDist(x, z) < -45f) {
+                    startX = x;
+                    startZ = z;
+                    startYaw = (float) Math.toDegrees(Math.atan2(sp.x - x, sp.z - z));
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Plans the round: every fishing spot of the lake is there (the finder only shows the ones within range) and sets up the clues and the arrival. */
+    private void planSpots() {
         roundNo++;
         long seed = (System.currentTimeMillis() / 86400000L) * 10L + roundNo;
-        plan = planner.plan(seed, difficulty, world.startX, world.startZ);
+        plan = planner.planAll(seed);
         clues = new ClueSystem(plan.spots, seed);
         spotView.resetSchools(plan.spots, seed);
         approach = new ApproachController(plan.spots);
@@ -467,19 +510,20 @@ public final class SailScene implements Scene {
         return best;
     }
 
-    /** One gull flock over every planned spot (shown by the clue system), two loons on quiet water. */
+    /** Four gull flocks (the most the bird system has); they are sent to the nearest spots in range every update. Two loons on quiet water. */
     private void placeBirds() {
         birds.clear();
-        for (int i = 0; i < plan.spots.size(); i++) {
-            SpotPlanner.Spot sp = plan.spots.get(i);
+        for (int i = 0; i < flockId.length; i++) {
+            SpotPlanner.Spot sp = plan.spots.get(Math.min(i, plan.spots.size() - 1));
             flockId[i] = birds.spawnFlock(sp.x, sp.z, 32f, 3);
             birds.setFlockShown(flockId[i], 0f);
+            flockSpot[i] = -1;
         }
         float[] lx = new float[2], lz = new float[2];
         int found = 0;
         for (int k = 0; k < 36 && found < 2; k++) {
             float a = k * 0.6981f, r = 140f + (k % 3) * 70f;
-            float x = world.startX + (float) Math.cos(a) * r, z = world.startZ + (float) Math.sin(a) * r;
+            float x = startX + (float) Math.cos(a) * r, z = startZ + (float) Math.sin(a) * r;
             if (world.depthAt(x, z) > 3f && world.shoreDist(x, z) < -40f) {
                 lx[found] = x;
                 lz[found] = z;
@@ -508,10 +552,12 @@ public final class SailScene implements Scene {
             if (!shoreDone) runShoreTest();
         }
         if (!attached) return;
-        boolean ready = gl.terrainReady();
+        if (!started) loadT += dt;
+        boolean ready = gl.terrainReady() && loadT > LOAD_MIN_S;
         if (ready && !started) {
-            started = true;
-            newRound();   // the countdown only starts once the lake is drawn
+            started = true;   // the round was built before the load screen (same start); the countdown only starts once the lake is drawn
+            hud.start(1, game && rulesPending);
+            if (game) flow.start();
         }
         String act = !started || catchOn ? null : hud.update(approach == null || (approach.timerRunning() && !inTackle) ? dt : 0f, f);
         if ("back".equals(act) || "home".equals(act)) {
@@ -520,7 +566,10 @@ public final class SailScene implements Scene {
         }
         if ("again".equals(act)) {
             rulesPending = false;
+            started = false;   // a new random start: show the load screen while the lake there is drawn
+            loadT = 0f;
             newRound();
+            return;
         }
         if ("rules".equals(act)) hud.openRules();
         if ("go".equals(act)) {
@@ -787,8 +836,8 @@ public final class SailScene implements Scene {
         if (before == ApproachController.Phase.SAIL) boat.setSpeedScale(near < 45f ? 0.5f : 1f);
         approach.update(dt, boat.x(), boat.z(), boat.speed());
         clues.update(dt, boat.x(), boat.z());
+        assignFlocks();
         for (int i = 0; i < plan.spots.size(); i++) {
-            birds.setFlockShown(flockId[i], clues.gull(i));
             if (clues.takeRipple(i)) {
                 SpotPlanner.Spot sp = plan.spots.get(i);
                 gl.ripple(sp.x + (rnd.nextFloat() - 0.5f) * 10f, sp.z + (rnd.nextFloat() - 0.5f) * 10f);
@@ -806,6 +855,42 @@ public final class SailScene implements Scene {
             boat.resume();
             boat.setSpeedScale(1f);
             cam.setSideView(false, 1f);
+        }
+    }
+
+    /** Keeps the four flocks over the nearest unvisited spots inside gull range (a flock leaves only after its gulls have faded out). */
+    private void assignFlocks() {
+        int n = plan.spots.size();
+        for (int k = 0; k < flockId.length; k++) {
+            int i = flockSpot[k];
+            if (i >= 0) {
+                SpotPlanner.Spot cur = plan.spots.get(i);
+                if (cur.visited || clues.gull(i) <= 0f && Math.hypot(cur.x - boat.x(), cur.z - boat.z()) > ClueSystem.GULL_R) {
+                    birds.setFlockShown(flockId[k], 0f);
+                    flockSpot[k] = i = -1;
+                }
+            }
+            if (i < 0) {
+                int best = -1;
+                float bd = ClueSystem.GULL_R;
+                for (int j = 0; j < n; j++) {
+                    SpotPlanner.Spot sp = plan.spots.get(j);
+                    if (sp.visited) continue;
+                    boolean taken = false;
+                    for (int q = 0; q < flockSpot.length; q++) taken |= flockSpot[q] == j;
+                    if (taken) continue;
+                    float d = (float) Math.hypot(sp.x - boat.x(), sp.z - boat.z());
+                    if (d < bd) {
+                        bd = d;
+                        best = j;
+                    }
+                }
+                if (best >= 0) {
+                    flockSpot[k] = i = best;
+                    birds.moveFlock(flockId[k], plan.spots.get(best).x, plan.spots.get(best).z);
+                }
+            }
+            if (i >= 0) birds.setFlockShown(flockId[k], clues.gull(i));
         }
     }
 
@@ -884,7 +969,7 @@ public final class SailScene implements Scene {
         if (approach.phase() == ApproachController.Phase.SAIL && approach.ringSpot() >= 0) {
             spotView.drawRing(c, plan.spots.get(approach.ringSpot()), approach.ringProgress(), clock);
         }
-        chart.draw(c, Stage.W - 130f, Stage.H - 270f, boat.x(), boat.z(), boat.yaw(), world.startX, world.startZ, plan.spots);
+        chart.draw(c, Stage.W - 130f, Stage.H - 270f, boat.x(), boat.z(), boat.yaw(), startX, startZ, plan.spots);
         spotView.drawWipe(c, approach.wipe());
         drawSun(c);
         if (anchored && hud.phase() == Hud.PLAYING && approach.phase() == ApproachController.Phase.SAIL) {
@@ -903,7 +988,7 @@ public final class SailScene implements Scene {
 
     /** A pin over every spot not fished yet (an arrow at the screen edge when it is off to the side), with its distance. Easy always, Medium within 450 m, Hard within 220 m. */
     private void drawBeacons(Canvas c) {
-        float range = difficulty == Difficulty.EASY ? 1e9f : (difficulty == Difficulty.MEDIUM ? 450f : 220f);
+        float range = FINDER_M;   // the distance finder wakes up only this close to a spot (all levels)
         bEye[0] = frame.eyeX;
         bEye[1] = frame.eyeY;
         bEye[2] = frame.eyeZ;
@@ -931,7 +1016,7 @@ public final class SailScene implements Scene {
             SpotPlanner.Spot sp = plan.spots.get(i);
             if (sp.visited) continue;
             float d = (float) Math.hypot(sp.x - boat.x(), sp.z - boat.z());
-            if (d > range || d < 40f || (difficulty == Difficulty.EASY && i != nearest && d > 450f)) continue;
+            if (d > range || d < 40f) continue;
             float wx = sp.x, wy = 6f, wz = sp.z;
             float cx = bVp[0] * wx + bVp[4] * wy + bVp[8] * wz + bVp[12];
             float cy = bVp[1] * wx + bVp[5] * wy + bVp[9] * wz + bVp[13];
@@ -1006,14 +1091,53 @@ public final class SailScene implements Scene {
         c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);
     }
 
+    private static final String[] LOAD_WORDS = {"Filling the lake", "Waking the fish", "Tying the hooks", "Counting the pine trees", "Polishing the boat", "Finding the fishing spots"};
+    private final Rect srcR = new Rect();
+    private final RectF dstR = new RectF();
+
+    /**
+     * The loading screen: an opaque backdrop (it covers the 3D view until the lake is drawn, so nothing glitchy shows), the title, a fish
+     * that wiggles, a changing word, and the how-to strip. The round itself is built behind it and starts when it is gone.
+     */
+    private void drawLoading(Canvas c) {
+        float t = (System.nanoTime() / 1000000L % 1000000L) / 1000f;
+        fill.setColor(0xFF0F5E7A);
+        c.drawRect(0f, 0f, Stage.W, Stage.H, fill);
+        fill.setColor(0xFF1B7C9C);
+        c.drawRect(0f, 0f, Stage.W, 470f, fill);
+        Theme.drawCentered(c, "Gone Fishing", Stage.W / 2f, 130f, 96f, 0xFFFFFFFF);
+        com.wiggleplay.app.games.fishing.logic.Species[] all = com.wiggleplay.app.games.fishing.logic.Species.values();
+        Bitmap b = com.wiggleplay.app.games.fishing.fish.FishIcons.get(all[(int) (t / 2.4f) % all.length]);
+        if (b != null) {
+            float h = 190f, w = h * b.getWidth() / b.getHeight();
+            if (w > 420f) {
+                w = 420f;
+                h = w * b.getHeight() / b.getWidth();
+            }
+            int strips = 24;
+            float x0 = Stage.W / 2f - w / 2f, y0 = 165f;
+            for (int i = 0; i < strips; i++) {
+                float u = i / (float) (strips - 1);
+                float dy = (float) Math.sin(t * 9f - u * 5.5f) * 9f * (0.35f + u);   // the tail swings most
+                srcR.set(b.getWidth() * i / strips, 0, b.getWidth() * (i + 1) / strips + 1, b.getHeight());
+                dstR.set(x0 + w * i / strips, y0 + dy, x0 + w * (i + 1) / strips + 1f, y0 + dy + h);
+                c.drawBitmap(b, srcR, dstR, null);
+            }
+        }
+        if (error != null) {
+            Theme.drawCentered(c, "World load failed: " + error, Stage.W / 2f, 440f, 44f, 0xFFFFD54F);
+        } else {
+            int dots = (int) (t * 2.5f) % 4;
+            String w = LOAD_WORDS[(int) (t / 1.3f) % LOAD_WORDS.length] + "...".substring(0, dots);
+            Theme.drawCentered(c, w, Stage.W / 2f, 440f, 50f, 0xFFFFFFFF);
+        }
+        rules.draw(c);
+    }
+
     @Override
     public void draw(Canvas c) {
-        if (!attached) {
-            Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading the lake...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
-            return;
-        }
-        if (!started) {
-            Theme.drawCentered(c, "Loading the lake...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
+        if (!attached || !started) {
+            drawLoading(c);
             return;
         }
         if (game && catchOn) {
@@ -1036,7 +1160,7 @@ public final class SailScene implements Scene {
                     spotView.drawRing(c, plan.spots.get(approach.ringSpot()), approach.ringProgress(), clock);
                 }
             }
-            chart.draw(c, Stage.W - 130f, Stage.H - 270f, boat.x(), boat.z(), boat.yaw(), world.startX, world.startZ, plan.spots);
+            chart.draw(c, Stage.W - 130f, Stage.H - 270f, boat.x(), boat.z(), boat.yaw(), startX, startZ, plan.spots);
             spotView.drawWipe(c, approach.wipe());
         }
         if (hud.phase() == Hud.PLAYING || hud.phase() == Hud.ENDING) {

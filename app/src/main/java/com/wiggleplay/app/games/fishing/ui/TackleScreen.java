@@ -66,7 +66,6 @@ public final class TackleScreen implements Scene {
     private final FishFrame frame = new FishFrame();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
-    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] eye = {0f, 0.35f, -5.4f}, target = {0f, 0f, 0f}, up = {0f, 1f, 0f};
     private final float[] proj = new float[16], view = new float[16], vp = new float[16];
     private final Card card = new Card();
@@ -269,6 +268,12 @@ public final class TackleScreen implements Scene {
         frame.fovY = 40f;
         frame.screenLight = true;
         int p = 0;
+        // the soft yellow glow behind the selected item: a blended disc in the 3D scene put first, so the rod and the lure are drawn over it
+        // (about 760 px, 470 px on the stage, 400 px wide, on the plane 6.6 m from the eye; the screen's right is the world's -x)
+        Mat4.translate(t1, 0.89f, 0.66f, 1.2f);
+        Mat4.scale(t2, 1.78f, 1.78f, 1f);
+        Mat4.multiply(t3, t1, t2);
+        put(p++, "glow_halo", t3, 0f);
         for (int i = 0; i < n; i++) {
             float di = i - pos;
             if (di > n / 2f) di -= n;
@@ -332,10 +337,7 @@ public final class TackleScreen implements Scene {
             Theme.drawCentered(c, error != null ? "World load failed: " + error : "Loading...", Stage.W / 2f, Stage.H / 2f, 56f, 0xFFFFFFFF);
             return;
         }
-        // a soft yellow blur behind the selected item (the canvas is over the 3D, so it is kept light enough for the item to show through)
-        float cx = 760f;
-        glow.setShader(new android.graphics.RadialGradient(cx, 470f, 400f, new int[]{0x66FFD64A, 0x55FFD64A, 0x22FFD64A, 0x00FFD64A}, new float[]{0f, 0.45f, 0.8f, 1f}, android.graphics.Shader.TileMode.CLAMP));
-        c.drawOval(cx - 400f, 470f - 400f, cx + 400f, 470f + 400f, glow);
+        float cx = 760f;   // (the soft yellow glow is now in the 3D scene, behind the rod)
         Theme.drawBanner(c, step == 0 ? "Choose your rod" : "Choose your lure", Stage.W / 2f, 100f, 70f, 0xE6F3EBDD, Theme.INK);
         menu.draw(c);
         // the name and what it does, dark on a light panel so it reads on the sky

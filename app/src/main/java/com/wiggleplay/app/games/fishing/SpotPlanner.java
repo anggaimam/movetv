@@ -180,6 +180,19 @@ public final class SpotPlanner {
         return best;
     }
 
+    /**
+     * Every fishing spot of the lake, with its species and school made from the seed (the same seed gives the same lake). Used by the game so
+     * that all spots can be found whatever the start is; {@link Plan#routeMeters} is 0.
+     * @param seed the round seed
+     * @return the plan with all the spots
+     */
+    public Plan planAll(long seed) {
+        Plan p = new Plan();
+        Random r = new Random(seed * 7919L + 13L);
+        for (SpotCatalog.Spot s : all) p.spots.add(make(s, r));
+        return p;
+    }
+
     private Plan tryPick(List<SpotCatalog.Spot> near, Random r, int stage, boolean needPier, float maxRoute) {
         List<SpotCatalog.Spot> pick = new ArrayList<>();
         List<SpotCatalog.Spot> firsts = new ArrayList<>();

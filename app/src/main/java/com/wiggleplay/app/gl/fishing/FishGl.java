@@ -42,6 +42,14 @@ final class FishGl {
             + "  lit = mix(lit, uShadowCol, uShadow);\n"
             + "  gl_FragColor = vec4(mix(lit, uFogColor, vFog), 1.0);\n}\n";
 
+    /** The soft glow of the tackle screen: a flat disc (the prop {@value #GLOW}, a unit square scaled by its matrix) with a radial alpha, blended, behind the rod. */
+    static final String GLOW = "glow_halo";
+    private static final String GVS = "uniform mat4 uMvp;\nattribute vec2 aQ;\nvarying vec2 vQ;\nvoid main() {\n  vQ = aQ;\n  gl_Position = uMvp * vec4(aQ, 0.0, 1.0);\n}\n";
+    private static final String GFS = "precision mediump float;\nvarying vec2 vQ;\nvoid main() {\n  float a = clamp(1.0 - length(vQ), 0.0, 1.0);\n"
+            + "  a = a * a * (3.0 - 2.0 * a);\n  gl_FragColor = vec4(1.0, 0.84, 0.29, a * 0.42);\n}\n";
+    private int gprog, guMvp;
+    private final java.nio.FloatBuffer gquad = java.nio.ByteBuffer.allocateDirect(12 * 4).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
+
     private final BoatAssets assets;
     private final Map<String, GlMesh> meshes = new HashMap<>();
     /** Per mesh: z of the nose and the length along z. */
@@ -71,6 +79,7 @@ final class FishGl {
     void onContextLost() {
         for (GlMesh m : meshes.values()) m.invalidate();
         prog = 0;
+        gprog = 0;
         palTex = 0;
         texs.clear();
     }
@@ -307,7 +316,33 @@ final class FishGl {
         return calls;
     }
 
+    /** Draws the glow disc (see {@link #GLOW}) blended and without writing depth, so what is drawn after it covers it. */
+    private int drawGlow(float[] mats, int off, float[] viewProj) {
+        if (gprog == 0) {
+            gprog = GlUtil.program(GVS, GFS, "aQ");
+            if (gprog == 0) return 0;
+            guMvp = GlUtil.loc(gprog, "uMvp");
+            gquad.put(new float[] {-1f, -1f, 1f, -1f, 1f, 1f, -1f, -1f, 1f, 1f, -1f, 1f});
+        }
+        System.arraycopy(mats, off, model, 0, 16);
+        Mat4.multiply(mvp, viewProj, model);
+        GLES20.glUseProgram(gprog);
+        GLES20.glUniformMatrix4fv(guMvp, 1, false, mvp, 0);
+        GLES20.glEnable(GLES20.GL_BLEND);
+        GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+        GLES20.glDepthMask(false);
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        gquad.position(0);
+        GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 8, gquad);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 6);
+        GLES20.glDepthMask(true);
+        GLES20.glDisable(GLES20.GL_BLEND);
+        GLES20.glUseProgram(prog);   // the rest of the props use the mesh program again (its attributes 0..2 stay enabled)
+        return 1;
+    }
+
     private int drawListed(String name, float[] mats, int off, float bend, float[] viewProj) {
+        if (GLOW.equals(name)) return drawGlow(mats, off, viewProj);
         GlMesh m = mesh(name);
         if (m == null) return 0;
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, palette());

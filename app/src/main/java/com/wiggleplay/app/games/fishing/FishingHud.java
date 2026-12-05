@@ -254,6 +254,15 @@ final class FishingHud {
             line.setStrokeWidth(4f);
             line.setColor(0xFF16283A);
             c.drawPath(path, line);
+            // the pointing wrist, ringed (the arrow above follows this ring sideways)
+            if (st == FishingState.FIGHT && s.pointKnown()) {
+                line.setStrokeWidth(14f);
+                line.setColor(0x66000000);
+                c.drawCircle(s.pointX(), s.pointY(), 46f, line);
+                line.setStrokeWidth(9f);
+                line.setColor(0xFFFFD54F);
+                c.drawCircle(s.pointX(), s.pointY(), 46f, line);
+            }
             Theme.drawBanner(c, "Point one hand at the fish, crank with the other", Stage.W / 2f, y + 150f, 38f, 0xE6F3EBDD, Theme.INK);
         }
         if (st == FishingState.FIGHT) {

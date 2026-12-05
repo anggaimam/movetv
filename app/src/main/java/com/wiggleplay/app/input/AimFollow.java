@@ -21,13 +21,15 @@ public final class AimFollow {
     /** The directly measured other hand needs only the camera-delay lead (a bigger one amplifies its noise). */
     static final float LEAD_TWO_S = 0.15f;
     static final float SMOOTH_S = 0.2f;
-    private static final float MAX_LEAD = 0.25f, AIM_DIV = 0.9f, MIN_CONF = 0.3f;
+    private static final float MAX_LEAD = 0.25f, AIM_DIV = 0.9f;
 
     private final ActiveWrist aw;
     private final CycleDetect cycle;
     private final boolean owns;
     private boolean twoHand;
-    private float smooth, vel, aim, other;
+    /** Lowest wrist confidence to point with (lower than for the winding hand: a ring that flickers is worse than a rough one). */
+    private static final float POINT_CONF = 0.15f, HOLD_S = 0.6f;
+    private float smooth, vel, aim, other, otherX, otherY, lostT;
     private boolean haveOther, init;
 
     /** Creates a detector with its own {@link ActiveWrist} and {@link CycleDetect}. */
@@ -74,7 +76,7 @@ public final class AimFollow {
             aw.update(p, tMs, dt);
             cycle.update(p, tMs, dt);
         }
-        if (twoHand && aw.newPicture() && p != null && p.present) pickOther(p);
+        if (twoHand && aw.newPicture() && p != null && p.present) pickOther(p, dt);
         float raw = cycle.centreX();
         if (twoHand && haveOther) raw = other;
         else if (!twoHand && cycle.rate() < 0.15f && aw.valid()) raw = Math.max(-1f, Math.min(1f, aw.relX() / AIM_DIV));   // not winding: the wrist itself points
@@ -92,18 +94,38 @@ public final class AimFollow {
         aim = Math.max(-1f, Math.min(1f, smooth + lead));
     }
 
-    private void pickOther(PlayerPose p) {
+    private void pickOther(PlayerPose p, float dt) {
         Keypoint a = p.kps[Kp.L_WRIST], b = p.kps[Kp.R_WRIST];
-        haveOther = false;
-        if (!PoseFrame.ok(a, MIN_CONF) || !PoseFrame.ok(b, MIN_CONF)) return;
-        float hipY = (p.kps[Kp.L_HIP].y + p.kps[Kp.R_HIP].y) * 0.5f;
-        if (a.y > hipY || b.y > hipY) return;
-        // the wrist that is not cranking: the one further from the cranking wrist, so it stays right when the hands come close or cross
-        Keypoint o = Math.hypot(a.x - aw.rawX(), a.y - aw.rawY()) > Math.hypot(b.x - aw.rawX(), b.y - aw.rawY()) ? a : b;
-        float v = (o.x - aw.shoulderMidX()) / aw.sw() / AIM_DIV;
-        other = Math.max(-1f, Math.min(1f, v));
-        haveOther = true;
+        boolean okA = PoseFrame.ok(a, POINT_CONF), okB = PoseFrame.ok(b, POINT_CONF);
+        Keypoint o = null;
+        if (okA && okB) {
+            // the wrist that is not cranking: the one further from the cranking wrist, so it stays right when the hands come close or cross
+            o = !aw.valid() ? (a.x < b.x ? a : b)
+                    : (Math.hypot(a.x - aw.rawX(), a.y - aw.rawY()) > Math.hypot(b.x - aw.rawX(), b.y - aw.rawY()) ? a : b);
+        } else if (okA || okB) {
+            Keypoint one = okA ? a : b;
+            // a single wrist seen: it points unless it is the cranking one
+            if (!aw.valid() || Math.hypot(one.x - aw.rawX(), one.y - aw.rawY()) > 0.5f * aw.sw()) o = one;
+        }
+        if (o != null) {
+            float v = (o.x - aw.shoulderMidX()) / aw.sw() / AIM_DIV;
+            other = Math.max(-1f, Math.min(1f, v));
+            otherX = o.x;
+            otherY = o.y;
+            haveOther = true;
+            lostT = 0f;
+        } else {
+            lostT += dt;
+            if (lostT > HOLD_S) haveOther = false;   // brief dropouts keep the last point
+        }
     }
+
+    /** @return true while a pointing wrist is known (it is drawn with a ring) */
+    public boolean hasPoint() { return twoHand && haveOther; }
+    /** @return stage x of the pointing wrist */
+    public float pointX() { return otherX; }
+    /** @return stage y of the pointing wrist */
+    public float pointY() { return otherY; }
 
     /** @return the aim, -1 (left on the screen) to +1, ready to compare with the fish position on the same scale */
     public float aim() { return aim; }

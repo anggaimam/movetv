@@ -24,6 +24,7 @@ public final class GameRegistry {
     public static final String PLACEHOLDER_SCENE = "placeholder";
 
     private static final List<GameInfo> GAMES;
+    private static final List<GameInfo> VISIBLE;
 
     static {
         List<GameInfo> g = new ArrayList<>();
@@ -34,11 +35,13 @@ public final class GameRegistry {
         GameInfo dance = new GameInfo("dance", "Animal Dance Party", 0xFF140B2E, com.wiggleplay.app.games.dance.DanceScene::cover, "dance", 1, 2, false);
         dance.live = com.wiggleplay.app.games.dance.DanceScene.COVER_LIVE;
         g.add(dance);
-        g.add(new GameInfo("fishlab", "Fishing lab", 0xFF2A7FA6, com.wiggleplay.app.games.fishing.FishLabScene::cover, "fishlab", 1, 1, false));
-        g.add(new GameInfo("fishsail", "Fishing boat test", 0xFF0F6E8C, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishsail", 1, 1, false));
-        g.add(new GameInfo("fishtackle", "Fishing tackle screen", 0xFF3FA34D, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishtackle", 1, 1, false));
-        g.add(new GameInfo("fishview", "Fishing fish view", 0xFF1F7A8C, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishview", 1, 1, false));
-        g.add(new GameInfo("fishing", "Gone Fishing", 0xFF2A93B8, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishing", 1, 1, false));
+        { GameInfo t = new GameInfo("fishlab", "Fishing lab", 0xFF2A7FA6, com.wiggleplay.app.games.fishing.FishLabScene::cover, "fishlab", 1, 1, false); t.hidden = true; g.add(t); }
+        { GameInfo t = new GameInfo("fishsail", "Fishing boat test", 0xFF0F6E8C, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishsail", 1, 1, false); t.hidden = true; g.add(t); }
+        { GameInfo t = new GameInfo("fishtackle", "Fishing tackle screen", 0xFF3FA34D, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishtackle", 1, 1, false); t.hidden = true; g.add(t); }
+        { GameInfo t = new GameInfo("fishview", "Fishing fish view", 0xFF1F7A8C, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishview", 1, 1, false); t.hidden = true; g.add(t); }
+        GameInfo fishing = new GameInfo("fishing", "Gone Fishing", 0xFF2A93B8, com.wiggleplay.app.games.fishing.FishingCover::paint, "fishing", 1, 1, false);
+        fishing.live = com.wiggleplay.app.games.fishing.FishingCover.LIVE;
+        g.add(fishing);
         g.add(new GameInfo("jungle", "Jungle Dash", Theme.SAGE, GameRegistry::paintJungle, "jungle", 1, 2, false));
         GameInfo bowling = new GameInfo("bowling", "Bowling", 0xFF140B2E, com.wiggleplay.app.games.bowling.BowlingArt::cover, "bowling", 1, 4, true);
         bowling.live = com.wiggleplay.app.games.bowling.BowlingArt.LIVE;
@@ -53,6 +56,9 @@ public final class GameRegistry {
         race.live = com.wiggleplay.app.games.race.RaceArt.LIVE;
         g.add(race);
         GAMES = Collections.unmodifiableList(g);
+        List<GameInfo> v = new ArrayList<>();
+        for (GameInfo x : g) if (!x.hidden) v.add(x);
+        VISIBLE = Collections.unmodifiableList(v);
     }
 
     private GameRegistry() { }
@@ -62,7 +68,7 @@ public final class GameRegistry {
      * @return an unmodifiable list
      */
     public static List<GameInfo> all() {
-        return GAMES;
+        return VISIBLE;
     }
 
     /**
@@ -83,7 +89,7 @@ public final class GameRegistry {
      */
     public static List<GameInfo> forPlayers(int players) {
         List<GameInfo> out = new ArrayList<>();
-        for (GameInfo g : GAMES) if (g.turnBased || g.maxPlayers >= players) out.add(g);
+        for (GameInfo g : VISIBLE) if (g.turnBased || g.maxPlayers >= players) out.add(g);
         return out;
     }
 

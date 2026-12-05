@@ -27,7 +27,7 @@ final class SpotView {
     private final Path path = new Path();
     private final RectF rect = new RectF();
     private final float[] scr = new float[2];
-    private final SchoolShadows[] schools = new SchoolShadows[SpotPlanner.SPOTS];
+    private SchoolShadows[] schools = new SchoolShadows[SpotPlanner.SPOTS];
     private boolean low;
 
     SpotView() {
@@ -68,7 +68,8 @@ final class SpotView {
      * @param seed the round seed
      */
     void resetSchools(List<SpotPlanner.Spot> spots, long seed) {
-        for (int i = 0; i < schools.length; i++) schools[i] = i < spots.size() ? new SchoolShadows(seed * 31L + spots.get(i).id, spots.get(i).school) : null;
+        if (schools.length != spots.size()) schools = new SchoolShadows[spots.size()];
+        for (int i = 0; i < schools.length; i++) schools[i] = new SchoolShadows(seed * 31L + spots.get(i).id, spots.get(i).school);
     }
 
     /**

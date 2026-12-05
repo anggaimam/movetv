@@ -28,6 +28,8 @@ public final class GameInfo {
     public com.wiggleplay.app.ui.TileMenu.LiveIcon live;
     /** True if players take turns in front of the camera (the 1P/2P choice is ignored). */
     public final boolean turnBased;
+    /** True for developer test tiles: kept registered (the scenes still exist) but left off the game menu. */
+    public boolean hidden;
 
     /**
      * Creates the description of a game.

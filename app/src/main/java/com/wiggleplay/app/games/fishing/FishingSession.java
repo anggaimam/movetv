@@ -215,6 +215,21 @@ final class FishingSession implements FishingEvents {
         return aimNow;
     }
 
+    /** @return true while the pointing wrist is seen (the HUD rings it) */
+    boolean pointKnown() {
+        return follow.hasPoint();
+    }
+
+    /** @return stage x of the pointing wrist */
+    float pointX() {
+        return follow.pointX();
+    }
+
+    /** @return stage y of the pointing wrist */
+    float pointY() {
+        return follow.pointY();
+    }
+
     /** @return true when no body is seen: the remote plays (the aim follows the fish by itself) */
     boolean remotePlay() {
         return remote;
