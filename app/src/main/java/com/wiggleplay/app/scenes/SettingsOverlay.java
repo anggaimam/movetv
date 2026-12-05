@@ -30,7 +30,7 @@ public final class SettingsOverlay {
     private final Paint dim = new Paint();
     private boolean open;
     private float ignoreMs;
-    private TileMenu.Tile tHold, tBoost, tPerf, tPointer, tCam, tPicture;
+    private TileMenu.Tile tHold, tBoost, tPerf, tPointer, tCam, tPicture, tLog;
 
     /**
      * Creates the overlay.
@@ -72,6 +72,8 @@ public final class SettingsOverlay {
                 x0 + 4f * (w + gap), y, w, h);
         tPicture = new TileMenu.Tile("picture", "Picture", null, Theme.SAGE, SettingsOverlay::paintPicture,
                 x0, y + h + gap, w, 300f);
+        tLog = new TileMenu.Tile("fishlog", "Fishing log", null, Theme.BLUE, Theme::paintGauge,
+                x0 + (w + gap), y + h + gap, w, 300f);
         TileMenu.Tile done = new TileMenu.Tile("done", "OK", null, Theme.SAGE, Theme::paintDone, 1370f, 40f, 380f, 250f);
         tiles.add(done);
         tiles.add(tHold);
@@ -80,6 +82,7 @@ public final class SettingsOverlay {
         tiles.add(tPerf);
         tiles.add(tCam);
         tiles.add(tPicture);
+        tiles.add(tLog);
         refresh();
         menu.setTiles(tiles, "done");
         ignoreMs = IGNORE_MS;
@@ -101,6 +104,7 @@ public final class SettingsOverlay {
         tBoost.badge = Theme.onOffBadge(env.lightBoost());
         tPerf.badge = Theme.onOffBadge(env.perf.isVisible());
         tCam.badge = Theme.onOffBadge(env.profile != null && env.profile.danceCamera());
+        tLog.badge = Theme.onOffBadge(env.profile != null && env.profile.fishLog());
         tPicture.badge = Theme.qualityBadge(env.profile != null ? env.profile.quality() : ProfileLogic.QUALITY_AUTO);
     }
 
@@ -140,6 +144,9 @@ public final class SettingsOverlay {
                 break;
             case "dancecam":
                 if (env.profile != null) env.profile.setDanceCamera(!env.profile.danceCamera());
+                break;
+            case "fishlog":
+                if (env.profile != null) env.profile.setFishLog(!env.profile.fishLog());
                 break;
             case "picture":
                 if (env.profile != null) env.profile.setQuality(ProfileLogic.nextQuality(env.profile.quality()));

@@ -84,6 +84,11 @@ final class FishingSession implements FishingEvents {
 
     void setListener(Listener l) { listener = l; }
 
+    private FishLog log = new FishLog();
+
+    /** @param l the play log (F-15) the events are written to; it records only while switched on */
+    void setLog(FishLog l) { log = l; }
+
     /**
      * A new spot.
      * @param d the level
@@ -152,6 +157,7 @@ final class FishingSession implements FishingEvents {
             pull.update(p, tMs, dt);
             cyc.update(p, tMs, dt);
             if (cyc.rate() > 0.15f) lockUntil = clock + 6f;
+            if (logic.state() == FishingState.FIGHT) log.fightTick(dt, fm.onTarget());
             if (logic.state() == FishingState.FIGHT) aw.lock(clock < lockUntil);
             else aw.lock(false);
             follow.update(p, tMs, dt);
@@ -407,6 +413,11 @@ final class FishingSession implements FishingEvents {
     // ------------------------------------------------------------------ events
 
     @Override
+    public void onCast(float x, float z, float power, float flightS) {
+        log.event("cast", String.format(java.util.Locale.US, "power %.2f lands %.0f,%.0f", power, x, z));
+    }
+
+    @Override
     public void onSplash(float x, float z) {
         splashT = 0.8f;
         splashX = x;
@@ -420,15 +431,20 @@ final class FishingSession implements FishingEvents {
 
     @Override
     public void onBite(float windowS) {
+        log.event("bite", String.format(java.util.Locale.US, "window %.1fs", windowS));
         biteFlash = windowS;
         pull.arm(nowMs, nowMs + (long) (windowS * 1000f) + 150L);
     }
 
     @Override
-    public void onTooSoon() { tooSoonT = 0.5f; }
+    public void onTooSoon() {
+        tooSoonT = 0.5f;
+        log.event("toosoon", "");
+    }
 
     @Override
     public void onHooked(Catch c) {
+        log.event("hooked", c.species + String.format(java.util.Locale.US, " %.2fkg", c.weightKg));
         hookFlash = 1.2f;
         biteFlash = 0f;
         pull.disarm();
@@ -438,16 +454,27 @@ final class FishingSession implements FishingEvents {
     @Override
     public void onMissed(Miss why) {
         lastMiss = why;
+        if (why == Miss.NO_PULL) log.event("nopull", "");
+        else if (why == Miss.STALL) {
+            log.event("escape", "stall");
+            log.endFight("escaped");
+        } else if (why == Miss.SNAG_CUT) log.event("snagcut", "");
         lostT = 2.4f;
         pull.disarm();
         if (listener != null) listener.onLost(why);
     }
 
     @Override
-    public void onSnap() { snapT = 1f; }
+    public void onSnap() {
+        snapT = 1f;
+        log.event("snap", "");
+        log.endFight("snapped");
+    }
 
     @Override
     public void onCatch(Catch c) {
+        log.event("catch", c.species + String.format(java.util.Locale.US, " %.2fkg", c.weightKg));
+        log.endFight("landed");
         lastCatch = c;
         shownCatch = c;
         catchShown = 3f;

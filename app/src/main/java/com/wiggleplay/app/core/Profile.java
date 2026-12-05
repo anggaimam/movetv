@@ -14,7 +14,7 @@ import java.util.Map;
 public final class Profile {
 
     private static final String FILE = "movetv_profile";
-    private static final String K_HOLD = "hold_ms", K_PLAYERS = "players", K_BOOST = "light_boost", K_POINTER = "pointer", K_DANCE_CAM = "dance_camera", K_RACE_STEER = "race_steer", K_QUALITY = "quality", K_RACE_TRACK = "raceTrack", K_RACE_REVERSED = "raceReversed", K_RACE_TRUCK = "raceTruck", K_RACE_PAINT = "raceTruckPaint";
+    private static final String K_HOLD = "hold_ms", K_PLAYERS = "players", K_BOOST = "light_boost", K_POINTER = "pointer", K_DANCE_CAM = "dance_camera", K_FISH_LOG = "fish_log", K_RACE_STEER = "race_steer", K_QUALITY = "quality", K_RACE_TRACK = "raceTrack", K_RACE_REVERSED = "raceReversed", K_RACE_TRUCK = "raceTruck", K_RACE_PAINT = "raceTruckPaint";
 
     private final SharedPreferences prefs;
 
@@ -158,6 +158,22 @@ public final class Profile {
      */
     public void setDanceCamera(boolean on) {
         prefs.edit().putBoolean(K_DANCE_CAM, on).apply();
+    }
+
+    /**
+     * Whether Gone Fishing writes its play log (default off).
+     * @return true for on
+     */
+    public boolean fishLog() {
+        return readBool(K_FISH_LOG, false);
+    }
+
+    /**
+     * Saves the Gone Fishing play log switch.
+     * @param on true to write the log
+     */
+    public void setFishLog(boolean on) {
+        prefs.edit().putBoolean(K_FISH_LOG, on).apply();
     }
 
     /**

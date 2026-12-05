@@ -263,7 +263,7 @@ final class FishingHud {
                 line.setColor(0xFFFFD54F);
                 c.drawCircle(s.pointX(), s.pointY(), 46f, line);
             }
-            Theme.drawBanner(c, "Point one hand at the fish, crank with the other", Stage.W / 2f, y + 150f, 38f, 0xE6F3EBDD, Theme.INK);
+            Theme.drawBanner(c, "Left hand follows the fish, right hand cranks", Stage.W / 2f, y + 150f, 38f, 0xE6F3EBDD, Theme.INK);
         }
         if (st == FishingState.FIGHT) {
             Theme.drawBanner(c, "Circle your hand at the elbow to reel it in!", Stage.W / 2f, 900f, 56f, 0xE6F3EBDD, Theme.INK);

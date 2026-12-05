@@ -105,6 +105,7 @@ public final class SailScene implements Scene {
     private boolean catchOn;
     private final FishingFlow flow = new FishingFlow(ROUND_S);
     private FishingSession session;
+    private final FishLog log = new FishLog();
     private final FishingHud fhud = new FishingHud();
     private Difficulty difficulty = Difficulty.MEDIUM;
     private int level = 2;
@@ -242,6 +243,7 @@ public final class SailScene implements Scene {
             if (session == null) {
                 session = new FishingSession(new WorldDataProbe(world));
                 session.setListener(sessionListener);
+                session.setLog(log);
             }
             session.logic().scoring().reset();
             java.util.Arrays.fill(caught, 0);
@@ -358,6 +360,7 @@ public final class SailScene implements Scene {
     private void beginVisit() {
         SpotPlanner.Spot here = plan.spots.get(approach.active());
         flow.arrive();
+        log.event("spot", "id " + here.id + " " + here.species[0] + "/" + here.species[1] + " dist " + Math.round(Math.hypot(here.x - boat.x(), here.z - boat.z())) + "m");
         visitOn = false;
         visitEndT = 0f;
         inTackle = true;
@@ -378,6 +381,7 @@ public final class SailScene implements Scene {
         SpotPlanner.Spot here = plan.spots.get(approach.active());
         placeSchool(here, rod);
         session.begin(difficulty, here, pov, rod, lure);
+        log.event("tackle", rod + " " + lure);
         visitOn = true;
     }
 
@@ -420,6 +424,9 @@ public final class SailScene implements Scene {
         int stars = sc.stars(difficulty);
         if (env.profile != null) env.profile.recordStars("fishing", level, stars);
         hud.finish(stars, 0, sc.score(), 0);
+        java.io.File logDir = ctx.getExternalFilesDir(null);
+        String sum = log.endRound(sc.score(), stars, logDir != null ? logDir : ctx.getFilesDir());
+        if (!sum.isEmpty()) Log.i(TAG, "FISHLOG " + sum);
         catchScr.show(caught, bestKg, newMask);
         catchScr.setScore(sc.score());
         Log.i(TAG, "FISHGAME catch screen: score " + sc.score() + " fish " + sc.fishCount() + " counted " + java.util.Arrays.toString(caught));
@@ -429,7 +436,10 @@ public final class SailScene implements Scene {
 
     /** The round's rules, run every frame while the clock moves. */
     private void gameStep(float dt) {
-        if (approach.timerRunning()) flow.tick(dt);
+        if (approach.timerRunning()) {
+            flow.tick(dt);
+            log.tick(dt);
+        }
         if (approach.phase() == ApproachController.Phase.FISH && flow.phase() == FishingFlow.Phase.SAILING) beginVisit();
         if (inTackle && flow.tackleTimeUp()) {
             int last = env.profile != null ? env.profile.fishLastTackle() : 10;
@@ -557,7 +567,11 @@ public final class SailScene implements Scene {
         if (ready && !started) {
             started = true;   // the round was built before the load screen (same start); the countdown only starts once the lake is drawn
             hud.start(1, game && rulesPending);
-            if (game) flow.start();
+            if (game) {
+                flow.start();
+                log.setEnabled(env.profile != null && env.profile.fishLog());
+                log.beginRound(difficulty.name(), startX, startZ);
+            }
         }
         String act = !started || catchOn ? null : hud.update(approach == null || (approach.timerRunning() && !inTackle) ? dt : 0f, f);
         if ("back".equals(act) || "home".equals(act)) {

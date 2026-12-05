@@ -31,7 +31,7 @@ public class AimFollowTest {
         return (t, p) -> {
             crank.at(t, p);
             p.kps[com.wiggleplay.app.pose.Kp.R_WRIST].x = PoseGen.CX + 1.4f * PoseGen.SW + 0.4f * PoseGen.SW * (float) Math.cos(2 * Math.PI * turns * t);
-            p.kps[com.wiggleplay.app.pose.Kp.L_WRIST].x = PoseGen.CX + (float) target.applyAsDouble(t) * 0.9f * PoseGen.SW;
+            p.kps[com.wiggleplay.app.pose.Kp.L_WRIST].x = 960f + (float) target.applyAsDouble(t) * 500f;   // the pointer sits right under the triangle: stage middle +-500 px
             p.kps[com.wiggleplay.app.pose.Kp.L_WRIST].y = PoseGen.SY + 0.5f * PoseGen.SW;
         };
     }

@@ -28,7 +28,7 @@ public final class AimFollow {
     private final boolean owns;
     private boolean twoHand;
     /** Lowest wrist confidence to point with (lower than for the winding hand: a ring that flickers is worse than a rough one). */
-    private static final float POINT_CONF = 0.15f, HOLD_S = 0.6f;
+    private static final float POINT_CONF = 0.15f, HOLD_S = 0.6f, STAGE_MID = 960f, STRIP_HALF = 500f;
     private float smooth, vel, aim, other, otherX, otherY, lostT;
     private boolean haveOther, init;
 
@@ -85,12 +85,12 @@ public final class AimFollow {
             smooth = raw;
             vel = 0f;
         } else {
-            float a = 1f - (float) Math.exp(-dt / SMOOTH_S);
+            float a = 1f - (float) Math.exp(-dt / (twoHand && haveOther ? 0.06f : SMOOTH_S));   // the pointer follows the ring almost at once
             float prev = smooth;
             smooth += (raw - smooth) * a;
             vel += ((smooth - prev) / Math.max(dt, 1e-4f) - vel) * (1f - (float) Math.exp(-dt / 0.25f));
         }
-        float lead = Math.max(-MAX_LEAD, Math.min(MAX_LEAD, (twoHand ? LEAD_TWO_S : LEAD_S) * vel));
+        float lead = twoHand && haveOther ? 0f : Math.max(-MAX_LEAD, Math.min(MAX_LEAD, (twoHand ? LEAD_TWO_S : LEAD_S) * vel));   // the triangle stays on the ring
         aim = Math.max(-1f, Math.min(1f, smooth + lead));
     }
 
@@ -98,18 +98,20 @@ public final class AimFollow {
         Keypoint a = p.kps[Kp.L_WRIST], b = p.kps[Kp.R_WRIST];
         boolean okA = PoseFrame.ok(a, POINT_CONF), okB = PoseFrame.ok(b, POINT_CONF);
         Keypoint o = null;
-        if (okA && okB) {
+        if (okA) {
+            o = a;   // the left wrist points (the right one cranks); only when it is not seen does the other wrist stand in below
+        } else if (okA && okB) {
             // the wrist that is not cranking: the one further from the cranking wrist, so it stays right when the hands come close or cross
             o = !aw.valid() ? (a.x < b.x ? a : b)
                     : (Math.hypot(a.x - aw.rawX(), a.y - aw.rawY()) > Math.hypot(b.x - aw.rawX(), b.y - aw.rawY()) ? a : b);
-        } else if (okA || okB) {
-            Keypoint one = okA ? a : b;
+        } else if (okB) {
+            Keypoint one = b;
             // a single wrist seen: it points unless it is the cranking one
             if (!aw.valid() || Math.hypot(one.x - aw.rawX(), one.y - aw.rawY()) > 0.5f * aw.sw()) o = one;
         }
         if (o != null) {
-            float v = (o.x - aw.shoulderMidX()) / aw.sw() / AIM_DIV;
-            other = Math.max(-1f, Math.min(1f, v));
+            // directly: the triangle sits right above the ring (the strip is 500 px either side of the stage middle)
+            other = Math.max(-1f, Math.min(1f, (o.x - STAGE_MID) / STRIP_HALF));
             otherX = o.x;
             otherY = o.y;
             haveOther = true;
