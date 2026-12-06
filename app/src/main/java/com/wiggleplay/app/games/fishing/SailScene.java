@@ -111,6 +111,7 @@ public final class SailScene implements Scene {
     private int level = 2;
     /** F-17C: free cruise, no clock and no score. */
     private boolean explore;
+    private final WeatherFx weather = new WeatherFx();
     private float exploreT;
     private static final float EXPLORE_REPLAN_S = 300f, EXPLORE_SKY = 0.3f;
     private boolean inTackle, rulesPending, visitOn;
@@ -185,6 +186,7 @@ public final class SailScene implements Scene {
             explore = args.getInt("explore", 0) == 1;
             exploreT = 0f;
             hud.setUnlimited(explore);
+            weather.reset(explore);
             flow.setUnlimited(explore);
             rulesPending = !explore && env.profile != null && !env.profile.fishRulesSeen(level);
             hud.setRules(rules);
@@ -248,6 +250,7 @@ public final class SailScene implements Scene {
         placeBirds();
         if (game) {
             flow.start();
+            weather.reset(explore);
             if (session == null) {
                 session = new FishingSession(new WorldDataProbe(world));
                 session.setListener(sessionListener);
@@ -606,6 +609,7 @@ public final class SailScene implements Scene {
             rulesPending = false;
             hud.start(1, false);
         }
+        if (game && started && hud.running() && hud.phase() == Hud.PLAYING) weather.update(dt);
         if (explore && started && flow.phase() == FishingFlow.Phase.SAILING && !visitOn && !inTackle && !anchored
                 && approach != null && approach.phase() == ApproachController.Phase.SAIL && hud.phase() == Hud.PLAYING) {
             exploreT += dt;
@@ -1182,6 +1186,7 @@ public final class SailScene implements Scene {
             catchScr.draw(c);
             return;
         }
+        if (game && (hud.phase() == Hud.PLAYING || hud.phase() == Hud.COUNTDOWN)) weather.draw(c, roundU(), low);
         if (explore && hud.phase() == Hud.PLAYING) {
             int have = env.profile != null ? Integer.bitCount(env.profile.fishBook()) : 0;
             Theme.drawBanner(c, "Explore - Fish Book " + have + " of 8", Stage.W / 2f, 84f, 46f, 0xCCF3EBDD, Theme.INK);
