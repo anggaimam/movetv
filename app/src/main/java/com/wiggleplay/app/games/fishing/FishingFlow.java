@@ -25,7 +25,7 @@ public final class FishingFlow {
     private Phase phase = Phase.SAILING;
     private float clock, tackleT, visitT;
     private int misses, catches, visits;
-    private boolean paused, fighting, caughtHere, emptied;
+    private boolean paused, fighting, caughtHere, emptied, unlimited;
 
     /** @param roundS length of the round in seconds (180) */
     public FishingFlow(float roundS) {
@@ -39,6 +39,9 @@ public final class FishingFlow {
         misses = catches = visits = 0;
         paused = fighting = caughtHere = emptied = false;
     }
+
+    /** @param on true for free play (Explore): the round never ends on the clock */
+    public void setUnlimited(boolean on) { unlimited = on; }
 
     /** @param p true to freeze the clock (the pause menu) */
     public void setPaused(boolean p) { paused = p; }
@@ -122,6 +125,7 @@ public final class FishingFlow {
     /** @return true when the round is over: the clock ran out and no fight is still allowed to run */
     public boolean roundOver() {
         if (phase == Phase.RESULTS) return true;
+        if (unlimited) return false;
         return clock >= roundS && (!fighting || clock >= roundS + OVERTIME_S);
     }
 

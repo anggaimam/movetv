@@ -51,6 +51,7 @@ public final class Hud {
     private final TileMenu.Env env;
     private final TileMenu menu;
     private final float playSeconds;
+    private boolean unlimited;
     private final String track;
 
     private int phase = COUNTDOWN;
@@ -136,6 +137,12 @@ public final class Hud {
 
     /** @return the current phase ({@link #COUNTDOWN}, {@link #PLAYING}, {@link #ENDING} or {@link #END}) */
     public int phase() { return phase; }
+
+    /**
+     * Free play: the clock never runs out, and the time bar and score are not drawn.
+     * @param on true for no time limit
+     */
+    public void setUnlimited(boolean on) { unlimited = on; }
 
     /** @return true while the game should move (playing or the last fruit falling) and not paused */
     public boolean running() { return !paused && (phase == PLAYING || phase == ENDING); }
@@ -246,7 +253,7 @@ public final class Hud {
             }
         } else if (phase == PLAYING) {
             clock += dt;
-            if (clock >= playSeconds) {
+            if (!unlimited && clock >= playSeconds) {
                 phase = ENDING;
                 t = 0f;
             }
@@ -289,8 +296,8 @@ public final class Hud {
             drawEnd(c);
             return;
         }
-        drawBar(c);
-        drawScore(c, score1, 40f, Theme.P1);
+        if (!unlimited) drawBar(c);
+        if (!unlimited) drawScore(c, score1, 40f, Theme.P1);
         if (players == 2) {
             drawScore(c, score2, Stage.W - 40f - 220f, Theme.P2);
             FILL.setColor(0x66FFFFFF);

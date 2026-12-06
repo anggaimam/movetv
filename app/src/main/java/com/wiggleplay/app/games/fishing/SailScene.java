@@ -109,6 +109,10 @@ public final class SailScene implements Scene {
     private final FishingHud fhud = new FishingHud();
     private Difficulty difficulty = Difficulty.MEDIUM;
     private int level = 2;
+    /** F-17C: free cruise, no clock and no score. */
+    private boolean explore;
+    private float exploreT;
+    private static final float EXPLORE_REPLAN_S = 300f, EXPLORE_SKY = 0.3f;
     private boolean inTackle, rulesPending, visitOn;
     private float visitEndT, lastDt, rippleT;
     private final float[] bProj = new float[16], bView = new float[16], bVp = new float[16], bEye = new float[3], bTgt = new float[3], bUp = {0f, 1f, 0f};
@@ -178,7 +182,11 @@ public final class SailScene implements Scene {
         if (game) {
             level = Math.max(1, Math.min(3, args.getInt("level", 2)));
             difficulty = Difficulty.values()[level - 1];
-            rulesPending = env.profile != null && !env.profile.fishRulesSeen(level);
+            explore = args.getInt("explore", 0) == 1;
+            exploreT = 0f;
+            hud.setUnlimited(explore);
+            flow.setUnlimited(explore);
+            rulesPending = !explore && env.profile != null && !env.profile.fishRulesSeen(level);
             hud.setRules(rules);
             inTackle = false;
             visitOn = false;
@@ -491,6 +499,10 @@ public final class SailScene implements Scene {
     }
 
     /** Plans the round: every fishing spot of the lake is there (the finder only shows the ones within range) and sets up the clues and the arrival. */
+    private float roundU() {
+        return explore ? EXPLORE_SKY : Math.min(1f, hud.elapsed() / ROUND_S);
+    }
+
     private void planSpots() {
         roundNo++;
         long seed = (System.currentTimeMillis() / 86400000L) * 10L + roundNo;
@@ -593,6 +605,15 @@ public final class SailScene implements Scene {
             if (env.profile != null && game) env.profile.setFishRulesSeen(level);
             rulesPending = false;
             hud.start(1, false);
+        }
+        if (explore && started && flow.phase() == FishingFlow.Phase.SAILING && !visitOn && !inTackle && !anchored
+                && approach != null && approach.phase() == ApproachController.Phase.SAIL && hud.phase() == Hud.PLAYING) {
+            exploreT += dt;
+            if (exploreT >= EXPLORE_REPLAN_S) {   // new fish, new spots (the book stays)
+                exploreT = 0f;
+                planSpots();
+                placeBirds();
+            }
         }
         updateHands(dt, f);
         updateLeave(dt, f);
@@ -702,7 +723,7 @@ public final class SailScene implements Scene {
             spotView.fillShadows(frame, plan.spots, clues, clock, dt);
             if (game && visitOn && approach.firstPerson()) session.fill(frame);
         }
-        float progress = hud.phase() == Hud.PLAYING ? Math.min(1f, hud.elapsed() / ROUND_S) : (hud.phase() == Hud.ENDING ? 1f : 0f);
+        float progress = explore ? EXPLORE_SKY : hud.phase() == Hud.PLAYING ? roundU() : (hud.phase() == Hud.ENDING ? 1f : 0f);
         day.set(progress);
         birds.update(dt, 0f);
         frame.dress = true;
@@ -1102,7 +1123,7 @@ public final class SailScene implements Scene {
         line.setColor(0x66FFFFFF);
         rect.set(cx - r, cy - r, cx + r, cy + r);
         c.drawArc(rect, 180f, 180f, false, line);
-        float u = Math.min(1f, hud.elapsed() / ROUND_S);
+        float u = roundU();
         float ang = (float) Math.PI * (1f - u);
         fill.setColor(0xFFFFD54F);
         c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);
@@ -1161,6 +1182,10 @@ public final class SailScene implements Scene {
             catchScr.draw(c);
             return;
         }
+        if (explore && hud.phase() == Hud.PLAYING) {
+            int have = env.profile != null ? Integer.bitCount(env.profile.fishBook()) : 0;
+            Theme.drawBanner(c, "Explore - Fish Book " + have + " of 8", Stage.W / 2f, 84f, 46f, 0xCCF3EBDD, Theme.INK);
+        }
         hud.draw(c, game && session != null ? session.logic().scoring().score() : 0, 0);
         if (game) {
             drawGame(c);
@@ -1187,7 +1212,7 @@ public final class SailScene implements Scene {
             line.setColor(0x66FFFFFF);
             rect.set(cx - r, cy - r, cx + r, cy + r);
             c.drawArc(rect, 180f, 180f, false, line);
-            float u = Math.min(1f, hud.elapsed() / ROUND_S);
+            float u = roundU();
             float ang = (float) Math.PI * (1f - u);
             fill.setColor(0xFFFFD54F);
             c.drawCircle(cx + (float) Math.cos(ang) * r, cy - (float) Math.sin(ang) * r, 15f, fill);

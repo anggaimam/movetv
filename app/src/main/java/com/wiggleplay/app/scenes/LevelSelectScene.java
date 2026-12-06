@@ -71,8 +71,10 @@ public final class LevelSelectScene implements Scene {
         if (fishing) {
             int have = env.profile != null ? Integer.bitCount(env.profile.fishBook()) : 0;
             TileMenu.Tile book = new TileMenu.Tile("fishbook", "Fish Book", have + " of 8 fish", Theme.PINK,
-                    com.wiggleplay.app.games.fishing.ui.FishBookScreen::paintIcon, x0 + (w + gap), 600f, w, 250f);
+                    com.wiggleplay.app.games.fishing.ui.FishBookScreen::paintIcon, (Stage.W - 2f * w - gap) / 2f + w + gap, 600f, w, 250f);
             tiles.add(book);
+            tiles.add(new TileMenu.Tile("explore", "Explore", "no clock, no score", Theme.SAGE,
+                    Theme::paintSun, (Stage.W - 2f * w - gap) / 2f, 600f, w, 250f));
         }
         menu.setTiles(tiles, IDS[0]);
     }
@@ -97,6 +99,11 @@ public final class LevelSelectScene implements Scene {
             return;
         }
         if (sel == null) return;
+        if ("explore".equals(sel)) {   // F-17C: free cruise at the medium level, no clock and no score
+            env.sfx("select");
+            env.go("fishing", SceneArgs.of("gameId", gameId, "level", 2, "players", players, "explore", 1));
+            return;
+        }
         if ("fishbook".equals(sel)) {
             env.sfx("select");
             env.go("fishbook", SceneArgs.of("gameId", gameId));
