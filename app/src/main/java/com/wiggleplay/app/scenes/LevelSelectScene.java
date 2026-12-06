@@ -58,14 +58,21 @@ public final class LevelSelectScene implements Scene {
         tiles.add(RoundButton.back());
         tiles.add(RoundButton.settings());
         racing = "race".equals(gameId);
-        float w = 480f, h = 560f, gap = 64f, x0 = (Stage.W - 3f * w - 2f * gap) / 2f;
+        boolean fishing = "fishing".equals(gameId);   // fishing: shorter level tiles, a Fish Book tile under them
+        float w = 480f, h = fishing ? 330f : 560f, gap = 64f, x0 = (Stage.W - 3f * w - 2f * gap) / 2f, ty = fishing ? 230f : 340f;
         int[] colours = {Theme.MUSTARD, Theme.ORANGE, Theme.PINK};
         com.wiggleplay.app.core.SpriteCache.Painter[] icons = {Theme::paintSprout, Theme::paintTree, Theme::paintMountain};
         for (int i = 0; i < 3; i++) {
             TileMenu.Tile t = new TileMenu.Tile(IDS[i], NAMES[i], null, colours[i], icons[i],
-                    x0 + i * (w + gap), 340f, w, h);
+                    x0 + i * (w + gap), ty, w, h);
             t.badge = Theme.starsBadge(env.profile != null ? env.profile.stars(gameId, i + 1) : 0);
             tiles.add(t);
+        }
+        if (fishing) {
+            int have = env.profile != null ? Integer.bitCount(env.profile.fishBook()) : 0;
+            TileMenu.Tile book = new TileMenu.Tile("fishbook", "Fish Book", have + " of 8 fish", Theme.PINK,
+                    com.wiggleplay.app.games.fishing.ui.FishBookScreen::paintIcon, x0 + (w + gap), 600f, w, 250f);
+            tiles.add(book);
         }
         menu.setTiles(tiles, IDS[0]);
     }
@@ -90,6 +97,11 @@ public final class LevelSelectScene implements Scene {
             return;
         }
         if (sel == null) return;
+        if ("fishbook".equals(sel)) {
+            env.sfx("select");
+            env.go("fishbook", SceneArgs.of("gameId", gameId));
+            return;
+        }
         for (int i = 0; i < 3; i++) {
             if (IDS[i].equals(sel) && game != null) {
                 if (racing) {   // T-34: Turbo Trucks goes on to the track screen, then the truck screen

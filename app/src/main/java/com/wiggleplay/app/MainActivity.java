@@ -223,6 +223,8 @@ public class MainActivity extends Activity {
         scenes.register("fishview", settings.host(new com.wiggleplay.app.games.fishing.FishViewScene(env, fishGl, this)));
         com.wiggleplay.app.games.fishing.ui.TackleScreen gameTackle = new com.wiggleplay.app.games.fishing.ui.TackleScreen(env, fishGl, this);
         scenes.register("fishing", settings.host(new com.wiggleplay.app.games.fishing.FishingScene(env, fishGl, this, gameTackle)));
+        com.wiggleplay.app.games.fishing.fish.FishIcons.init(getAssets());
+        scenes.register("fishbook", settings.host(new com.wiggleplay.app.games.fishing.ui.FishBookScreen(env)));
         scenes.register("fishsail", settings.host(new com.wiggleplay.app.games.fishing.SailScene(env, fishGl, this)));
         root = new FrameLayout(this);
         root.setBackgroundColor(android.graphics.Color.BLACK);

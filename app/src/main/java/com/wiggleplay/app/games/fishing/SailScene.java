@@ -337,8 +337,11 @@ public final class SailScene implements Scene {
             caught[c.species.ordinal()]++;
             bestKg[c.species.ordinal()] = Math.max(bestKg[c.species.ordinal()], c.weightKg);
             if (env.profile != null) {
-                if ((env.profile.fishBook() & (1 << c.species.ordinal())) == 0) newMask |= 1 << c.species.ordinal();
-                env.profile.addToFishBook(c.species.ordinal());
+                com.wiggleplay.app.games.fishing.logic.FishBook book =
+                        com.wiggleplay.app.games.fishing.logic.FishBook.parse(env.profile.fishBookData(), env.profile.fishBook());
+                com.wiggleplay.app.games.fishing.logic.Lure used = session != null ? session.logic().lure() : null;
+                if (book.record(c.species, c.weightKg, used)) newMask |= 1 << c.species.ordinal();
+                env.profile.setFishBook(book.serialise(), book.mask());
             }
             env.sfx("star");
         }

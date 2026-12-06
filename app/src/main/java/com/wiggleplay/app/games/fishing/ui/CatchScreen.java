@@ -162,11 +162,11 @@ public final class CatchScreen {
             String line2 = "x" + counts[sp] + "   biggest " + (Math.round(bestKg[sp] * 10f) / 10f) + " kg";
             Theme.drawCentered(c, line2, sx, sy + 40f, 32f, 0xFF3A5068);
             if ((newMask & (1 << sp)) != 0) {
-                // beside the name, never over the fish
+                // under the name pill, never over the fish
                 fill.setColor(0xFFE0452F);
-                rect.set(sx + 150f, sy - 86f, sx + 270f, sy - 36f);
-                c.drawRoundRect(rect, 22f, 22f, fill);
-                Theme.drawCentered(c, "NEW!", sx + 210f, sy - 50f, 34f, 0xFFFFFFFF);
+                rect.set(sx - 190f, sy + 74f, sx + 190f, sy + 128f);
+                c.drawRoundRect(rect, 26f, 26f, fill);
+                Theme.drawCentered(c, "New in your book!", sx, sy + 114f, 36f, 0xFFFFFFFF);
             }
         }
         menu.draw(c);

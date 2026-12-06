@@ -287,6 +287,35 @@ public final class Profile {
     }
 
     /**
+     * The Fish Book details (best weights, favourite lures), as text; see FishBook.
+     * @return the saved text, or null
+     */
+    public String fishBookData() {
+        return prefs.getString("fishBookData", null);
+    }
+
+    /**
+     * Saves the Fish Book (the details and the species mask together).
+     * @param data the text from FishBook.serialise
+     * @param mask the species bit mask
+     */
+    public void setFishBook(String data, int mask) {
+        prefs.edit().putString("fishBookData", data).putInt("fishBook", mask).apply();
+    }
+
+    /**
+     * @return true once the "all eight fish" celebration has been shown
+     */
+    public boolean fishBookCelebrated() {
+        return readBool("fishBookCelebrated", false);
+    }
+
+    /** Remembers that the celebration was shown. */
+    public void setFishBookCelebrated() {
+        prefs.edit().putBoolean("fishBookCelebrated", true).apply();
+    }
+
+    /**
      * @param speciesOrdinal the species just caught for the first time
      */
     public void addToFishBook(int speciesOrdinal) {
