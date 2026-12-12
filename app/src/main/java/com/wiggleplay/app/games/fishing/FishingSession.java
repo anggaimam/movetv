@@ -151,6 +151,18 @@ final class FishingSession implements FishingEvents {
         FightModel fm = logic.fight();
         if (!test) {
             long tMs = f.pose.timeMs;
+            // the left wrist points at the fish, so the crank detector must read the other one: without this the sweeping pointing hand
+            // (movement now counts in any direction) wins the "active wrist" and the turns of the real crank hand are never seen
+            if (logic.state() == FishingState.FIGHT) {
+                if (p != null && p.present) {
+                    com.wiggleplay.app.pose.Keypoint pl = p.kps[com.wiggleplay.app.pose.Kp.L_WRIST], cr = p.kps[com.wiggleplay.app.pose.Kp.R_WRIST];
+                    if (com.wiggleplay.app.pose.PoseFrame.ok(pl, 0.3f) && com.wiggleplay.app.pose.PoseFrame.ok(cr, 0.3f)) {
+                        aw.forceSide(cr.x <= pl.x ? ActiveWrist.LEFT : ActiveWrist.RIGHT);
+                    }
+                }
+            } else {
+                aw.forceSide(-1);
+            }
             aw.update(p, tMs, dt);
             cast.update(p, tMs, dt);
             wig.update(p, tMs, dt);
