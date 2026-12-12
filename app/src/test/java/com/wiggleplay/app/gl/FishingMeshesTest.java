@@ -71,7 +71,7 @@ public class FishingMeshesTest {
             assertTrue(name + " is empty", m.triangleCount() > 0);
             bytes += f.length();
         }
-        assertTrue("fishing meshes use " + bytes + " bytes (limit 2.6 MB)", bytes <= 2_600_000L);
+        assertTrue("fishing meshes use " + bytes + " bytes (limit 3.3 MB, the painted ship skin meshes included)", bytes <= 3_300_000L);
     }
 
     @Test
