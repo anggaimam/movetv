@@ -75,6 +75,9 @@ android {
 dependencies {
     // TensorFlow Lite for MoveNet Lightning (fast 17-point body tracking)
     implementation 'org.tensorflow:tensorflow-lite:2.16.1'
+    // Direct USB webcam (UVC) backup for TVs that do not list USB webcams as system cameras (some Google TV).
+    // Only used when the system camera list is empty; Fire TV never touches it.
+    implementation 'com.herohan:UVCAndroid:1.0.12'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.13'
 }

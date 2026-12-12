@@ -195,7 +195,10 @@ public final class PoseEngine {
             at.quitSafely();
         });
         if (h == null) return;
+        final UvcCamera uvcToStop = uvc;
+        uvc = null;
         h.post(() -> {
+            if (uvcToStop != null) uvcToStop.stop();
             try { if (session != null) session.close(); } catch (Throwable ignored) { }
             try { if (device != null) device.close(); } catch (Throwable ignored) { }
             try { if (reader != null) reader.close(); } catch (Throwable ignored) { }
@@ -334,8 +337,8 @@ public final class PoseEngine {
         try {
             String id = pickCamera();
             if (id == null) {
-                camState = CAM_NONE;
-                status("No camera found. Plug in the USB webcam (close Zoom), then reopen Wiggle Play.");
+                // The system lists no camera at all (some Google TV boxes): talk to the USB webcam directly.
+                startUvcFallback(myGen);
                 return;
             }
             CameraCharacteristics cc = manager().getCameraCharacteristics(id);
@@ -450,6 +453,83 @@ public final class PoseEngine {
             status("Camera frame error: " + t.getMessage());
         } finally {
             if (img != null) img.close();
+        }
+    }
+
+    // ---- USB webcam backup (only used when the system lists no camera) ----
+    private UvcCamera uvc;
+    private byte[] uvcRaw;
+    private volatile boolean uvcPending = false;
+
+    /** Camera thread: no system camera, so try the direct USB (UVC) path. */
+    private void startUvcFallback(final int myGen) {
+        camState = CAM_STARTING;
+        UvcCamera u;
+        try {
+            u = new UvcCamera(new UvcCamera.Sink() {
+                @Override public void onOpened(final int w, final int h) {
+                    Handler b = bg;
+                    if (b == null || myGen != gen) return;
+                    b.post(() -> {
+                        if (myGen != gen) return;
+                        camW = w; camH = h; rot = 0; uw = w; uh = h;
+                        camDesc = " · usb direct";
+                        fpsText = "";
+                        resetCrop();
+                        allocBuffers();
+                        camState = CAM_OK;
+                    });
+                }
+                @Override public void onFrame(ByteBuffer nv21) {
+                    if (uvcPending || myGen != gen) return; // still busy with the last one: drop this one
+                    int n = nv21.remaining();
+                    if (uvcRaw == null || uvcRaw.length < n) uvcRaw = new byte[n];
+                    nv21.get(uvcRaw, 0, n);
+                    Handler b = bg;
+                    if (b == null) return;
+                    uvcPending = true;
+                    final int len = n;
+                    b.post(() -> onUvcFrame(len));
+                }
+                @Override public void onMessage(String text, boolean fatal) {
+                    if (myGen != gen) return;
+                    if (fatal) camState = CAM_NONE;
+                    status(text);
+                }
+            });
+            uvc = u;
+            u.start();
+        } catch (Throwable t) {
+            camState = CAM_NONE;
+            status("No camera found. Plug in the USB webcam (close Zoom), then reopen Wiggle Play.");
+        }
+    }
+
+    /** Camera thread: split the NV21 picture into the same Y / U / V arrays the normal camera fills. */
+    private void onUvcFrame(int len) {
+        try {
+            if (camW == 0 || camState != CAM_OK || len < camW * camH * 3 / 2) return;
+            int ySize = camW * camH, cSize = ySize / 2;
+            camFrames++;
+            if (fresh) dropped++;
+            if (yBuf == null || yBuf.length < ySize) yBuf = new byte[ySize];
+            if (uBuf == null || uBuf.length < cSize) uBuf = new byte[cSize];
+            if (vBuf == null || vBuf.length < cSize) vBuf = new byte[cSize];
+            System.arraycopy(uvcRaw, 0, yBuf, 0, ySize);
+            // NV21 = V,U,V,U... after the Y plane. V starts at the first byte, U one byte later (pixel step 2).
+            System.arraycopy(uvcRaw, ySize, vBuf, 0, cSize);
+            System.arraycopy(uvcRaw, ySize + 1, uBuf, 0, cSize - 1);
+            sYRow = camW; sYPix = 1;
+            sUvRow = camW; sUvPix = 2;
+            if (lightBoost) updateLut();
+            fresh = true;
+            if (inFlight && SystemClock.uptimeMillis() - inFlightSince > 2000) inFlight = false;
+            tryLaunch();
+            updateStats(SystemClock.uptimeMillis());
+        } catch (Throwable t) {
+            status("Camera frame error: " + t.getMessage());
+        } finally {
+            uvcPending = false;
         }
     }
 
