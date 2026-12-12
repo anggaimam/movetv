@@ -72,6 +72,13 @@ android {
     }
 }
 
+// Kotlin 1.8+ already contains the old "jdk7" and "jdk8" add-on libraries; the USB webcam library still lists
+// them, which made the build stop with duplicate classes. Leaving them out changes nothing at runtime.
+configurations.configureEach {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
+
 dependencies {
     // TensorFlow Lite for MoveNet Lightning (fast 17-point body tracking)
     implementation 'org.tensorflow:tensorflow-lite:2.16.1'
