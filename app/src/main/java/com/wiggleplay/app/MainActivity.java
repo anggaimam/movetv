@@ -406,7 +406,8 @@ public class MainActivity extends Activity {
                 if (okKey.down(event)) setDebugMode(!debugMode);
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (leftKey.down(event)) gameView.togglePerf();
+                // fishing: Left steers, so a long press must not pop the speed meter (Settings > Speed meter, or the P key, still do)
+                if (leftKey.down(event) && !"fishing".equals(scenes.currentName())) gameView.togglePerf();
                 return true;
             case KeyEvent.KEYCODE_P:
                 if (event.getRepeatCount() == 0) gameView.togglePerf();
