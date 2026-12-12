@@ -34,6 +34,8 @@ public class FishingMeshesTest {
     private static int limit(String name) {
         if (name.equals("ship")) return 8000;
         if (name.equals("ship_lod1")) return 2500;
+        if (name.equals("ship_skin")) return 8000;
+        if (name.equals("ship_skin_lod1")) return 2500;
         if (name.equals("rod")) return 2250;
         if (name.equals("rod_crank")) return 250;
         if (name.equals("rod_ergin")) return 8000;
@@ -124,7 +126,7 @@ public class FishingMeshesTest {
         // uv v must be the centre of a swatch block (rows 1..7 of 16 px: v = (16 (1 + i/32) + 8) / 512)
         File[] files = dir().listFiles((d, n) -> n.endsWith(".mesh"));
         for (File f : files) {
-            if (f.getName().startsWith("fish_")) continue;   // the fish carry painted textures with their own UVs
+            if (f.getName().startsWith("fish_") || f.getName().startsWith("ship_skin")) continue;   // the fish and the painted ship carry textures with their own UVs
             MeshData m = load(f);
             for (MeshData.Part p : m.parts) {
                 for (int i = 0; i < p.vertexCount; i++) {
