@@ -75,12 +75,12 @@ final class BoatAssets {
             pal.paintInto(px);
             BoatAssets out = new BoatAssets(a, b, px);
             try {   // F-17D: the painted skin, with its own unwrapped meshes; any problem leaves the palette ship as it was
-                MeshData sa, sb;
-                try (InputStream in = ctx.getAssets().open("fishing/meshes/ship_skin.mesh")) { sa = MeshData.read(in); }
-                try (InputStream in = ctx.getAssets().open("fishing/meshes/ship_skin_lod1.mesh")) { sb = MeshData.read(in); }
+                MeshData skinA, skinB;
+                try (InputStream in = ctx.getAssets().open("fishing/meshes/ship_skin.mesh")) { skinA = MeshData.read(in); }
+                try (InputStream in = ctx.getAssets().open("fishing/meshes/ship_skin_lod1.mesh")) { skinB = MeshData.read(in); }
                 int[] hiPx = skinPixels(ctx, "fishing/skin/ship_skin.png", 512), loPx = skinPixels(ctx, "fishing/skin/ship_skin_lod1.png", 256);
                 if (hiPx != null && loPx != null) {
-                    out = new BoatAssets(sa, sb, px);
+                    out = new BoatAssets(skinA, skinB, px);
                     out.skinHi = hiPx;
                     out.skinLo = loPx;
                 }
