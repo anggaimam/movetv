@@ -41,7 +41,7 @@ public final class FishBookScreen implements Scene {
     private final RectF dst = new RectF();
     private final Path star = new Path();
     private Bitmap camera;
-    private float time, burst = -1f;
+    private float time, burst = -1f, confirmT;
     private FishBook book = new FishBook();
     private String back = "levelselect";
     private String gameId = "fishing";
@@ -73,9 +73,17 @@ public final class FishBookScreen implements Scene {
             burst = 0f;
             env.sfx("star");
         }
+        confirmT = 0f;
+        setTiles(false, "back");
+    }
+
+    /** Back, and (top right, out of the way of the cards) the reset: the first press asks, a second press within 5 s empties the book. */
+    private void setTiles(boolean confirm, String focus) {
         List<TileMenu.Tile> tiles = new ArrayList<>();
         tiles.add(RoundButton.back());
-        menu.setTiles(tiles, "back");
+        tiles.add(new TileMenu.Tile("reset", confirm ? "Sure? Press again" : "Reset book", null, confirm ? Theme.PINK : Theme.MUSTARD, null,
+                Stage.W - 480f, 40f, 400f, 120f));
+        menu.setTiles(tiles, focus);
     }
 
     @Override
@@ -86,7 +94,26 @@ public final class FishBookScreen implements Scene {
         time += dt;
         camera = f.camera;
         if (burst >= 0f) burst += dt;
+        if (confirmT > 0f) {
+            confirmT -= dt;
+            if (confirmT <= 0f) setTiles(false, "reset");
+        }
         String sel = menu.update(dt, f);
+        if ("reset".equals(sel)) {
+            if (confirmT > 0f) {   // second press: empty the book
+                if (env.profile != null) env.profile.clearFishBook();
+                book = new FishBook();
+                burst = -1f;
+                confirmT = 0f;
+                env.sfx("back");
+                setTiles(false, "back");
+            } else {
+                confirmT = 5f;
+                env.sfx("select");
+                setTiles(true, "reset");
+            }
+            return;
+        }
         if (f.input.pressed(KeyEvent.KEYCODE_BACK) || "back".equals(sel)) {
             env.sfx("back");
             env.go(back, SceneArgs.of("gameId", gameId));

@@ -303,6 +303,11 @@ public final class Profile {
         prefs.edit().putString("fishBookData", data).putInt("fishBook", mask).apply();
     }
 
+    /** Empties the Fish Book (only the Fish Book screen offers this): the species, their weights and the celebration flag. */
+    public void clearFishBook() {
+        prefs.edit().remove("fishBookData").remove("fishBook").remove("fishBookCelebrated").apply();
+    }
+
     /**
      * @return true once the "all eight fish" celebration has been shown
      */

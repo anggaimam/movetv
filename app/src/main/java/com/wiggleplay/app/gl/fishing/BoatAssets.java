@@ -16,6 +16,8 @@ import java.util.List;
 final class BoatAssets {
     final MeshData ship, lod1;
     final int[] pixels;
+    /** F-17D: the painted skin of the ship (512 near, 256 far) as ARGB pixels; both null when the skin files are missing (the palette colours are used). */
+    int[] skinHi, skinLo;
     /** The fish meshes by file stem (for example {@code fish_pike_mid}). */
     final java.util.Map<String, MeshData> fish = new java.util.HashMap<>();
     /** The lure meshes by file stem (for example {@code lure_spoon}), drawn with the palette texture. */
@@ -72,6 +74,19 @@ final class BoatAssets {
             }
             pal.paintInto(px);
             BoatAssets out = new BoatAssets(a, b, px);
+            try {   // F-17D: the painted skin, with its own unwrapped meshes; any problem leaves the palette ship as it was
+                MeshData sa, sb;
+                try (InputStream in = ctx.getAssets().open("fishing/meshes/ship_skin.mesh")) { sa = MeshData.read(in); }
+                try (InputStream in = ctx.getAssets().open("fishing/meshes/ship_skin_lod1.mesh")) { sb = MeshData.read(in); }
+                int[] hiPx = skinPixels(ctx, "fishing/skin/ship_skin.png", 512), loPx = skinPixels(ctx, "fishing/skin/ship_skin_lod1.png", 256);
+                if (hiPx != null && loPx != null) {
+                    out = new BoatAssets(sa, sb, px);
+                    out.skinHi = hiPx;
+                    out.skinLo = loPx;
+                }
+            } catch (IOException | RuntimeException e) {
+                android.util.Log.w("WigglePlayGL", "ship skin not used: " + e);
+            }
             for (com.wiggleplay.app.games.fishing.logic.Species sp : com.wiggleplay.app.games.fishing.logic.Species.values()) {
                 String tb = com.wiggleplay.app.games.fishing.fish.SpeciesVisuals.texture(sp);
                 if (!out.fishTex.containsKey(tb)) {
@@ -106,6 +121,23 @@ final class BoatAssets {
         } catch (IOException | RuntimeException e) {
             android.util.Log.e("WigglePlayGL", "boat assets: " + e);
             return null;
+        }
+    }
+
+    private static int[] skinPixels(Context ctx, String path, int n) throws IOException {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inScaled = false;
+        o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        try (InputStream in = ctx.getAssets().open(path)) {
+            Bitmap bm = BitmapFactory.decodeStream(in, null, o);
+            if (bm == null) return null;
+            int[] px = null;
+            if (bm.getWidth() == n && bm.getHeight() == n) {
+                px = new int[n * n];
+                bm.getPixels(px, 0, n, 0, 0, n, n);
+            }
+            bm.recycle();
+            return px;
         }
     }
 

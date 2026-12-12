@@ -64,7 +64,7 @@ final class BoatGl {
 
     private final BoatAssets assets;
     private GlMesh hi, lo;
-    private int tex, prog, pprog, rprog, rVp;
+    private int tex, texHi, texLo, prog, pprog, rprog, rVp;
     private int uMvp, uModel, uEye, uFogNear, uFogFar, uTex, uFogColor, uGlow;
     private int pVp, pRight, pUp;
     private final float[][] localHi, localLo, worldHi, worldLo;
@@ -113,6 +113,8 @@ final class BoatGl {
         if (hi != null) hi.invalidate();
         if (lo != null) lo.invalidate();
         tex = 0;
+        texHi = 0;
+        texLo = 0;
         prog = 0;
         pprog = 0;
         rprog = 0;
@@ -141,6 +143,11 @@ final class BoatGl {
         }
         hi.upload();
         lo.upload();
+        if (assets.skinHi != null && assets.skinLo != null) {   // F-17D: the painted skin, a texture each for the near and the far ship
+            texHi = skinTexture(assets.skinHi, 512);
+            texLo = skinTexture(assets.skinLo, 256);
+            return true;
+        }
         int[] t = new int[1];
         GLES20.glGenTextures(1, t, 0);
         tex = t[0];
@@ -158,6 +165,25 @@ final class BoatGl {
         bb.position(0);
         GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, n, n, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, bb);
         return true;
+    }
+
+    private static int skinTexture(int[] px, int n) {
+        int[] t = new int[1];
+        GLES20.glGenTextures(1, t, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, t[0]);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        ByteBuffer bb = ByteBuffer.allocateDirect(n * n * 4).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < n * n; i++) {
+            int c = px[i];
+            bb.put((byte) (c >> 16)).put((byte) (c >> 8)).put((byte) c).put((byte) 255);
+        }
+        bb.position(0);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, n, n, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, bb);
+        GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D);
+        return t[0];
     }
 
     /** @return triangles drawn by the last {@link #drawShip} */
@@ -192,7 +218,7 @@ final class BoatGl {
         GLES20.glUniform1f(uFogFar, look.fogFar);
         GLES20.glUniform3fv(uFogColor, 1, look.horizon, 0);
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texHi != 0 ? (far ? texLo : texHi) : tex);
         GLES20.glUniform1i(uTex, 0);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uCut"), f.boatCut);
         GLES20.glUniform1f(GLES20.glGetUniformLocation(prog, "uEnd"), f.boatEnd);
