@@ -464,6 +464,11 @@ public final class PoseEngine {
     /** Camera thread: no system camera, so try the direct USB (UVC) path. */
     private void startUvcFallback(final int myGen) {
         camState = CAM_STARTING;
+        try {
+            java.io.File d = ctx.getExternalFilesDir(null);
+            if (d != null) { java.io.File f = new java.io.File(d, "usb_log.txt"); if (f.length() > 100000) f.delete(); }
+        } catch (Throwable ignored) { }
+        usbLog("no system camera: starting USB (UVC) fallback, Android " + android.os.Build.VERSION.SDK_INT + " " + android.os.Build.MODEL);
         UvcCamera u;
         try {
             u = new UvcCamera(new UvcCamera.Sink() {
@@ -491,7 +496,9 @@ public final class PoseEngine {
                     final int len = n;
                     b.post(() -> onUvcFrame(len));
                 }
+                @Override public void onLog(String line) { usbLog(line); }
                 @Override public void onMessage(String text, boolean fatal) {
+                    usbLog("message" + (fatal ? " (fatal)" : "") + ": " + text);
                     if (myGen != gen) return;
                     if (fatal) camState = CAM_NONE;
                     status(text);
@@ -501,8 +508,20 @@ public final class PoseEngine {
             u.start();
         } catch (Throwable t) {
             camState = CAM_NONE;
+            usbLog("could not start: " + t);
             status("No camera found. Plug in the USB webcam (close Zoom), then reopen Wiggle Play.");
         }
+    }
+
+    /** Appends one line to usb_log.txt (Android/data/com.wiggleplay.app/files). Only the USB fallback writes it. */
+    private void usbLog(String line) {
+        try {
+            java.io.File d = ctx.getExternalFilesDir(null);
+            if (d == null) return;
+            try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(d, "usb_log.txt"), true)) {
+                w.write(new java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(new java.util.Date()) + " " + line + "\n");
+            }
+        } catch (Throwable ignored) { }
     }
 
     /** Camera thread: split the NV21 picture into the same Y / U / V arrays the normal camera fills. */
@@ -511,6 +530,7 @@ public final class PoseEngine {
             if (camW == 0 || camState != CAM_OK || len < camW * camH * 3 / 2) return;
             int ySize = camW * camH, cSize = ySize / 2;
             camFrames++;
+            if (camFrames == 1 || camFrames % 300 == 0) usbLog("frames " + camFrames + ", ai frames " + aiFrames + ", state " + camState);
             if (fresh) dropped++;
             if (yBuf == null || yBuf.length < ySize) yBuf = new byte[ySize];
             if (uBuf == null || uBuf.length < cSize) uBuf = new byte[cSize];

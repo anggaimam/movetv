@@ -30,6 +30,8 @@ final class UvcCamera {
         void onFrame(ByteBuffer nv21);
         /** Something to tell the player; fatal = the webcam will not work. */
         void onMessage(String text, boolean fatal);
+        /** A line for the USB log file (usb_log.txt). */
+        void onLog(String line);
     }
 
     private static final int WANT_W = 480; // same rule as the normal camera: smallest size at least 480 wide
@@ -48,25 +50,33 @@ final class UvcCamera {
         helper = new CameraHelper();
         helper.setStateCallback(new ICameraHelper.StateCallback() {
             @Override public void onAttach(UsbDevice device) {
-                if (closed || !isVideo(device)) return;
+                if (closed) return;
+                sink.onLog("attach " + describe(device) + " video=" + isVideo(device));
+                if (!isVideo(device)) return;
                 sink.onMessage("USB webcam found. Please allow access.", false);
                 helper.selectDevice(device);
             }
             @Override public void onDeviceOpen(UsbDevice device, boolean isFirstOpen) {
                 if (closed) return;
+                sink.onLog("device open, first=" + isFirstOpen);
                 com.serenegiant.usb.Size best = null;
                 List<com.serenegiant.usb.Size> sizes = helper.getSupportedSizeList();
+                StringBuilder sb = new StringBuilder("sizes:");
+                if (sizes != null) for (com.serenegiant.usb.Size s : sizes) sb.append(' ').append(s.width).append('x').append(s.height);
+                sink.onLog(sb.toString());
                 if (sizes != null) {
                     for (com.serenegiant.usb.Size s : sizes) {
                         if (s.width < WANT_W) continue;
                         if (best == null || s.width * s.height < best.width * best.height) best = s;
                     }
                 }
+                sink.onLog("opening " + (best == null ? "default size" : best.width + "x" + best.height));
                 if (best != null) helper.openCamera(best); else helper.openCamera();
             }
             @Override public void onCameraOpen(UsbDevice device) {
                 if (closed) return;
                 com.serenegiant.usb.Size size = helper.getPreviewSize();
+                sink.onLog("camera open, preview size " + (size == null ? "null" : size.width + "x" + size.height));
                 if (size == null) { sink.onMessage("USB webcam gave no picture size", true); return; }
                 helper.setFrameCallback(new IFrameCallback() {
                     @Override public void onFrame(ByteBuffer frame) {
@@ -79,14 +89,21 @@ final class UvcCamera {
                 surface = new Surface(tex);
                 helper.addSurface(surface, false);
                 helper.startPreview();
+                sink.onLog("preview started");
                 sink.onOpened(size.width, size.height);
             }
-            @Override public void onCameraClose(UsbDevice device) { }
-            @Override public void onDeviceClose(UsbDevice device) { }
+            @Override public void onCameraClose(UsbDevice device) { sink.onLog("camera close"); }
+            @Override public void onDeviceClose(UsbDevice device) { sink.onLog("device close"); }
+            @Override public void onError(UsbDevice device, com.herohan.uvcapp.CameraException e) {
+                sink.onLog("ERROR code=" + e.getCode() + " " + e);
+                if (!closed) sink.onMessage("USB webcam error " + e.getCode() + " (unplug and replug it)", true);
+            }
             @Override public void onDetach(UsbDevice device) {
+                sink.onLog("detach");
                 if (!closed && isVideo(device)) sink.onMessage("Webcam unplugged", true);
             }
             @Override public void onCancel(UsbDevice device) {
+                sink.onLog("permission cancelled");
                 if (!closed) sink.onMessage("USB webcam access was not allowed. Reopen Wiggle Play and choose Allow.", true);
             }
         });
@@ -106,6 +123,14 @@ final class UvcCamera {
         try { if (surface != null) surface.release(); } catch (Throwable ignored) { }
         try { if (tex != null) tex.release(); } catch (Throwable ignored) { }
         surface = null; tex = null;
+    }
+
+    private static String describe(UsbDevice d) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(String.format("%04x:%04x class=%d/%d", d.getVendorId(), d.getProductId(), d.getDeviceClass(), d.getDeviceSubclass()));
+        sb.append(" ifaces=");
+        for (int i = 0; i < d.getInterfaceCount(); i++) sb.append(d.getInterface(i).getInterfaceClass()).append(',');
+        return sb.toString();
     }
 
     /** True for a USB video device: the device itself, or any of its interfaces, is the video class. */
