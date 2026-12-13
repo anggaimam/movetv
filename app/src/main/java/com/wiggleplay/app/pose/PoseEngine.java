@@ -342,6 +342,13 @@ public final class PoseEngine {
                 return;
             }
             CameraCharacteristics cc = manager().getCameraCharacteristics(id);
+            // No external camera in the system list (only built-in ones, like a projector's focus camera):
+            // if a USB webcam is plugged in, use it directly. Fire TV lists the webcam as external, so it never gets here.
+            Integer pickedFacing = cc.get(CameraCharacteristics.LENS_FACING);
+            if (pickedFacing == null || pickedFacing != CameraCharacteristics.LENS_FACING_EXTERNAL) {
+                int usbVideo = logUsbDevices(id, pickedFacing);
+                if (usbVideo > 0) { startUvcFallback(myGen); return; }
+            }
             Integer so = cc.get(CameraCharacteristics.SENSOR_ORIENTATION);
             rot = so == null ? 0 : (((Math.round(so / 90f) * 90) % 360) + 360) % 360;
             Integer facing = cc.get(CameraCharacteristics.LENS_FACING);
@@ -511,6 +518,32 @@ public final class PoseEngine {
             usbLog("could not start: " + t);
             status("No camera found. Plug in the USB webcam (close Zoom), then reopen Wiggle Play.");
         }
+    }
+
+    /** Writes the USB devices to usb_log.txt and returns how many of them are video devices (webcams). */
+    private int logUsbDevices(String pickedId, Integer pickedFacing) {
+        int video = 0;
+        try {
+            android.hardware.usb.UsbManager um = (android.hardware.usb.UsbManager) ctx.getSystemService(Context.USB_SERVICE);
+            StringBuilder sb = new StringBuilder("no external system camera (using id " + pickedId + ", facing " + pickedFacing + "); usb devices:");
+            if (um != null) {
+                for (android.hardware.usb.UsbDevice d : um.getDeviceList().values()) {
+                    boolean v = d.getDeviceClass() == 14 || d.getDeviceClass() == 0xEF;
+                    StringBuilder ifs = new StringBuilder();
+                    for (int i = 0; i < d.getInterfaceCount(); i++) {
+                        int c = d.getInterface(i).getInterfaceClass();
+                        ifs.append(c).append(',');
+                        if (c == 14) v = true;
+                    }
+                    if (v) video++;
+                    sb.append(String.format(" [%04x:%04x class=%d ifaces=%s video=%b]", d.getVendorId(), d.getProductId(), d.getDeviceClass(), ifs, v));
+                }
+            }
+            usbLog(sb.toString());
+        } catch (Throwable t) {
+            usbLog("usb scan failed: " + t);
+        }
+        return video;
     }
 
     /** Appends one line to usb_log.txt (Android/data/com.wiggleplay.app/files). Only the USB fallback writes it. */

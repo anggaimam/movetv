@@ -41,6 +41,7 @@ final class UvcCamera {
     private SurfaceTexture tex;
     private Surface surface;
     private volatile boolean closed = false;
+    private boolean selected = false;
 
     UvcCamera(Sink sink) { this.sink = sink; }
 
@@ -52,7 +53,8 @@ final class UvcCamera {
             @Override public void onAttach(UsbDevice device) {
                 if (closed) return;
                 sink.onLog("attach " + describe(device) + " video=" + isVideo(device));
-                if (!isVideo(device)) return;
+                if (!isVideo(device) || selected) return; // first webcam only
+                selected = true;
                 sink.onMessage("USB webcam found. Please allow access.", false);
                 helper.selectDevice(device);
             }
