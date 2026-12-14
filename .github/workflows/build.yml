@@ -2,7 +2,7 @@ name: Build Wiggle Play APK
 
 on:
   push:
-    branches: [main, master, fishing-fixes-revisit]
+    branches: [main, master]
   workflow_dispatch:
 
 permissions:
@@ -86,6 +86,17 @@ jobs:
         run: |
           ls -l wiggleplay.apk
           $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt dump permissions wiggleplay.apk
+
+      - name: Show APK size and launcher entries
+        run: |
+          ls -l wiggleplay.apk
+          AAPT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/aapt
+          $AAPT dump badging wiggleplay.apk | grep -E "launchable|leanback|banner|application-icon|application:|uses-feature|sdkVersion" || true
+          $AAPT dump xmltree wiggleplay.apk AndroidManifest.xml | grep -E "E: (activity|service|receiver|provider)|intent-filter|android:name|android:icon|android:banner" | head -80
+          unzip -l wiggleplay.apk | sort -k1 -n -r | head -15
+
+      - name: List native libraries in the APK
+        run: unzip -l wiggleplay.apk | grep '\.so' || true
 
       - uses: actions/upload-artifact@v4
         with:
