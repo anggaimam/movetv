@@ -21,8 +21,8 @@
 
     <application
         android:label="Wiggle Play"
-        android:icon="@mipmap/ic_launcher"
-        android:banner="@drawable/banner"
+        android:icon="@mipmap/wp_launcher"
+        android:banner="@drawable/wp_banner"
         android:hardwareAccelerated="true"
         android:largeHeap="true"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">

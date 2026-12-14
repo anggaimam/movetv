@@ -94,6 +94,7 @@ jobs:
           $AAPT dump badging wiggleplay.apk | grep -E "launchable|leanback|banner|application-icon|application:|uses-feature|sdkVersion" || true
           $AAPT dump xmltree wiggleplay.apk AndroidManifest.xml | grep -E "E: (activity|service|receiver|provider)|intent-filter|android:name|android:icon|android:banner" | head -80
           unzip -l wiggleplay.apk | sort -k1 -n -r | head -15
+          $AAPT dump resources wiggleplay.apk | grep -E 'ic_launcher|wp_launcher|wp_banner|/banner' || true
 
       - name: List native libraries in the APK
         run: unzip -l wiggleplay.apk | grep '\.so' || true

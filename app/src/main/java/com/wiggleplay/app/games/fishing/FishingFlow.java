@@ -3,7 +3,7 @@ package com.wiggleplay.app.games.fishing;
 /**
  * F-14: the round of Gone Fishing as a plain state machine (no Android, so it is tested on the desk). The scene tells it what happens (arrived at a
  * spot, tackle chosen, fish hooked, caught, missed) and asks it what comes next (leave the spot, end the round). The round clock waits while the child chooses tackle
- * (the 12 s run on their own) and runs while sailing and fishing; a pause stops everything.
+ * (the tackle time runs on its own) and runs while sailing and fishing; a pause stops everything.
  * <p>
  * A visit ends after a catch, after {@link #MISS_LIMIT} misses in a row, when the school is emptied, or after {@link #SPOT_MAX_S} at the spot;
  * never in the middle of a fight. The round ends when the clock runs out; a fight that is going on may finish for up to {@link #OVERTIME_S} more.
@@ -13,7 +13,7 @@ public final class FishingFlow {
     public enum Phase { SAILING, TACKLE, FISHING, RESULTS }
 
     /** Seconds allowed on the tackle screen before the last tackle is taken. */
-    public static final float TACKLE_S = 12f;
+    public static final float TACKLE_S = 120f;
     /** Seconds at one spot at most. */
     public static final float SPOT_MAX_S = 60f;
     /** Misses in a row that end a visit. */
@@ -70,7 +70,7 @@ public final class FishingFlow {
         visits++;
     }
 
-    /** @return true when the 12 s are used up and the scene should take the last tackle for the child */
+    /** @return true when the tackle time (2 minutes) is used up and the scene should take the last tackle for the child */
     public boolean tackleTimeUp() {
         return phase == Phase.TACKLE && tackleT >= TACKLE_S;
     }
@@ -138,7 +138,7 @@ public final class FishingFlow {
     public float clock() { return clock; }
     /** @return seconds left on the round clock (never below 0) */
     public float left() { return Math.max(0f, roundS - clock); }
-    /** @return seconds left of the 12 s for tackle */
+    /** @return seconds left for tackle */
     public float tackleLeft() { return Math.max(0f, TACKLE_S - tackleT); }
     /** @return seconds spent fishing at this spot */
     public float visitTime() { return visitT; }

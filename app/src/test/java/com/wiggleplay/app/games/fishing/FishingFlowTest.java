@@ -132,10 +132,10 @@ public class FishingFlowTest {
         f.arrive();
         f.tick(3f);
         assertEquals(4f, f.clock(), 0.001f);
-        assertEquals(9f, f.tackleLeft(), 0.001f);
+        assertEquals(FishingFlow.TACKLE_S - 3f, f.tackleLeft(), 0.001f);
         f.setPaused(true);
         f.tick(100f);
-        assertEquals(9f, f.tackleLeft(), 0.001f);
+        assertEquals(FishingFlow.TACKLE_S - 3f, f.tackleLeft(), 0.001f);
     }
 
     @Test

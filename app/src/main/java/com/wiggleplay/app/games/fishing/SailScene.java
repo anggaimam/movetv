@@ -1003,9 +1003,10 @@ public final class SailScene implements Scene {
         if (inTackle) {
             tackle.draw(c);
             int left = (int) Math.ceil(flow.tackleLeft());
-            fill.setColor(left <= 3 ? 0xFFE0452F : Theme.INK);
-            c.drawCircle(Stage.W - 90f, Stage.H - 90f, 56f, fill);
-            Theme.drawCentered(c, Integer.toString(left), Stage.W - 90f, Stage.H - 68f, 64f, 0xFFFFFFFF);
+            fill.setColor(left <= 10 ? 0xFFE0452F : Theme.INK);
+            c.drawCircle(Stage.W - 100f, Stage.H - 100f, 70f, fill);
+            String t = left >= 60 ? (left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60) : Integer.toString(left);
+            Theme.drawCentered(c, t, Stage.W - 100f, Stage.H - 78f, left >= 60 ? 52f : 64f, 0xFFFFFFFF);
             return;
         }
         if (approach.firstPerson() && visitOn) {
