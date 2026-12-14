@@ -39,8 +39,8 @@ public class FightModelTest {
             worstM = Math.max(worstM, snapTime(s, Difficulty.MEDIUM, FightTuning.TICKET, 0.5f));
             worstH = Math.max(worstH, snapTime(s, Difficulty.HARD, FightTuning.TICKET, 0.5f));
         }
-        assertTrue("Medium snap at " + worstM, worstM <= 5.5f);
-        assertTrue("Hard snap at " + worstH, worstH <= 3.6f);
+        assertTrue("Medium snap at " + worstM, worstM <= 5.5f + FightModel.START_GRACE_S);
+        assertTrue("Hard snap at " + worstH, worstH <= 3.6f + FightModel.START_GRACE_S);
         System.out.println("[F-10] off-target snap worst: Medium " + worstM + " s, Hard " + worstH + " s");
     }
 
@@ -52,8 +52,8 @@ public class FightModelTest {
             worstM = Math.max(worstM, snapTime(s, Difficulty.MEDIUM, FightTuning.LAB, 0.8f));
             worstH = Math.max(worstH, snapTime(s, Difficulty.HARD, FightTuning.LAB, 0.8f));
         }
-        assertTrue("Medium " + worstM, worstM <= 5.5f);
-        assertTrue("Hard " + worstH, worstH <= 3.6f);
+        assertTrue("Medium " + worstM, worstM <= 5.5f + FightModel.START_GRACE_S);
+        assertTrue("Hard " + worstH, worstH <= 3.6f + FightModel.START_GRACE_S);
         System.out.println("[F-10] lab-tuning off-target (0.8) snap worst: Medium " + worstM + " s, Hard " + worstH + " s");
     }
 
@@ -188,5 +188,17 @@ public class FightModelTest {
                 if (a.result() != FightModel.Result.RUNNING) break;
             }
         }
+    }
+
+    @Test
+    public void lineStaysCalmDuringTheStartGraceUntilTheAimMeetsTheFish() {
+        FightModel f = new FightModel(new java.util.Random(3));
+        f.start(Difficulty.HARD, Rod.TRAIL, Species.WALLEYE, 8, FightTuning.LAB);
+        float far = f.fishPos() > 0f ? -1f : 1f;   // aim well away from the fish
+        float t0 = f.tension();
+        for (float t = 0f; t < FightModel.START_GRACE_S - 0.2f; t += 1f / 60f) f.update(1f / 60f, far);
+        assertEquals(t0, f.tension(), 0.001f);
+        for (int i = 0; i < 120; i++) f.update(1f / 60f, far);
+        assertTrue(f.tension() > t0);
     }
 }

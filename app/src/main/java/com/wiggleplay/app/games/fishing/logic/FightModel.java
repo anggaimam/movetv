@@ -14,6 +14,8 @@ public final class FightModel {
 
     private static final float START_TENSION = 0.3f, FALL = 0.5f, STALL_RISE = 0.2f, STALL_AFTER_S = 2.0f;
     private static final float RED_DECAY = 0.5f, FULL = 0.999f;
+    /** F-15: after the hook the child needs a moment to raise the pointing hand; until the aim has met the fish once, the line stays calm for this long. */
+    public static final float START_GRACE_S = 2.5f;
     private static final float TIMEOUT_S = 25f, TIMEOUT_QUIET_S = 4f, QUIET_ESCAPE_S = 10f, QUIET_ESCAPE_EASY_S = 15f;
 
     private final FishAI ai;
@@ -22,7 +24,7 @@ public final class FightModel {
     private float zoneBase, snapS;
     private int cyclesNeeded = 8, cycles;
     private float progress, tension, redTime, fishPos, lastAim, noCycleT, sinceProgress, fightT;
-    private boolean on;
+    private boolean on, engaged;
     private Result result = Result.RUNNING;
 
     /** @param rnd the seeded random */
@@ -55,6 +57,7 @@ public final class FightModel {
         sinceProgress = 0f;
         fightT = 0f;
         on = false;
+        engaged = false;
         result = Result.RUNNING;
     }
 
@@ -99,8 +102,12 @@ public final class FightModel {
             }
         }
         on = Math.abs(aim - fishPos) <= zone();
-        if (on) tension -= FALL * dt;
-        else tension += diff.tensionRise * dt;
+        if (on) {
+            engaged = true;
+            tension -= FALL * dt;
+        } else if (engaged || fightT > START_GRACE_S) {
+            tension += diff.tensionRise * dt;
+        }
         if (noCycleT > STALL_AFTER_S) tension += STALL_RISE * dt;
         if (tension < 0f) tension = 0f;
         if (tension > 1f) tension = 1f;

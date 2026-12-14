@@ -82,10 +82,13 @@ public final class FishLog {
     }
 
     /** Closes the fight on-zone figure for the fight that just ended and writes it. */
-    public void endFight(String how) {
+    public void endFight(String how) { endFight(how, -1, -1); }
+
+    /** As {@link #endFight(String)} with the cranks counted and needed (-1 = unknown). */
+    public void endFight(String how, int cycles, int needed) {
         if (!open || fightT <= 0f) return;
         float pct = fightT > 0f ? 100f * fightOn / fightT : 0f;
-        line(String.format(Locale.US, "fight end %s %.1fs on-zone %.0f%%", how, fightT, pct));
+        line(String.format(Locale.US, "fight end %s %.1fs on-zone %.0f%%", how, fightT, pct) + (cycles >= 0 ? " cranks " + cycles + "/" + needed : ""));
         fightT = fightOn = 0f;
     }
 

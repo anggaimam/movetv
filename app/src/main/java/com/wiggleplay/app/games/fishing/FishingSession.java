@@ -477,7 +477,7 @@ final class FishingSession implements FishingEvents {
         if (why == Miss.NO_PULL) log.event("nopull", "");
         else if (why == Miss.STALL) {
             log.event("escape", "stall");
-            log.endFight("escaped");
+            log.endFight("escaped", logic.fight().cycles(), logic.fight().cyclesNeeded());
         } else if (why == Miss.SNAG_CUT) log.event("snagcut", "");
         lostT = 2.4f;
         pull.disarm();
@@ -488,13 +488,13 @@ final class FishingSession implements FishingEvents {
     public void onSnap() {
         snapT = 1f;
         log.event("snap", "");
-        log.endFight("snapped");
+        log.endFight("snapped", logic.fight().cycles(), logic.fight().cyclesNeeded());
     }
 
     @Override
     public void onCatch(Catch c) {
         log.event("catch", c.species + String.format(java.util.Locale.US, " %.2fkg", c.weightKg));
-        log.endFight("landed");
+        log.endFight("landed", logic.fight().cycles(), logic.fight().cyclesNeeded());
         lastCatch = c;
         shownCatch = c;
         catchShown = 3f;
