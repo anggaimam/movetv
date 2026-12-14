@@ -55,7 +55,7 @@ final class FishingSession implements FishingEvents {
     private final float[] proj = new float[16], view = new float[16], vp = new float[16];
     private final float[] eye = new float[3], target = new float[3], up = {0f, 1f, 0f}, tmp = new float[3];
     private float lookYaw, eyeX, eyeY, eyeZ, clock, lockUntil;
-    private float biteFlash, hookFlash, catchShown, splashT, nibbleT, tooSoonT, lostT, snapT, keyCrankT, castT;
+    private float biteFlash, hookFlash, catchShown, splashT, nibbleT, tooSoonT, noLureT, lostT, snapT, keyCrankT, castT;
     private Catch lastCatch, shownCatch;
     private Miss lastMiss;
     private boolean snagged;
@@ -98,6 +98,7 @@ final class FishingSession implements FishingEvents {
      * @param lure chosen lure
      */
     void begin(Difficulty d, SpotPlanner.Spot spot, Pov pov, Rod rod, Lure lure) {
+        noLureT = 0f;
         diff = d;
         rodC = rod;
         lureC = lure;
@@ -223,6 +224,7 @@ final class FishingSession implements FishingEvents {
         splashT = Math.max(0f, splashT - dt);
         nibbleT = Math.max(0f, nibbleT - dt);
         tooSoonT = Math.max(0f, tooSoonT - dt);
+        noLureT = Math.max(0f, noLureT - dt);
         lostT = Math.max(0f, lostT - dt);
         snapT = Math.max(0f, snapT - dt);
         leap = Math.max(0f, leap - dt);
@@ -449,6 +451,12 @@ final class FishingSession implements FishingEvents {
     }
 
     @Override
+    public void onNotInterested() {
+        noLureT = 10f;
+        log.event("nolure", "no fish at this spot like this lure");
+    }
+
+    @Override
     public void onTooSoon() {
         tooSoonT = 0.5f;
         log.event("toosoon", "");
@@ -513,6 +521,8 @@ final class FishingSession implements FishingEvents {
     float splashT() { return splashT; }
     float nibbleT() { return nibbleT; }
     float tooSoonT() { return tooSoonT; }
+    /** @return seconds left to show "no fish here like this lure" */
+    float noLureT() { return noLureT; }
     float lostT() { return lostT; }
     Miss lastMiss() { return lastMiss; }
     float snapT() { return snapT; }

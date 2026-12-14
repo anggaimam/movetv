@@ -53,6 +53,8 @@ import java.util.Random;
 public final class SailScene implements Scene {
     private static final String TAG = "WigglePlayGL";
     /** How close the boat must be to a fishing spot for the distance finder (pin and arrow) to show, and the least seconds of the load screen. */
+    /** A fished spot opens again when the boat is this far from it. */
+    private static final float REVISIT_M = 120f;
     private static final float FINDER_M = 250f, LOAD_MIN_S = 2.5f;
     private static final float ROUND_S = 480f;
     private static final int SHORE_RUNS = 20;
@@ -874,6 +876,16 @@ public final class SailScene implements Scene {
         float near = 1e9f;
         for (SpotPlanner.Spot sp : plan.spots) {
             if (!sp.visited) near = Math.min(near, (float) Math.hypot(sp.x - boat.x(), sp.z - boat.z()));
+        }
+        // a fished spot opens again once the boat has sailed away from it, so it can be fished again later
+        if (before == ApproachController.Phase.SAIL) {
+            for (SpotPlanner.Spot sp : plan.spots) {
+                if (sp.visited && Math.hypot(sp.homeX - boat.x(), sp.homeZ - boat.z()) > REVISIT_M) {
+                    sp.visited = false;
+                    sp.x = sp.homeX;
+                    sp.z = sp.homeZ;
+                }
+            }
         }
         if (before == ApproachController.Phase.SAIL) boat.setSpeedScale(near < 45f ? 0.5f : 1f);
         approach.update(dt, boat.x(), boat.z(), boat.speed());

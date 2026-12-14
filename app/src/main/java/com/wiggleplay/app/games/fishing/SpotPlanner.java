@@ -45,6 +45,10 @@ public final class SpotPlanner {
         public int bigSpecies;
         /** True once fished (its clues stop). */
         public boolean visited;
+        /** True once fished at least once this round (stays; the chart shows it). */
+        public boolean fished;
+        /** Where the spot really is (the school is moved in front of the child while fishing; this is where the spot returns to). */
+        public float homeX, homeZ;
 
         public boolean isPier() {
             return "PIER".equals(type);
@@ -252,6 +256,8 @@ public final class SpotPlanner {
         s.type = c.type;
         s.x = c.x;
         s.z = c.z;
+        s.homeX = c.x;
+        s.homeZ = c.z;
         s.radius = c.radius;
         s.depth = c.depth;
         Species[] pool = speciesFor(c.type);

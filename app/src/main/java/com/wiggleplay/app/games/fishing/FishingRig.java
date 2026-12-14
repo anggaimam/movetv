@@ -32,7 +32,7 @@ public final class FishingRig {
     }
 
     public static final Model[] MODELS = {
-        new Model("rod_head", "rod_head_crank", new float[] {-0.004f, 0.083f, 1.547f}, new float[] {0f, 0.10f, -0.26f}, new float[] {0.028f, 0.009f, 0.097f}, 0.95f),
+        new Model("rod_head", "rod_head_crank", new float[] {-0.004f, 0.083f, 1.547f}, new float[] {0f, 0.10f, -0.26f}, new float[] {0.13f, 0.072f, 0.002f}, 0.95f),
         new Model("rod_ergin", "rod_ergin_crank", new float[] {-0.021f, 0.122f, 1.682f}, new float[] {-0.02f, 0.135f, -0.15f}, new float[] {0.031f, 0.018f, -0.086f}, 0.9f),
         new Model("rod", "rod_crank", new float[] {0f, 0.01f, 1.63f}, new float[] {0f, 0f, -0.13f}, new float[] {0.05f, 0.03f, -0.03f}, 1.0f),
     };

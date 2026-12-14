@@ -166,6 +166,9 @@ final class FishingHud {
             rect.set(Stage.W / 2f - 220f, 990f, Stage.W / 2f - 220f + 440f * at, 1020f);
             c.drawRoundRect(rect, 15f, 15f, fill);
         }
+        if (s.noLureT() > 0f && (st == FishingState.LURING || st == FishingState.NIBBLE)) {
+            Theme.drawBanner(c, "No fish here like this lure. Sail on and try another one!", Stage.W / 2f, 800f, 48f, 0xF0F3C9C0, Theme.INK);
+        }
         if (s.tooSoonT() > 0f) Theme.drawBanner(c, "Wait for the bite", Stage.W / 2f, 800f, 50f, 0xE6F3EBDD, Theme.INK);
         if (s.snagged()) Theme.drawBanner(c, "Snagged! Wiggle it free!", Stage.W / 2f, 800f, 56f, 0xE6F3EBDD, Theme.INK);
 

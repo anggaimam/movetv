@@ -95,7 +95,10 @@ public final class ApproachController {
     /** Called when the fishing at the active spot is over: marks it visited and lifts the anchor. */
     public void finishFishing() {
         if (phase != Phase.FISH) return;
-        if (active >= 0) spots.get(active).visited = true;
+        if (active >= 0) {
+            spots.get(active).visited = true;
+            spots.get(active).fished = true;
+        }
         next(Phase.LIFT);
     }
 

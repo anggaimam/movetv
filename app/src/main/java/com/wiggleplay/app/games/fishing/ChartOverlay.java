@@ -99,8 +99,8 @@ final class ChartOverlay {
         c.drawCircle(fx, fy, 6f, fill);
         // fished spots
         for (SpotPlanner.Spot sp : spots) {
-            if (!sp.visited) continue;
-            float x = cx + (sp.x - boatX) * s, y = cy + (sp.z - boatZ) * s;
+            if (!sp.fished) continue;
+            float x = cx + (sp.homeX - boatX) * s, y = cy + (sp.homeZ - boatZ) * s;
             fill.setColor(0xFF4CD964);
             c.drawCircle(x, y, 8f, fill);
             line.setColor(0xFFFFFFFF);
