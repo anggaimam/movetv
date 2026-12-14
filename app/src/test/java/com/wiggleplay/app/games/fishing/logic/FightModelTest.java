@@ -194,7 +194,7 @@ public class FightModelTest {
     public void lineStaysCalmDuringTheStartGraceUntilTheAimMeetsTheFish() {
         FightModel f = new FightModel(new java.util.Random(3));
         f.start(Difficulty.HARD, Rod.TRAIL, Species.WALLEYE, 8, FightTuning.LAB);
-        float far = f.fishPos() > 0f ? -1f : 1f;   // aim well away from the fish
+        float far = 5f;   // the aim is nowhere near any fish position
         float t0 = f.tension();
         for (float t = 0f; t < FightModel.START_GRACE_S - 0.2f; t += 1f / 60f) f.update(1f / 60f, far);
         assertEquals(t0, f.tension(), 0.001f);
