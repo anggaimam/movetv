@@ -17,12 +17,12 @@ public class FishingFlowTest {
     }
 
     @Test
-    public void tackleAutoPicksAfterTwelveSeconds() {
+    public void tackleAutoPicksAfterTwoMinutes() {
         FishingFlow f = new FishingFlow(180f);
         f.start();
         f.arrive();
         assertEquals(FishingFlow.Phase.TACKLE, f.phase());
-        f.tick(11.9f);
+        f.tick(FishingFlow.TACKLE_S - 0.1f);
         assertFalse(f.tackleTimeUp());
         f.tick(0.2f);
         assertTrue(f.tackleTimeUp());
