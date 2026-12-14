@@ -2,7 +2,7 @@ name: Build Wiggle Play APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, fishing-fixes-revisit]
   workflow_dispatch:
 
 permissions:
@@ -95,6 +95,7 @@ jobs:
       # Fixed link for Downloader:
       # https://github.com/<you>/<repo>/releases/latest/download/wiggleplay.apk
       - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
         with:
           tag_name: build-${{ github.run_number }}
           name: Wiggle Play build ${{ github.run_number }}
