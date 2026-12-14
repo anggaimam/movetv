@@ -108,7 +108,7 @@ public final class FightModel {
         } else if (engaged || fightT > START_GRACE_S) {
             tension += diff.tensionRise * dt;
         }
-        if (noCycleT > STALL_AFTER_S) tension += STALL_RISE * dt;
+        if (noCycleT > STALL_AFTER_S && (engaged || fightT > START_GRACE_S)) tension += STALL_RISE * dt;
         if (tension < 0f) tension = 0f;
         if (tension > 1f) tension = 1f;
         if (tension >= FULL) {
