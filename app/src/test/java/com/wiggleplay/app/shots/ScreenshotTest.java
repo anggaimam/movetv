@@ -267,7 +267,7 @@ public class ScreenshotTest {
     public void afloatRulesHard() throws Exception { afloat("afloat_rules_3", 3, 75, true); }
 
     @Test
-    public void afloatToss() throws Exception { afloat("afloat_toss", 1, 62, false); }
+    public void afloatToss() throws Exception { afloat("afloat_toss", 1, 262, false); afloat("afloat_toss_b", 1, 232, false); }
 
     @Test
     public void afloatPlayEasy() throws Exception { afloat("afloat_play_1", 1, 330, false); }

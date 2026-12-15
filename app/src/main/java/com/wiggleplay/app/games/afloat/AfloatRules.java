@@ -69,12 +69,15 @@ final class AfloatRules implements Hud.RulesPainter {
             r.set(px, TOP, px + PW, TOP + PH);
             c.drawRoundRect(r, 36f, 36f, fill);
             float cx = px + PW / 2f;
+            c.save();
+            c.clipRect(px + 8f, TOP + 8f, px + PW - 8f, TOP + PH - 8f);
             switch (i) {
                 case 0: afloat(c, cx); break;
                 case 1: floor(c, cx); break;
                 case 2: whirl(c, cx); break;
                 default: combo(c, cx); break;
             }
+            c.restore();
         }
     }
 
@@ -136,13 +139,13 @@ final class AfloatRules implements Hud.RulesPainter {
         float wx = cx + 20f, wy = TOP + 180f;
         c.save();
         c.translate(wx, wy);
-        c.scale(0.8f, 0.8f);
+        c.scale(0.55f, 0.55f);
         AfloatArt.whirl(c, 0f, 0f, 5f, 99f, 0f, 1, t);
         c.restore();
         float k = Ease.inOutCubic(Math.max(0f, Math.min(1f, lt / 2.0f)));
         float ang = -0.6f + k * 5f;
-        float rad = 135f * (1f - k);
-        float ox = wx + (float) Math.cos(ang) * rad - (1f - k) * 40f, oy = wy + (float) Math.sin(ang) * rad * 0.7f;
+        float rad = 100f * (1f - k);
+        float ox = wx + (float) Math.cos(ang) * rad - (1f - k) * 30f, oy = wy + (float) Math.sin(ang) * rad * 0.7f;
         if (lt < 2.2f) {
             AfloatArt.drawObject(c, AfloatLogic.COIN, ox, oy, 40f * (1f - 0.3f * k), ang, 1f);
         } else {
