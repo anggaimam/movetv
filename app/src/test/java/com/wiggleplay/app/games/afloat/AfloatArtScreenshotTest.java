@@ -27,7 +27,7 @@ import java.io.File;
 @Config(sdk = 34)
 public class AfloatArtScreenshotTest {
 
-    private static final String[] NAMES = {"Pearl", "Boat", "Starfish", "Duck", "Chest"};
+    private static final String[] NAMES = {"Shell", "Starfish", "Pearl", "Coin", "Boot", "Chest", "Anchor"};
 
     /** A scene that only draws the sheet. */
     private static final class Sheet implements Scene {
@@ -48,31 +48,33 @@ public class AfloatArtScreenshotTest {
         public void draw(Canvas c) {
             BubbleArt.water(c, null);
             scenery.draw(c, false);
-            AfloatArt.light(c, t);
-            // the five toys at the Easy size, with their names
-            for (int i = 0; i < 5; i++) {
-                float x = 220f + i * 300f;
-                AfloatArt.drawObject(c, i, x, 520f, 110f, i == 1 ? 0.15f : 0f, 1f);
-                Theme.drawCentered(c, NAMES[i], x, 690f, 44f, 0xFFFFFFFF);
+            AfloatArt.sky(c, t);
+            // the boat in its four phases (the crew's toss)
+            AfloatArt.boat(c, 170f, 1, AfloatLogic.IDLE, 0f, AfloatLogic.COIN, t);
+            AfloatArt.boat(c, 560f, 1, AfloatLogic.MOVE, 0.3f, AfloatLogic.BOOT, t);
+            AfloatArt.boat(c, 950f, 1, AfloatLogic.WINDUP, 0.12f, AfloatLogic.CHEST, t);
+            AfloatArt.boat(c, 1340f, 1, AfloatLogic.WINDUP, 0.40f, AfloatLogic.CHEST, t);
+            AfloatArt.boat(c, 1730f, -1, AfloatLogic.RECOVER, 0.10f, AfloatLogic.CHEST, t);
+            AfloatArt.waterFront(c, t);
+            // the seven things that sink, at their real sizes
+            for (int i = 0; i < 7; i++) {
+                float x = 140f + i * 260f;
+                AfloatArt.drawObject(c, i, x, 380f, AfloatLogic.RADIUS[i], i == 4 ? 0.1f : 0f, 1f);
+                Theme.drawCentered(c, NAMES[i], x, 500f, 40f, 0xFFFFFFFF);
             }
-            // smaller sizes: Medium and Hard
-            AfloatArt.drawObject(c, AfloatLogic.DUCK, 330f, 810f, 85f, 0f, 1f);
-            AfloatArt.drawObject(c, AfloatLogic.DUCK, 520f, 810f, 70f, 0f, 1f);
-            // a duck popping in, and one resting on the floor inside the lifting bubble
-            AfloatArt.drawObject(c, AfloatLogic.PEARL, 720f, 810f, 85f, 0f, 0.55f);
-            AfloatArt.liftBubble(c, 940f, 875f, 100f, 0.8f, t);
-            AfloatArt.drawObject(c, AfloatLogic.STARFISH, 940f, 875f, 100f, 0f, 1f);
-            // the glowing ring, the splash and the meter
-            AfloatArt.ring(c, 1500f, 400f, 95f, 1f, 9f, t);
-            AfloatArt.splash(c, 1300f, 0.3f);
-            AfloatArt.meter(c, 0.55f, AfloatLogic.BOAT, t);
-            // the tile cover, still and at a small size
+            AfloatArt.whirl(c, 330f, 740f, 5f, 10f, 0f, 1, t);
+            AfloatArt.whirl(c, 780f, 740f, 5f, 10f, 0.3f, 2, t);
+            AfloatArt.splash(c, 1150f, 0.3f);
+            // a crab walking and a crab pushing a boot
+            AfloatArt.crab(c, 1050f, 985f + 22f, -1f, AfloatLogic.WALK, t);
+            AfloatArt.drawObject(c, AfloatLogic.BOOT, 1330f, 985f - 76f, 76f, 0.1f, 1f);
+            AfloatArt.crab(c, 1470f, 985f + 22f, -1f, AfloatLogic.PUSH, t);
             c.save();
-            c.translate(1380f, 640f);
+            c.translate(1560f, 620f);
             AfloatArt.cover(c, 330, 330);
             c.restore();
             c.save();
-            c.translate(1720f, 700f);
+            c.translate(1760f, 380f);
             AfloatArt.cover(c, 150, 150);
             c.restore();
         }

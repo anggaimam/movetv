@@ -11,16 +11,16 @@ import com.wiggleplay.app.games.common.Hud;
 import com.wiggleplay.app.ui.Theme;
 
 /**
- * The "how to play" pictures of Keepy Uppy, readable without words: a fish pushes the sinking toy up, a toy that
- * reaches the light splashes and is worth 10, a toy floating through a glowing ring is worth 5, and (Medium and Hard)
- * the blue fish (left hand) and the red fish (right hand) take turns to build a combo. Three or four animated
- * panels. No allocation per frame.
+ * The "how to play" pictures of Keepy Uppy, readable without words: a fish pushes the sinking thing up and it earns
+ * a point every little while it stays afloat; a thing that touches the sea floor costs points and a crab shoves it
+ * away; the whirlpool pulls things in for a bonus; (Medium and Hard) the blue fish (left hand) and the red fish
+ * (right hand) take turns to build a combo. Three or four animated panels. No allocation per frame.
  */
 final class AfloatRules implements Hud.RulesPainter {
 
-    private static final float PW = 400f, GAP = 30f, TOP = 470f, PH = 340f, LOOP = 3.2f, STEP = 0.8f;
+    private static final float PW = 400f, GAP = 30f, TOP = 470f, PH = 340f, LOOP = 3.6f, STEP = 0.8f;
     private static final String[] COMBO = {"x1", "x1", "x2", "x3", "x4"};
-    private static final int GOLD = 0xFFE0A100;
+    private static final int GOLD = 0xFFE0A100, RED = 0xFFD8403A;
 
     private final int level;
     private final int panels;
@@ -51,8 +51,8 @@ final class AfloatRules implements Hud.RulesPainter {
 
     @Override
     public String speech() {
-        if (level == 1) return "Keep it afloat! Touch the toy with your hands to push it up. Float it to the light and through the glowing rings!";
-        return "Keep it afloat! Touch the toy to push it up. Use your left hand, then your right hand, to build a combo. Float it to the light and through the rings!";
+        if (level == 1) return "Keep it afloat! The boat throws a treasure in the sea. Touch it with your hands so it does not sink. The longer it floats, the more points. Do not let it reach the sand!";
+        return "Keep it afloat! The boat throws treasures in the sea. Touch them so they do not sink. The longer they float, the more points. Use your left hand, then your right hand, to build a combo. Do not let them reach the sand!";
     }
 
     @Override
@@ -70,72 +70,86 @@ final class AfloatRules implements Hud.RulesPainter {
             c.drawRoundRect(r, 36f, 36f, fill);
             float cx = px + PW / 2f;
             switch (i) {
-                case 0: push(c, cx); break;
-                case 1: light(c, cx); break;
-                case 2: ring(c, cx); break;
+                case 0: afloat(c, cx); break;
+                case 1: floor(c, cx); break;
+                case 2: whirl(c, cx); break;
                 default: combo(c, cx); break;
             }
         }
     }
 
-    /** A fish swims under the sinking toy and pushes it up. */
-    private void push(Canvas c, float cx) {
+    /** A fish pushes the sinking thing up, and each little while afloat is a point. */
+    private void afloat(Canvas c, float cx) {
         float lt = t % LOOP;
-        float base = TOP + 105f;
-        float y = lt < 1.0f ? base + 75f * lt : base + 75f - 150f * Ease.outCubic(Math.min(1f, (lt - 1.0f) / 1.2f));
-        AfloatArt.drawObject(c, AfloatLogic.DUCK, cx, y, 56f, 0.08f * (float) Math.sin(t * 3f), 1f);
-        float k = Ease.outCubic(Math.max(0f, Math.min(1f, (lt - 0.1f) / 0.9f)));
-        float fy = base + 75f + 100f - (lt > 1.0f ? 60f * Math.min(1f, (lt - 1.0f) / 0.4f) * (1f - Math.min(1f, (lt - 1.4f) / 0.8f)) : 0f);
+        float base = TOP + 110f;
+        float y = lt < 1.2f ? base + 70f * (lt / 1.2f) : base + 70f - 120f * Ease.outCubic(Math.min(1f, (lt - 1.2f) / 1.0f));
+        AfloatArt.drawObject(c, AfloatLogic.STARFISH, cx, y, 54f, 0.08f * (float) Math.sin(t * 3f), 1f);
+        float k = Ease.outCubic(Math.max(0f, Math.min(1f, (lt - 0.1f) / 1.0f)));
+        float fy = base + 70f + 110f - (lt > 1.2f ? 60f * Math.min(1f, (lt - 1.2f) / 0.4f) * (1f - Math.min(1f, (lt - 1.6f) / 0.8f)) : 0f);
         BubbleArt.drawFish(c, cx - 170f + 140f * k, fy, true, Theme.P1, BubbleArt.FIN_NEUTRAL, t, 0.8f);
-        if (lt > 1.0f) {
-            float a = Math.min(1f, (lt - 1.0f) / 0.3f) * (lt > 2.6f ? Math.max(0f, (3.2f - lt) / 0.6f) : 1f);
-            line.setColor(0xFF2F8FA3);
-            line.setAlpha((int) (255 * a));
-            line.setStrokeWidth(10f);
-            c.drawLine(cx + 120f, TOP + 250f, cx + 120f, TOP + 160f, line);
-            c.drawLine(cx + 120f, TOP + 160f, cx + 98f, TOP + 186f, line);
-            c.drawLine(cx + 120f, TOP + 160f, cx + 142f, TOP + 186f, line);
-            line.setAlpha(255);
-        }
-    }
-
-    /** The toy rises to the light, splashes, and is worth 10. */
-    private void light(Canvas c, float cx) {
-        float lt = t % LOOP;
-        float left = cx - PW / 2f + 30f, right = cx + PW / 2f - 30f;
-        fill.setColor(0x55FFE066);
-        r.set(left - 10f, TOP + 14f, right + 10f, TOP + 70f);
-        c.drawRoundRect(r, 24f, 24f, fill);
-        fill.setColor(0xFFFFD04D);
-        c.drawCircle(cx + 130f, TOP + 56f, 26f, fill);
-        line.setColor(0xFF4FB8D4);
+        // a clock, with +1 each time it ticks round
+        float ccx = cx + 125f, ccy = TOP + 68f;
+        line.setColor(0xFF2F8FA3);
         line.setStrokeWidth(7f);
-        c.drawLine(left, TOP + 78f, right, TOP + 78f, line);
-        float from = TOP + PH - 80f, to = TOP + 128f;
-        float k = Ease.outCubic(Math.min(1f, lt / 1.8f));
-        if (lt < 1.8f) {
-            AfloatArt.drawObject(c, AfloatLogic.STARFISH, cx - 30f, from + (to - from) * k, 50f, 0.2f * (float) Math.sin(t * 2f), 1f);
+        c.drawCircle(ccx, ccy, 30f, line);
+        double a = -Math.PI / 2 + (t % 2f) / 2f * Math.PI * 2.0;
+        c.drawLine(ccx, ccy, ccx + (float) Math.cos(a) * 22f, ccy + (float) Math.sin(a) * 22f, line);
+        float tick = t % 2f;
+        if (tick < 0.8f) Theme.drawCentered(c, "+1", ccx, ccy + 90f - 30f * (tick / 0.8f), 58f, GOLD);
+    }
+
+    /** A thing that touches the sand costs points; a crab shoves it away. */
+    private void floor(Canvas c, float cx) {
+        float lt = t % LOOP;
+        float sandY = TOP + PH - 56f;
+        fill.setColor(0xFFE9D3A0);
+        r.set(cx - PW / 2f + 14f, sandY, cx + PW / 2f - 14f, TOP + PH - 14f);
+        c.drawRoundRect(r, 20f, 20f, fill);
+        float ox = cx - 6f;
+        float oy, ox2 = ox;
+        if (lt < 1.0f) {
+            oy = TOP + 80f + (sandY - 50f - TOP - 80f) * Ease.inOutCubic(lt / 1.0f);
         } else {
-            float s = Math.min(1f, (lt - 1.8f) / 0.5f);
-            AfloatArt.splash(c, cx - 30f, Math.min(1f, (lt - 1.8f) / 1.2f) * 0.8f);
-            Theme.drawCentered(c, "+10", cx - 30f, TOP + 200f + 20f * (1f - s), 76f, GOLD);
-            if (lt > 2.6f) {
-                float g = (lt - 2.6f) / 0.6f;
-                AfloatArt.drawObject(c, AfloatLogic.PEARL, cx + 100f, TOP + PH - 70f, 40f, 0f, Math.min(1f, g));
-            }
+            oy = sandY - 50f;
+        }
+        float crabX = cx + 190f - 115f * Ease.inOutCubic(Math.max(0f, Math.min(1f, (lt - 1.2f) / 0.8f)));
+        if (lt > 2.0f) {
+            float push = (lt - 2.0f) / 1.4f;
+            crabX = cx + 75f - 230f * push;
+            ox2 = crabX - 81f;
+        }
+        AfloatArt.drawObject(c, AfloatLogic.BOOT, ox2, oy, 48f, 0f, 1f);
+        c.save();
+        c.translate(crabX, sandY + 18f);
+        c.scale(0.6f, 0.6f);
+        AfloatArt.crab(c, 0f, 0f, -1f, lt > 2.0f ? AfloatLogic.PUSH : AfloatLogic.WALK, t);
+        c.restore();
+        if (lt > 0.9f && lt < 2.6f) {
+            float a = Math.min(1f, (lt - 0.9f) / 0.2f);
+            Theme.drawCentered(c, "-10", cx - 20f, TOP + 120f - 20f * a, 76f, RED);
         }
     }
 
-    /** The toy floats through a glowing ring: +5. */
-    private void ring(Canvas c, float cx) {
+    /** The whirlpool pulls a thing in: +5. */
+    private void whirl(Canvas c, float cx) {
         float lt = t % LOOP;
-        float rx = cx + 70f, ry = TOP + 170f;
-        AfloatArt.ring(c, rx, ry, 62f, 1f, 99f, t);
-        float k = Ease.inOutCubic(Math.max(0f, Math.min(1f, (lt - 0.2f) / 1.4f)));
-        float ox = cx - 130f + (rx - (cx - 130f)) * k + (lt > 1.6f ? 50f * Math.min(1f, (lt - 1.6f) / 0.8f) : 0f);
-        float oy = ry + 40f * (1f - k) - 12f * (float) Math.sin(k * Math.PI);
-        if (lt < 2.6f) AfloatArt.drawObject(c, AfloatLogic.BOAT, ox, oy, 48f, 0.1f * (float) Math.sin(t * 3f), 1f);
-        if (lt > 1.5f) Theme.drawCentered(c, "+5", rx, TOP + 285f, 70f, GOLD);
+        float wx = cx + 20f, wy = TOP + 180f;
+        c.save();
+        c.translate(wx, wy);
+        c.scale(0.8f, 0.8f);
+        AfloatArt.whirl(c, 0f, 0f, 5f, 99f, 0f, 1, t);
+        c.restore();
+        float k = Ease.inOutCubic(Math.max(0f, Math.min(1f, lt / 2.0f)));
+        float ang = -0.6f + k * 5f;
+        float rad = 135f * (1f - k);
+        float ox = wx + (float) Math.cos(ang) * rad - (1f - k) * 40f, oy = wy + (float) Math.sin(ang) * rad * 0.7f;
+        if (lt < 2.2f) {
+            AfloatArt.drawObject(c, AfloatLogic.COIN, ox, oy, 40f * (1f - 0.3f * k), ang, 1f);
+        } else {
+            float s = Math.min(1f, (lt - 2.2f) / 0.5f);
+            AfloatArt.drawObject(c, AfloatLogic.COIN, wx + 50f * s, wy - 90f * s, 34f, 0.5f * s, 1f);
+            Theme.drawCentered(c, "+5", wx, TOP + 300f - 14f * s, 70f, GOLD);
+        }
     }
 
     /** Blue fish (left hand) and red fish (right hand) take turns: x1, x2, x3 (and x4 on Hard). */

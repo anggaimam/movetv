@@ -8,7 +8,6 @@ import com.wiggleplay.app.core.Pool;
 import com.wiggleplay.app.core.Scene;
 import com.wiggleplay.app.core.Stage;
 import com.wiggleplay.app.games.bubbles.BubbleArt;
-import com.wiggleplay.app.games.bubbles.BubbleLogic;
 import com.wiggleplay.app.games.common.Hud;
 import com.wiggleplay.app.games.fruit.HandTrack;
 import com.wiggleplay.app.pose.Kp;
@@ -19,10 +18,11 @@ import com.wiggleplay.app.ui.TileMenu;
 
 /**
  * Keepy Uppy ("Keep It Afloat"): the same flat underwater world as Bubble Burst, with the camera picture showing
- * through the water and each hand a little fish. One toy sinks slowly; a fish that touches it pushes it up and away,
- * like a balloon. Float it up to the light (splash, +10), through glowing rings (+5), and on Medium and Hard use the
- * left and right hand in turn for a combo. Nothing is ever lost: on the sea floor a friendly bubble lifts it again.
- * One player.
+ * through the water and each hand a little fish. A small boat on the waterline tosses things that really sink (a
+ * shell, a starfish, a pearl, a coin, a boot, a chest, an anchor) into the sea: one at a time on Easy, two on Medium,
+ * three on Hard. A fish that touches one pushes it up and away; the longer it stays afloat the more points. A thing
+ * that reaches the sand costs points and a crab shoves it off the screen, then the boat tosses a new one. A
+ * whirlpool now and then pulls things in for a bonus. One player.
  */
 public final class AfloatScene implements Scene {
 
@@ -47,16 +47,11 @@ public final class AfloatScene implements Scene {
         float x, life;
     }
 
-    private static final class Pop {
-        float x, y, r, life;
-    }
-
     private final TileMenu.Env env;
     private final Hud hud;
     private final Pool<Bit> bits = new Pool<>(120, Bit::new);
-    private final Pool<Popup> popups = new Pool<>(8, Popup::new);
-    private final Pool<Splash> splashes = new Pool<>(3, Splash::new);
-    private final Pool<Pop> pops = new Pool<>(4, Pop::new);
+    private final Pool<Popup> popups = new Pool<>(10, Popup::new);
+    private final Pool<Splash> splashes = new Pool<>(5, Splash::new);
     private final HandTrack[] hands = new HandTrack[2];
     private final boolean[] faceRight = new boolean[2];
     private BubbleArt.Scenery scenery = new BubbleArt.Scenery(1L);
@@ -103,59 +98,58 @@ public final class AfloatScene implements Scene {
         for (int i = bits.size() - 1; i >= 0; i--) bits.freeAt(i);
         for (int i = popups.size() - 1; i >= 0; i--) popups.freeAt(i);
         for (int i = splashes.size() - 1; i >= 0; i--) splashes.freeAt(i);
-        for (int i = pops.size() - 1; i >= 0; i--) pops.freeAt(i);
         logic = new AfloatLogic(level, System.nanoTime(), new AfloatLogic.Listener() {
             @Override
             public void onHit(int hand, int combo, int points, float x, float y) {
                 env.sfx("pop", 1.0f + 0.12f * combo);
                 sparkle(x, y, 6);
-                if (points > 0) popup(logic.x(), logic.y() - logic.r() - 20f, combo >= 2 ? COMBO_TEXT[combo] : POPUP[Math.min(4, points)],
+                if (points > 0) popup(x, y - 70f, combo >= 2 ? COMBO_TEXT[combo] : POPUP[Math.min(4, points)],
                         combo >= 2 ? 0xFFFFE066 : 0xFFFFFFFF, 64f, 0.8f);
             }
 
             @Override
-            public void onSurface(float x, int bonus) {
-                env.sfx("star", 1.2f);
+            public void onSplash(float x) {
+                env.sfx("whoosh", 0.7f);
                 Splash s = splashes.obtain();
                 if (s != null) {
                     s.x = x;
                     s.life = 1.2f;
                 }
-                popup(x, AfloatLogic.SURFACE_Y + 120f, "+10", 0xFFFFE066, 96f, 1.2f);
             }
 
             @Override
-            public void onRing(AfloatLogic.Ring ring, int bonus) {
-                env.sfx("coin", 1.3f);
-                sparkle(ring.x, ring.y, 12);
-                popup(ring.x, ring.y - ring.r - 10f, "+5", 0xFFFFE066, 80f, 1.0f);
+            public void onToss(float x) {
+                env.sfx("boing", 1.3f);
             }
 
             @Override
-            public void onRingFade(AfloatLogic.Ring ring) { }
+            public void onFloor(AfloatLogic.Item it, int lost) {
+                env.sfx("bonk", 0.8f);
+                sparkle(it.x, AfloatLogic.FLOOR_Y, 10);
+                if (lost > 0) popup(it.x, AfloatLogic.FLOOR_Y - 190f, "-" + lost, 0xFFFF6B5E, 96f, 1.4f);
+            }
 
             @Override
-            public void onStreak(int seconds, int bonus) {
+            public void onRescue(AfloatLogic.Item it) {
+                env.sfx("coin", 1.1f);
+                sparkle(it.x, it.y, 8);
+            }
+
+            @Override
+            public void onStreak(AfloatLogic.Item it, int seconds, int bonus) {
                 env.sfx("star", 0.9f);
-                popup(Stage.W / 2f, 300f, STREAK_TEXT[seconds / 10 - 1], 0xFFFFFFFF, 72f, 1.3f);
+                popup(it.x, it.y - it.r - 30f, STREAK_TEXT[seconds / 10 - 1], 0xFFFFFFFF, 72f, 1.3f);
             }
 
             @Override
-            public void onFloor(float x) {
-                env.sfx("boing", 0.7f);
+            public void onWhirl(float x, float y, int bonus) {
+                env.sfx("star", 1.3f);
+                sparkle(x, y, 16);
+                popup(x, y - 90f, "+" + bonus, 0xFFFFE066, 96f, 1.3f);
             }
 
             @Override
-            public void onFloorBubble(float x) {
-                env.sfx("pop", 1.5f);
-                Pop p = pops.obtain();
-                if (p != null) {
-                    p.x = logic.x();
-                    p.y = logic.y();
-                    p.r = logic.r() * 1.4f;
-                    p.life = 0.45f;
-                }
-            }
+            public void onWhirlFade() { }
         });
         hud.start(1, showRules);
     }
@@ -259,11 +253,6 @@ public final class AfloatScene implements Scene {
             s.life -= dt;
             if (s.life <= 0f) splashes.freeAt(i);
         }
-        for (int i = pops.size() - 1; i >= 0; i--) {
-            Pop p = pops.at(i);
-            p.life -= dt;
-            if (p.life <= 0f) pops.freeAt(i);
-        }
     }
 
     @Override
@@ -274,13 +263,27 @@ public final class AfloatScene implements Scene {
             hud.draw(c, 0, 0);
             return;
         }
-        AfloatArt.light(c, time);
         boolean ended = hud.phase() == Hud.END;
+        AfloatArt.sky(c, time);
+        if (!ended) AfloatArt.boat(c, logic.boatX(), logic.boatDir(), logic.boatPhase(), logic.boatT(), logic.boatKind(), time);
+        AfloatArt.waterFront(c, time);
+        AfloatLogic.Whirl w = logic.whirl();
+        if (!ended && w.state != 0) AfloatArt.whirl(c, w.x, w.y, w.age, w.life, w.closeT, w.state, time);
         if (!ended) {
-            AfloatArt.meter(c, logic.height(), logic.kind(), time);
-            AfloatLogic.Ring ring = logic.ring();
-            if (ring != null) AfloatArt.ring(c, ring.x, ring.y, ring.r, ring.age, ring.life, time);
-            drawObject(c);
+            for (int i = 0; i < logic.debrisCount(); i++) {
+                AfloatLogic.Item d = logic.debris(i);
+                AfloatArt.drawObject(c, d.kind, d.x, d.y, d.r, d.rot, 1f);
+            }
+            for (int i = 0; i < logic.crabCount(); i++) {
+                AfloatLogic.Crab cr = logic.crab(i);
+                AfloatArt.crab(c, cr.x, AfloatLogic.FLOOR_Y + 22f, cr.dir, cr.state, time + i * 0.7f);
+            }
+            for (int s = 0; s < logic.slots(); s++) {
+                AfloatLogic.Item it = logic.item(s);
+                if (it == null) continue;
+                float tilt = it.state == AfloatLogic.AIR ? it.rot : it.rot * 0.35f + 0.07f * (float) Math.sin(time * 2.4f + s);
+                AfloatArt.drawObject(c, it.kind, it.x, it.y, it.r, tilt, 1f);
+            }
         }
         paint.setStyle(Paint.Style.FILL);
         for (int i = 0; i < bits.size(); i++) {
@@ -290,10 +293,6 @@ public final class AfloatScene implements Scene {
             c.drawCircle(s.x, s.y, s.size, paint);
         }
         paint.setAlpha(255);
-        for (int i = 0; i < pops.size(); i++) {
-            Pop p = pops.at(i);
-            BubbleArt.drawPop(c, p.x, p.y, p.r, 1f - p.life / 0.45f, BubbleLogic.ANY);
-        }
         for (int i = 0; i < splashes.size(); i++) {
             Splash s = splashes.at(i);
             AfloatArt.splash(c, s.x, 1f - s.life / 1.2f);
@@ -301,8 +300,8 @@ public final class AfloatScene implements Scene {
         if (!ended) {
             for (int h = 0; h < 2; h++) drawFish(c, h);
             if (logic.combo() >= 2) {
-                Theme.drawCentered(c, COMBO_TEXT[logic.combo()], 150f + 3f, 233f, 66f, 0x66000000);
-                Theme.drawCentered(c, COMBO_TEXT[logic.combo()], 150f, 230f, 66f, 0xFFFFE066);
+                Theme.drawCentered(c, COMBO_TEXT[logic.combo()], 150f + 3f, 303f, 66f, 0x66000000);
+                Theme.drawCentered(c, COMBO_TEXT[logic.combo()], 150f, 300f, 66f, 0xFFFFE066);
             }
         }
         for (int i = 0; i < popups.size(); i++) {
@@ -312,15 +311,6 @@ public final class AfloatScene implements Scene {
             Theme.drawCentered(c, pu.text, pu.x, pu.y, pu.size, (pu.colour & 0x00FFFFFF) | ((int) (255 * a) << 24));
         }
         hud.draw(c, logic.score(), 0);
-    }
-
-    private void drawObject(Canvas c) {
-        float x = logic.x(), y = logic.y(), r = logic.r();
-        if (logic.onFloor() && logic.floorSeconds() > 0f) AfloatArt.liftBubble(c, x, y, r, logic.floorSeconds(), time);
-        float age = logic.spawnAge();
-        float pop = age < 0.4f ? 0.3f + 0.7f * (1f - (1f - age / 0.4f) * (1f - age / 0.4f)) : 1f;
-        float tilt = Math.max(-0.5f, Math.min(0.5f, logic.vx() * 0.0012f)) + 0.06f * (float) Math.sin(time * 2.4f);
-        AfloatArt.drawObject(c, logic.kind(), x, y, r, tilt, pop);
     }
 
     private void drawFish(Canvas c, int hand) {
