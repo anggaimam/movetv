@@ -203,6 +203,7 @@ public class MainActivity extends Activity {
         scenes.register("sky", settings.host(new com.wiggleplay.app.games.sky.SkyScene(env)));
         scenes.register("jungle", settings.host(new com.wiggleplay.app.games.jungle.JungleScene(env)));
         scenes.register("bubbles", settings.host(new com.wiggleplay.app.games.bubbles.BubbleScene(env)));
+        scenes.register("afloat", settings.host(new com.wiggleplay.app.games.afloat.AfloatScene(env)));
         scenes.register("bowling", settings.host(new com.wiggleplay.app.games.bowling.BowlingScene(env)));
         // the sound and speed test keeps its own quick keys, so it is not wrapped
         scenes.register("demo", new DemoScene(perf, sfx, music));

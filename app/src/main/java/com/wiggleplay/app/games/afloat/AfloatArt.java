@@ -58,11 +58,10 @@ public final class AfloatArt {
         FILL.setStyle(Paint.Style.FILL);
         switch (kind) {
             case AfloatLogic.PEARL:
-                FILL.setColor(0xFFF7E9F3);
+                FILL.setColor(0xFFDCC4E2);
                 c.drawCircle(128f, 128f, BODY, FILL);
-                FILL.setColor(0xFFE3CDE6);
-                R.set(24f, 120f, 232f, 238f);
-                c.drawArc(R, 10f, 160f, true, FILL);
+                FILL.setColor(0xFFF7E9F3);
+                c.drawCircle(118f, 118f, BODY - 12f, FILL);
                 FILL.setColor(0xFFFFFFFF);
                 R.set(62f, 50f, 118f, 96f);
                 c.drawOval(R, FILL);

@@ -278,6 +278,21 @@ public class ScreenshotTest {
     @Test
     public void afloatEnd() throws Exception { afloat("afloat_end", 2, 5000, false); }
 
+    /** The game menu's third page, hand on the Keep It Afloat tile: the duck bobs up and the fish swims below. */
+    @Test
+    public void menuGameSelectAfloatTile() throws Exception {
+        GameSelectScene.setPageForTests(0);
+        check(ShotRig.shoot("menu_gameselect_afloat_tile", new GameSelectScene(env()), Scene.SceneArgs.EMPTY, 1, 230,
+                (frame, now, body, input) -> {
+                    if (frame == 0) input.touch(Input.TOUCH_DOWN, 1800f, 600f);
+                    if (frame == 62) input.touch(Input.TOUCH_UP, 1800f, 600f);
+                    if (frame == 70) input.touch(Input.TOUCH_DOWN, 1800f, 600f);
+                    if (frame == 132) input.touch(Input.TOUCH_UP, 1800f, 600f);
+                    if (frame == 150) input.touch(Input.TOUCH_DOWN, 400f, 560f);
+                    if (frame == 151) input.touch(Input.TOUCH_MOVE, 400f, 560f);
+                }, true));
+    }
+
     private void fruitEnd(String name, int players) throws Exception {
         FruitScene.initArt(org.robolectric.RuntimeEnvironment.getApplication());
         FruitScene.setRulesSeen(true);

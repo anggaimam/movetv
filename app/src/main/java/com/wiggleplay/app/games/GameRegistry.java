@@ -55,6 +55,11 @@ public final class GameRegistry {
                 "race", 1, 2, false);   // T-24: one or two players
         race.live = com.wiggleplay.app.games.race.RaceArt.LIVE;
         g.add(race);
+        // Keep It Afloat (Keepy Uppy): one player, underwater like Bubble Burst. First tile of menu page 3.
+        GameInfo afloat = new GameInfo("afloat", "Keep It Afloat", 0xFF2C9FA8, com.wiggleplay.app.games.afloat.AfloatArt::cover,
+                "afloat", 1, 1, false);
+        afloat.live = com.wiggleplay.app.games.afloat.AfloatArt.LIVE;
+        g.add(afloat);
         GAMES = Collections.unmodifiableList(g);
         List<GameInfo> v = new ArrayList<>();
         for (GameInfo x : g) if (!x.hidden) v.add(x);

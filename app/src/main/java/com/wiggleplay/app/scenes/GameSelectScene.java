@@ -157,7 +157,7 @@ public final class GameSelectScene implements Scene {
             showPage(more ? sel : null);
             return;
         }
-        if ("fishing".equals(sel)) { env.go("levelselect", SceneArgs.of("gameId", sel, "players", 1)); return; }
+        if ("fishing".equals(sel) || "afloat".equals(sel)) { env.go("levelselect", SceneArgs.of("gameId", sel, "players", 1)); return; }   // one player: no player screen
         if ("fishlab".equals(sel) || "fishsail".equals(sel) || "fishview".equals(sel) || "fishtackle".equals(sel)) { env.go(sel, SceneArgs.EMPTY); return; }
         if (sel != null) env.go("players", SceneArgs.of("gameId", sel));
     }
