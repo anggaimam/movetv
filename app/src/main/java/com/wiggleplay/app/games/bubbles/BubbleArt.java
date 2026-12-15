@@ -39,7 +39,7 @@ public final class BubbleArt {
     private BubbleArt() { }
 
     /** Lets go of every baked picture (called when the game is left). */
-    static void unload() {
+    public static void unload() {
         SpriteCache.shared().removePrefix("bubbles_");
         SpriteCache.shared().removePrefix("tile_");
         SpriteCache.shared().removePrefix("tileicon_");
@@ -53,7 +53,7 @@ public final class BubbleArt {
      * @param c canvas
      * @param camera camera picture or null
      */
-    static void water(Canvas c, Bitmap camera) {
+    public static void water(Canvas c, Bitmap camera) {
         if (tint == null) {
             tint = new Paint();
             tint.setShader(new LinearGradient(0f, 0f, 0f, Stage.H, 0x7A5FD0E8, 0x9A1C6E9E, Shader.TileMode.CLAMP));
@@ -160,7 +160,7 @@ public final class BubbleArt {
      * @param t time in seconds (tail wiggle)
      * @param scale 1 = normal size
      */
-    static void drawFish(Canvas c, float x, float y, boolean right, int body, int fin, float t, float scale) {
+    public static void drawFish(Canvas c, float x, float y, boolean right, int body, int fin, float t, float scale) {
         Bitmap b = fish(body, fin);
         float w = 120f * scale, h = w * 100f / 160f;
         c.save();
@@ -184,7 +184,7 @@ public final class BubbleArt {
      * @param alpha 0..1
      * @param t time in seconds (gentle shimmer)
      */
-    static void drawBubble(Canvas c, int kind, float x, float y, float r, float alpha, float t) {
+    public static void drawBubble(Canvas c, int kind, float x, float y, float r, float alpha, float t) {
         drawBubble(c, kind, x, y, r, alpha, t, 0);
     }
 
@@ -199,7 +199,7 @@ public final class BubbleArt {
      * @param t time in seconds
      * @param look 0..2 shine style
      */
-    static void drawBubble(Canvas c, int kind, float x, float y, float r, float alpha, float t, int look) {
+    public static void drawBubble(Canvas c, int kind, float x, float y, float r, float alpha, float t, int look) {
         int a = (int) (255 * Math.max(0f, Math.min(1f, alpha)));
         FILL.setStyle(Paint.Style.FILL);
         if (kind == BubbleLogic.DECOY) {
@@ -306,7 +306,7 @@ public final class BubbleArt {
      * @param k progress 0..1
      * @param kind kind, for the colour
      */
-    static void drawPop(Canvas c, float x, float y, float r, float k, int kind) {
+    public static void drawPop(Canvas c, float x, float y, float r, float k, int kind) {
         LINE.setColor(KIND_COLOUR[Math.max(0, Math.min(KIND_COLOUR.length - 1, kind))]);
         LINE.setAlpha((int) (230 * (1f - k)));
         LINE.setStrokeWidth(r * 0.16f * (1f - k) + 2f);
@@ -391,7 +391,7 @@ public final class BubbleArt {
     }
 
     /** The swimming scenery behind the bubbles; every visit (seed) picks a different mix and layout. */
-    static final class Scenery {
+    public static final class Scenery {
         private static final int FISH = 7, JELLY = 2, BITS = 22, WEED = 9, STARS = 3;
         private static final int[] BODY = {0xFFFFB454, 0xFFFFE066, 0xFFB38CFF, 0xFFFF8FA3, 0xFF7FE3B0, 0xFF8EC5FF, 0xFFFF9E6B};
         private static final int[] FIN = {0xFFFFFFFF, 0xFFFFF3C4, 0xFFE9DDFF};
@@ -409,7 +409,7 @@ public final class BubbleArt {
         private final int seabedVariant;
         private float t, turtleX, turtleY, turtleV, turtleWait, crabX, crabV;
 
-        Scenery(long seed) {
+        public Scenery(long seed) {
             java.util.Random r = new java.util.Random(seed);
             seabedVariant = r.nextInt(3);
             for (int i = 0; i < FISH; i++) {
@@ -452,7 +452,7 @@ public final class BubbleArt {
             crabV = 40f;
         }
 
-        void update(float dt) {
+        public void update(float dt) {
             t += dt;
             for (int i = 0; i < FISH; i++) {
                 fx[i] += fv[i] * dt;
@@ -483,7 +483,7 @@ public final class BubbleArt {
             if (crabX < 200f) crabV = Math.abs(crabV);
         }
 
-        void draw(Canvas c, boolean low) {
+        public void draw(Canvas c, boolean low) {
             // light rays
             FILL.setStyle(Paint.Style.FILL);
             FILL.setColor(0x18FFFFFF);

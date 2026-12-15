@@ -10,6 +10,7 @@ import com.wiggleplay.app.core.Input;
 import com.wiggleplay.app.core.PerfOverlay;
 import com.wiggleplay.app.core.Scene;
 import com.wiggleplay.app.games.bowling.BowlingScene;
+import com.wiggleplay.app.games.afloat.AfloatScene;
 import com.wiggleplay.app.games.bubbles.BubbleScene;
 import com.wiggleplay.app.games.fruit.FruitScene;
 import com.wiggleplay.app.games.dance.DanceScene;
@@ -247,6 +248,35 @@ public class ScreenshotTest {
 
     @Test
     public void bubblesEnd() throws Exception { bubbles("bubbles_end", 2, 1, 5000, false); }
+
+    private void afloat(String name, int level, int frames, boolean rules) throws Exception {
+        AfloatScene.setRulesSeen(!rules);
+        File f = ShotRig.shoot(name, new AfloatScene(env()), Scene.SceneArgs.of("level", level, "players", 1), 1,
+                frames, (frame, now, body, input) -> {
+                    if (frame == 0) body.pointerDown(300, 700);
+                    float t = frame / 60f;
+                    body.pointerMove(960 + (float) Math.sin(t * 2f) * 500f, 700 + (float) Math.sin(t * 3.1f) * 250f);
+                });
+        check(f);
+    }
+
+    @Test
+    public void afloatRulesEasy() throws Exception { afloat("afloat_rules_1", 1, 75, true); }
+
+    @Test
+    public void afloatRulesHard() throws Exception { afloat("afloat_rules_3", 3, 75, true); }
+
+    @Test
+    public void afloatPlayEasy() throws Exception { afloat("afloat_play_1", 1, 330, false); }
+
+    @Test
+    public void afloatPlayMedium() throws Exception { afloat("afloat_play_2", 2, 330, false); }
+
+    @Test
+    public void afloatPlayHard() throws Exception { afloat("afloat_play_3", 3, 420, false); }
+
+    @Test
+    public void afloatEnd() throws Exception { afloat("afloat_end", 2, 5000, false); }
 
     private void fruitEnd(String name, int players) throws Exception {
         FruitScene.initArt(org.robolectric.RuntimeEnvironment.getApplication());

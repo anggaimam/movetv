@@ -22,7 +22,7 @@ public final class AfloatLogic {
     public static final int PEARL = 0, BOAT = 1, STARFISH = 2, DUCK = 3, CHEST = 4, KINDS = 5;
 
     /** Stage width and the water: where the light is (top) and where the sand is (bottom of a resting object). */
-    public static final float STAGE_W = 1920f, SURFACE_Y = 200f, FLOOR_Y = 960f;
+    public static final float STAGE_W = 1920f, SURFACE_Y = 200f, FLOOR_Y = 985f;
     /** Reach of a fish (px added to the object's radius). */
     public static final float HAND_R = 50f;
     /** Points: surface splash, ring, and the streak bonuses at 10, 20, 30 seconds afloat. */
