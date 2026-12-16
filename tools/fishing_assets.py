@@ -1394,7 +1394,7 @@ def licences(cfg, path):
     lines = ['# Gone Fishing source assets: one line per file. Licence confirmation is pending.',
              '# Format: file | author or source URL | licence | processed use',
              '# The sources live in the private repository wiggleplay-assets and are NOT in this repository; only converted',
-             '# .mesh files are. Angga fills in the licence column before any public release.']
+             '# .mesh files are. The owner fills in the licence column before any public release.']
     for f in cfg['sources']:
         lines.append('%s | %s | TO BE FILLED BY ANGGA | %s' % (f['file'], f.get('author', 'unknown'), f['use']))
     os.makedirs(os.path.dirname(path), exist_ok=True)
