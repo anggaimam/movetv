@@ -1,7 +1,7 @@
 package com.wiggleplay.app.games.fishing.logic;
 
 /**
- * The numbers of the aim-zone fight in one place. {@link #LAB} is what Angga approved on the TV in the F-02 lab
+ * The numbers of the aim-zone fight in one place. {@link #LAB} is what the owner approved on the TV in the F-02 lab
  * (sticky magnet, zone 40% wider while on target, Hard 0.32/s with small rare darts); {@link #TICKET} is the F-10
  * ticket text (zone 0.22/0.15, Hard 0.55/s, darts every 2 to 4 s, no magnet).
  */

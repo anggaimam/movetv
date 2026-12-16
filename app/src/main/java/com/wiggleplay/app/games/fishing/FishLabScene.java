@@ -24,7 +24,7 @@ import com.wiggleplay.app.ui.TileMenu;
 import java.util.Random;
 
 /**
- * F-02: the gesture lab (temporary, removed in F-14). Angga and a child try every fishing gesture in front of the real TV and
+ * F-02: the gesture lab (temporary, removed in F-14). The owner and a child try every fishing gesture in front of the real TV and
  * camera with live numbers, before any 3D is built. The camera picture fills the screen with the skeleton over it (the active
  * wrist ringed in yellow); a panel on the right shows the detector values.
  *

@@ -1,1 +1,5 @@
 __pycache__/
+.gradle/
+app/build/
+build/
+*.hprof

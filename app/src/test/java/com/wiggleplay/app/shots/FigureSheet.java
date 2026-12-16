@@ -11,7 +11,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 
-/** The screenshot of the shared "how to play" figure: the eight poses of Angga's sheet, then blends between them. */
+/** The screenshot of the shared "how to play" figure: the eight poses of the owner's sheet, then blends between them. */
 final class FigureSheet {
 
     private FigureSheet() { }

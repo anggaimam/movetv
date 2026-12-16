@@ -1110,7 +1110,7 @@ public final class RaceScene implements Scene {
 
     /**
      * The speed meter line {@code steer MODE raw ANGLE° -> STEER STATE}, rebuilt twice a second while the overlay
-     * shows, so Angga can photograph what the camera sees.
+     * shows, so the owner can photograph what the camera sees.
      */
     private void speedMeterNote(float dt) {
         if (buildNoteT > 0f) buildNoteT -= dt;

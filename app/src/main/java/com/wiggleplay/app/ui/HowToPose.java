@@ -3,7 +3,7 @@ package com.wiggleplay.app.ui;
 /**
  * One pose of the shared "how to play" figure (T-27): plain numbers, no Android classes. Angles are in degrees, lengths are
  * fractions of the standing height. {@link HowToRig} turns a pose into joint positions; {@link HowToFigure} draws it.
- * The eight named poses come from Angga's pose sheet. Poses can be blended with {@link #lerp}, so the joints glide.
+ * The eight named poses come from the owner's pose sheet. Poses can be blended with {@link #lerp}, so the joints glide.
  *
  * <p>The figure is seen from the front, as it appears on the (mirrored) TV: {@code lean > 0} puts the head toward the
  * screen's right, the "left" arm is the one on the screen's left.

@@ -6,7 +6,7 @@ import android.graphics.Path;
 
 /**
  * Draws the shared "how to play" person (T-27): a chunky blue figure with a dark outline, seen from the front, in the
- * style of Angga's pose sheet. It has a real skeleton ({@link HowToRig}), so shoulders, elbows, knees, hips and the lean
+ * style of the owner's pose sheet. It has a real skeleton ({@link HowToRig}), so shoulders, elbows, knees, hips and the lean
  * move like joints when a {@link HowToPose} is blended with another. One instance owns its paints and scratch objects;
  * nothing is allocated per frame.
  */

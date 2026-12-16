@@ -16,7 +16,7 @@ Photo: fishing_world_speedtest_final.jpg. Build 0cf0129 (lite water on all rings
 World load 270 ms; first image 4084 ms (cold start; earlier runs 2.7-3.1 s); native heap 54 MB (Low run).
 
 Gate result: Low passes (>= 45 everywhere). High does NOT meet the written gate: min below 45 at start (44), shore (34), high over the lake (44); avg below 55 at start and shore (51). First image is over 2.5 s.
-Decision: Angga accepted this as passed ("Consider it passed. Let's move on.") - a waiver by Angga, not a gate pass.
+Decision: The owner accepted this as passed ("Consider it passed. Let's move on.") - a waiver by the owner, not a gate pass.
 
 ## Run 2 (build 5a17ef0: baked ground texture 2048, cached; photo fishing_world_speedtest_run2.jpg)
 
