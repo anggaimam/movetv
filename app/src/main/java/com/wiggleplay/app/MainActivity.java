@@ -407,8 +407,13 @@ public class MainActivity extends Activity {
                 if (okKey.down(event)) setDebugMode(!debugMode);
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                // fishing: Left steers, so a long press must not pop the speed meter (Settings > Speed meter, or the P key, still do)
-                if (leftKey.down(event) && !"fishing".equals(scenes.currentName())) gameView.togglePerf();
+                // in games the arrows belong to the game (Left steers), so a long press must not pop the speed meter there
+                // (in menus it still does; Settings > Speed meter, or the P key, work everywhere)
+                if (!debugMode && !inDemo() && gameKeys()) {
+                    if (event.getRepeatCount() == 0) gameView.input().keyDown(keyCode);   // a plain key: held while pressed
+                } else if (leftKey.down(event)) {
+                    gameView.togglePerf();
+                }
                 return true;
             case KeyEvent.KEYCODE_P:
                 if (event.getRepeatCount() == 0) gameView.togglePerf();
@@ -460,7 +465,9 @@ public class MainActivity extends Activity {
                 }
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                if (leftKey.up()) {
+                if (!debugMode && !inDemo() && gameKeys()) {
+                    gameView.input().keyUp(keyCode);
+                } else if (leftKey.up()) {
                     if (debugMode || inDemo()) env.toggleLightBoost(); // old quick key
                     else tap(KeyEvent.KEYCODE_DPAD_LEFT);              // menus: move the focus
                 }

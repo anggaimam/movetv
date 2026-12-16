@@ -630,13 +630,7 @@ public final class BubbleArt {
 
     private static void coverAt(Canvas c, float cx, float cy, float s, float t) {
         float x0 = cx - s / 2f, y0 = cy - s / 2f;
-        FILL.setStyle(Paint.Style.FILL);
-        FILL.setColor(0xFF2A93B8);
-        R.set(x0 + s * 0.04f, y0 + s * 0.10f, x0 + s * 0.96f, y0 + s * 0.94f);
-        c.drawRoundRect(R, s * 0.12f, s * 0.12f, FILL);
-        FILL.setColor(0xFFE9D3A0);
-        R.set(x0 + s * 0.04f, y0 + s * 0.80f, x0 + s * 0.96f, y0 + s * 0.94f);
-        c.drawRoundRect(R, s * 0.07f, s * 0.07f, FILL);
+        // no plate and no sand: the pictures float free on the tile
         float bob = (float) Math.sin(t * 2.4f);
         drawBubble(c, BubbleLogic.BLUE, x0 + s * 0.30f, y0 + s * (0.34f + 0.02f * bob), s * 0.17f, 1f, t);
         drawBubble(c, BubbleLogic.RED, x0 + s * 0.68f, y0 + s * (0.30f - 0.02f * bob), s * 0.15f, 1f, t);

@@ -653,7 +653,7 @@ public final class SailScene implements Scene {
         boolean test = "test".equals(f.pose.source);
         lean.update(test ? null : f.pose.players[0], f.pose.timeMs, dt);
         float s = lean.steer();
-        // the remote's Left key arrives as one tap (long press is the fps view), so a tap steers for half a second
+        // the remote's Left key arrives as one tap (a plain key in games), so a tap steers for half a second
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_LEFT) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_REWIND)) keyHold = -0.5f;
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_RIGHT) || f.input.pressed(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) keyHold = 0.5f;
         if (f.input.held(KeyEvent.KEYCODE_DPAD_RIGHT)) keyHold = 0.5f;

@@ -880,38 +880,12 @@ public final class AfloatArt {
     private static void coverAt(Canvas c, float cx, float cy, float s, float t) {
         float x0 = cx - s / 2f, y0 = cy - s / 2f;
         FILL.setStyle(Paint.Style.FILL);
-        FILL.setColor(0xFF2A93B8);
-        R.set(x0 + s * 0.04f, y0 + s * 0.10f, x0 + s * 0.96f, y0 + s * 0.94f);
-        c.drawRoundRect(R, s * 0.12f, s * 0.12f, FILL);
-        // the sky and a little boat on the waterline
-        FILL.setColor(0xFF9ADCF0);
-        R.set(x0 + s * 0.04f, y0 + s * 0.10f, x0 + s * 0.96f, y0 + s * 0.30f);
-        c.drawRoundRect(R, s * 0.07f, s * 0.07f, FILL);
-        FILL.setColor(0xFF2A93B8);
-        R.set(x0 + s * 0.04f, y0 + s * 0.27f, x0 + s * 0.96f, y0 + s * 0.40f);
-        c.drawRect(R, FILL);
-        float bx = x0 + s * 0.30f, by = y0 + s * 0.28f + 0.01f * s * (float) Math.sin(t * 2f);
-        FILL.setColor(0xFFE8594F);
-        P.reset();
-        P.moveTo(bx - s * 0.12f, by - s * 0.05f);
-        P.lineTo(bx + s * 0.13f, by - s * 0.05f);
-        P.quadTo(bx + s * 0.11f, by + s * 0.02f, bx + s * 0.06f, by + s * 0.03f);
-        P.lineTo(bx - s * 0.07f, by + s * 0.03f);
-        P.quadTo(bx - s * 0.12f, by + s * 0.02f, bx - s * 0.12f, by - s * 0.05f);
-        P.close();
-        c.drawPath(P, FILL);
-        FILL.setColor(0xFFF5EBD8);
-        R.set(bx - s * 0.11f, by - s * 0.10f, bx - s * 0.04f, by - s * 0.05f);
-        c.drawRect(R, FILL);
-        FILL.setColor(0xFF9B6B43);
-        R.set(bx + s * 0.0f, by - s * 0.15f, bx + s * 0.012f, by - s * 0.05f);
-        c.drawRect(R, FILL);
-        FILL.setColor(0xFFFFC21A);
-        c.drawCircle(bx + s * 0.07f, by - s * 0.085f, s * 0.025f, FILL);
-        // the sand
-        FILL.setColor(0xFFE9D3A0);
-        R.set(x0 + s * 0.04f, y0 + s * 0.82f, x0 + s * 0.96f, y0 + s * 0.94f);
-        c.drawRoundRect(R, s * 0.07f, s * 0.07f, FILL);
+        // no plate, no sand, no boat: only round shapes that float free on the tile
+        FILL.setColor(0xAAFFFFFF);
+        for (int i = 0; i < 4; i++) {
+            float k = (t * 0.35f + i * 0.27f) % 1f;
+            c.drawCircle(x0 + s * (0.18f + 0.1f * i), y0 + s * (0.78f - 0.6f * k), s * (0.025f + 0.01f * (i % 2)), FILL);
+        }
         // a whirlpool on the right
         float wx = x0 + s * 0.72f, wy = y0 + s * 0.58f;
         FILL.setColor(0xFF0B3D5A);

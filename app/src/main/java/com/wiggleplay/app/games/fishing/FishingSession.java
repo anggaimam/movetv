@@ -183,7 +183,7 @@ final class FishingSession implements FishingEvents {
             rate = 0f;
             aim = 0f;
         }
-        // the remote always works too: OK casts, Up pulls, Right (held) wiggles, Down (held) cranks (Left is the app's fps view, so it is not used)
+        // the remote always works too: OK casts, Up pulls, Right (held) wiggles, Down (held) cranks
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_CENTER) || f.input.pressed(KeyEvent.KEYCODE_ENTER)) logic.onCast(0.7f, 0f, false);
         if (f.input.pressed(KeyEvent.KEYCODE_DPAD_UP)) logic.onPull();
         // the Fire TV remote's rewind and fast-forward: rewind = a burst of wiggle, fast-forward = one press, one turn of the reel
